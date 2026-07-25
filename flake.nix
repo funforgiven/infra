@@ -1,5 +1,5 @@
 {
-  description = "Dendritic NixOS configuration for workstation";
+  description = "Infrastructure configuration; currently NixOS for workstation";
 
   outputs = inputs: import ./outputs.nix inputs;
 
