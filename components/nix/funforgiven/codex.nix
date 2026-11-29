@@ -13,7 +13,12 @@
   dendritic.nixpkgs.allowUnfreePackages = [ "terraform" ];
 
   home.gui =
-    { config, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     {
       programs.codex.settings = {
         marketplaces.openai-bundled = {
@@ -23,11 +28,13 @@
         plugins."browser@openai-bundled".enabled = true;
       };
 
-      # Codex scans real version directories in its plugin cache.
-      home.file.".codex/plugins/cache/openai-bundled/browser/${pkgs.chatgpt.version}" = {
-        source = "${pkgs.chatgpt}/lib/chatgpt/resources/plugins/openai-bundled/plugins/browser";
-        recursive = true;
-      };
+      # Browser verifies that its scripts resolve inside the versioned plugin cache.
+      home.activation.installCodexBrowser = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        run ${lib.getExe pkgs.rsync} --recursive --copy-links --perms --chmod=u+w \
+          --checksum --delay-updates --mkpath \
+          "${pkgs.chatgpt}/lib/chatgpt/resources/plugins/openai-bundled/plugins/browser/" \
+          "$HOME/.codex/plugins/cache/openai-bundled/browser/${pkgs.chatgpt.version}/"
+      '';
     };
 
   home.base.imports = [
@@ -78,6 +85,10 @@
             };
 
             projects."${config.home.homeDirectory}/dev/infra" = {
+              trust_level = "trusted";
+            };
+
+            projects."${config.home.homeDirectory}/dev/lsro-legion" = {
               trust_level = "trusted";
             };
 
