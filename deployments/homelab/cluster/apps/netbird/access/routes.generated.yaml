@@ -42,6 +42,29 @@ spec:
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
+  name: netbird-phbot
+  namespace: games
+spec:
+  parentRefs:
+  - name: netbird-services
+    namespace: services-network
+    sectionName: https
+  hostnames:
+  - phbot.fahrican.com
+  rules:
+  - filters:
+    - type: ResponseHeaderModifier
+      responseHeaderModifier:
+        set:
+        - name: Strict-Transport-Security
+          value: max-age=31536000
+    backendRefs:
+    - name: legion
+      port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
   name: netbird-home-assistant
   namespace: home-automation
 spec:

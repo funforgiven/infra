@@ -72,6 +72,7 @@ spec:
   dnsNames:
   - audiomuse.fahrican.com
   - music.fahrican.com
+  - phbot.fahrican.com
   - upload.fahrican.com
   - home.fahrican.com
   - unifi.fahrican.com
@@ -135,6 +136,7 @@ spec:
     sectionName: http
   hostnames:
   - music.fahrican.com
+  - phbot.fahrican.com
   - upload.fahrican.com
   - home.fahrican.com
   rules:

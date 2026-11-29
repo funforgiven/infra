@@ -71,6 +71,7 @@ locals {
     "matrix-alerts",
     "music",
     "netbird-api",
+    "phbot",
     "upload",
     "unifi",
   ])

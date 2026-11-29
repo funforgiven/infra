@@ -20,12 +20,13 @@ HOSTS = frozenset(
     f"{name}.fahrican.com"
     for name in (
         "audiomuse", "cache", "git", "home", "mail-admin", "music",
-        "unifi", "upload",
+        "phbot", "unifi", "upload",
     )
 )
 SOURCES = (
     "infrastructure/gateway/mail-admin.yaml",
     "apps/unifi/route.yaml",
+    "apps/legion-party/routes.yaml",
     "apps/home-automation/routes.yaml",
     "apps/media/routes.yaml",
     "apps/forge/routes.yaml",

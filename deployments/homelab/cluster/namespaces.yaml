@@ -106,6 +106,7 @@ kind: Namespace
 metadata:
   name: games
   labels:
+    gateway.fahrican.com/services: allowed
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: v1.35
 ---
