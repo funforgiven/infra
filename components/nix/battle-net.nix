@@ -254,11 +254,14 @@ in
         };
       }) wowProfiles;
 
+      dendritic.wineLauncherIcons = {
+        battlenet = [ executable ];
+        wow-forever = [ wowProfiles.forever.executable ];
+      };
       xdg.desktopEntries.wow-forever = {
         name = "World of Warcraft: Forever";
         comment = "Play WoW Forever with the Battle.net Wine prefix";
         exec = lib.getExe foreverLauncher;
-        icon = "applications-games";
         categories = [ "Game" ];
         terminal = false;
       };
@@ -267,7 +270,6 @@ in
         name = "Battle.net";
         comment = "Install and play Battle.net games";
         exec = lib.getExe launcher;
-        icon = "applications-games";
         categories = [ "Game" ];
         terminal = false;
         actions.install = {

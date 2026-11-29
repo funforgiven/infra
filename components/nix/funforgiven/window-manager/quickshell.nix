@@ -123,6 +123,16 @@ in
       desktopFontSize = config.stylix.fonts.sizes.desktop;
       applicationFontSize = config.stylix.fonts.sizes.applications;
       audioControllerPackage = config.dendritic.audioControllerPackage;
+      wineIconPython = pkgs.python3.withPackages (ps: [
+        (ps.toPythonModule pkgs.icoextract)
+        ps.python-xlib
+      ]);
+      wineIconCommand = [
+        (lib.getExe wineIconPython)
+        "${./wine_window_icon.py}"
+      ];
+      wineLauncherIcons = config.dendritic.wineLauncherIcons;
+      wineIconManifest = (pkgs.formats.json { }).generate "wine-launcher-icons.json" wineLauncherIcons;
       qmlString = builtins.toJSON;
       quickshellPackage = quickshellWithPatches pkgs (
         globalQuickshellPatches ++ lib.optional (polkitAgent == "quickshell") polkitQuickshellPatch
@@ -238,6 +248,7 @@ in
             readonly property string audioController: ${qmlString (lib.getExe' audioControllerPackage "funforgiven-audioctl")}
             readonly property string cameraController: ${qmlString (lib.getExe config.dendritic.cameraControllerPackage)}
             readonly property string appLauncher: ${qmlString (lib.getExe' pkgs.uwsm "uwsm-app")}
+            readonly property var wineIconCommand: ${builtins.toJSON wineIconCommand}
             readonly property string uwsm: ${qmlString (lib.getExe pkgs.uwsm)}
             readonly property string systemctl: ${qmlString (lib.getExe' pkgs.systemd "systemctl")}
             readonly property bool nativePolkitEnabled: ${
@@ -254,6 +265,7 @@ in
                 "com.discordapp.Discord": "discord",
                 "discord": "discord",
                 "firefox": "firefox",
+                "Legion - Wine Desktop": "lsro",
                 "onepassword": "1password",
                 "org.telegram.desktop": "org.telegram.desktop",
                 "steam": "steam"
@@ -323,6 +335,31 @@ in
           enable = true;
           target = "graphical-session.target";
         };
+      };
+
+      xdg.desktopEntries = lib.mapAttrs (id: _: { icon = id; }) wineLauncherIcons;
+      systemd.user.services.wine-launcher-icons = lib.mkIf (wineLauncherIcons != { }) {
+        Unit = {
+          Description = "Install launcher icons from Wine executables";
+          Before = [ "quickshell.service" ];
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = lib.escapeShellArgs (
+            wineIconCommand
+            ++ [
+              "--install-launcher-icons"
+              "${wineIconManifest}"
+              "${config.xdg.dataHome}/icons/hicolor/128x128/apps"
+            ]
+          );
+        };
+        Install.WantedBy = [ "graphical-session.target" ];
+      };
+      systemd.user.paths.wine-launcher-icons = lib.mkIf (wineLauncherIcons != { }) {
+        Unit.Description = "Refresh launcher icons when Wine games are installed or updated";
+        Path.PathChanged = lib.unique (lib.concatLists (lib.attrValues wineLauncherIcons));
+        Install.WantedBy = [ "graphical-session.target" ];
       };
 
       systemd.user.services.quickshell = {

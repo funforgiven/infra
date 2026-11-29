@@ -111,6 +111,20 @@ test("identityless Niri windows keep stable per-window canonical IDs", () => {
     );
 });
 
+test("Wine launchers and games sharing a Proton app ID keep distinct dock groups", () => {
+    const fallback = { canonicalId: "steam_app_default", desktopEntry: null };
+    const group = (id, executable) => AppIdentity.windowCanonicalId(fallback, "steam_app_default", id, executable);
+    assert.notEqual(group(7, "/games/Battle.net.exe"), group(8, "/games/Wow.exe"));
+    assert.equal(group(8, "/games/Wow.exe"), group(9, "/games/Wow.exe"));
+    assert.equal(group(7), "niri-window:7");
+    assert.equal(AppIdentity.windowCanonicalId({ canonicalId: "battlenet", desktopEntry: {} },
+        "steam_app_default", 7, "/games/Battle.net.exe"), "battlenet");
+    assert.equal(AppIdentity.wineWindow("sro_client.EXE"), true);
+    assert.equal(AppIdentity.wineWindow("steam_app_632360"), true);
+    assert.equal(AppIdentity.sharedWineId("steam_app_632360"), false);
+    assert.equal(AppIdentity.wineWindow("steam"), false);
+});
+
 test("desktop-entry fallback matching covers application names and process binaries", () => {
     const entry = {
         name: "Example Player",

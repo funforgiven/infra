@@ -90,12 +90,23 @@ function niriWindowFallbackId(windowId) {
     return windowId.length === 0 ? "" : "niri-window:" + windowId;
 }
 
-function windowCanonicalId(resolution, appId, windowId) {
+function sharedWineId(appId) {
+    return /^(?:steam_app_(?:default|0)|(?:org\.winehq\.)?wine(?:64)?(?:-preloader)?)$/i.test(text(appId));
+}
+
+function wineWindow(appId) {
+    return sharedWineId(appId) || /(?:\.exe$|^steam_app_\d+$)/i.test(text(appId));
+}
+
+function windowCanonicalId(resolution, appId, windowId, executable) {
     resolution = resolution && typeof resolution === "object" ? resolution : {};
     var existing = text(resolution.canonicalId);
-    if (text(appId).length > 0
+    if ((text(appId).length > 0 && !sharedWineId(appId))
             || (resolution.desktopEntry !== null && resolution.desktopEntry !== undefined)) {
         return existing;
+    }
+    if (executable) {
+        return "wine:" + executable;
     }
     return niriWindowFallbackId(windowId) || existing;
 }
@@ -226,8 +237,10 @@ if (typeof module !== "undefined" && module.exports) {
         iconNameCandidates: iconNameCandidates,
         niriWindowFallbackId: niriWindowFallbackId,
         primaryCandidates: primaryCandidates,
+        sharedWineId: sharedWineId,
         substituteIcon: substituteIcon,
         text: text,
+        wineWindow: wineWindow,
         windowCanonicalId: windowCanonicalId
     };
 }
