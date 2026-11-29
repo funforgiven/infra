@@ -129,7 +129,7 @@ Scope {
                     urgent: false
                 };
                 groups[key] = group;
-            } else if (group.iconPath.length === 0 && identity.iconPath) {
+            } else if (identity.windowIcon || (group.iconPath.length === 0 && identity.iconPath)) {
                 group.iconPath = identity.iconPath;
             }
 

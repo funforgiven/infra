@@ -150,6 +150,8 @@ QtObject {
                 continue;
             }
             seen[desktopId] = true;
+            const declaredIcon = AppIdentity.text(entry.icon);
+            const iconNames = declaredIcon === "applications-games" ? [desktopId, declaredIcon] : [declaredIcon];
 
             applications.push({
                 id: desktopId,
@@ -157,7 +159,7 @@ QtObject {
                 genericName: root._value(entry, ["genericName", "generic_name"]),
                 comment: root._value(entry, ["comment"]),
                 keywords: root._textList(entry.keywords),
-                iconPath: root._iconPath([AppIdentity.text(entry.icon)], desktopId)
+                iconPath: root._iconPath(iconNames, desktopId)
             });
         }
         return applications;
@@ -409,13 +411,70 @@ QtObject {
 
     function resolveWindow(window) {
         var appId = root._value(window, ["app_id", "appId"]);
-        var result = Object.assign({}, root._windowIdentity(appId, root._value(window, ["title"])));
-        var canonicalId = AppIdentity.windowCanonicalId(result, appId, root._value(window, ["id"]));
+        if (appId.toLowerCase() === "explorer.exe") {
+            const desktop = AppIdentity.aliasFor([root._value(window, ["title"])], Shell.ShellConfig.appIdAliases);
+            if (desktop)
+                return root.resolveDesktopId(desktop.target);
+        }
+        var shared = AppIdentity.sharedWineId(appId) && !AppIdentity.aliasFor([appId], Shell.ShellConfig.appIdAliases);
+        var lookupId = shared ? "" : appId;
+        var result = Object.assign({}, root._windowIdentity(lookupId, root._value(window, ["title"])));
+        var game = null;
+        if (AppIdentity.wineWindow(appId)) {
+            for (const instance of root._wineIconProbes.instances) {
+                const probe = instance as WineIconProbe;
+                if (probe.modelData.id === window.id) {
+                    game = probe.game;
+                    break;
+                }
+            }
+            result.windowIcon = root._preferredWineIcon(appId) || game?.icon || "";
+            if (result.windowIcon)
+                result.iconPath = result.windowIcon;
+        }
+        var canonicalId = AppIdentity.windowCanonicalId(result, appId, window.id, game && game.executable);
         if (canonicalId !== result.canonicalId) {
             result.canonicalId = canonicalId;
-            result.matchedBy = "niri-window-id";
+            result.matchedBy = game && game.executable ? "wine-executable" : "niri-window-id";
         }
         return result;
+    }
+
+    function _preferredWineIcon(appId) {
+        return root._memoised("wine-icon\n" + appId, function () {
+            const name = AppIdentity.substituteIcon(appId, Shell.ShellConfig.iconSubstitutions);
+            return name ? AppIdentity.directIconSource(name) || root._themedIcon([name]) : "";
+        });
+    }
+
+    component WineIconProbe: Process {
+        id: probe
+        required property var modelData
+        property var game: null
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text.trim())
+                    probe.game = JSON.parse(text);
+            }
+        }
+        Component.onCompleted: {
+            const window = NiriService.windows.find(w => w.id === probe.modelData.id);
+            command = Shell.ShellConfig.wineIconCommand.concat([String(modelData.pid), modelData.appId, window?.title || ""]);
+            running = true;
+        }
+    }
+
+    property Variants _wineIconProbes: Variants {
+        // A title, focus or workspace change must not re-read a running game's executable.
+        model: NiriService.windows.filter(w => {
+            return AppIdentity.wineWindow(w.app_id) && !root._preferredWineIcon(w.app_id);
+        }).map(w => ({
+                    id: w.id,
+                    pid: w.pid || 0,
+                    appId: w.app_id
+                }))
+        delegate: WineIconProbe {}
     }
 
     function resolveDesktopId(desktopId) {
