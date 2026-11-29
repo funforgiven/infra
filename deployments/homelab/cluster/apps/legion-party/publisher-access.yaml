@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: legion-publisher
+  namespace: games
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: legion-publisher
+  namespace: games
+rules:
+- apiGroups: ['']
+  resources: [services/proxy]
+  resourceNames: ['legion-ingest:http']
+  verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: legion-publisher
+  namespace: games
+subjects:
+- kind: ServiceAccount
+  name: legion-publisher
+  namespace: games
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: legion-publisher
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: legion-publisher-token
+  namespace: games
+  annotations:
+    kubernetes.io/service-account.name: legion-publisher
+type: kubernetes.io/service-account-token

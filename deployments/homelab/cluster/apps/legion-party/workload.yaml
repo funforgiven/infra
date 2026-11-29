@@ -1,0 +1,133 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: legion
+  namespace: games
+spec:
+  selector:
+    app: legion-dashboard
+  ports:
+  - name: http
+    port: 80
+    targetPort: web
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: legion-ingest
+  namespace: games
+spec:
+  selector:
+    app: legion-dashboard
+  ports:
+  - name: http
+    port: 8081
+    targetPort: ingest
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legion-dashboard
+  namespace: games
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: legion-dashboard
+  template:
+    metadata:
+      labels:
+        app: legion-dashboard
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: dashboard
+        image: docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4
+        command: [python3, -B, /app/server.py]
+        env:
+        - name: PHBOT_STATS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: legion-publisher-token
+              key: token
+        ports:
+        - name: web
+          containerPort: 8080
+        - name: ingest
+          containerPort: 8081
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: web
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 250m
+            memory: 96Mi
+        volumeMounts:
+        - name: app
+          mountPath: /app
+          readOnly: true
+      volumes:
+      - name: app
+        configMap:
+          name: legion-dashboard
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: legion-dashboard
+  namespace: games
+spec:
+  podSelector:
+    matchLabels:
+      app: legion-dashboard
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: envoy-gateway-system
+      podSelector:
+        matchLabels:
+          gateway.envoyproxy.io/owning-gateway-namespace: services-network
+        matchExpressions:
+        - key: gateway.envoyproxy.io/owning-gateway-name
+          operator: In
+          values: [services, netbird-services]
+    ports:
+    - port: 8080
+      protocol: TCP
+  egress: []
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: legion-telemetry
+  namespace: games
+spec:
+  endpointSelector:
+    matchLabels:
+      app: legion-dashboard
+  ingress:
+  - fromEntities: [kube-apiserver, host, remote-node]
+    toPorts:
+    - ports:
+      - port: '8081'
+        protocol: TCP

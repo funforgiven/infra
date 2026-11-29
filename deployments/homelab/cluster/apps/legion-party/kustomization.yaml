@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- workload.yaml
+- routes.yaml
+- publisher-access.yaml
+configMapGenerator:
+- name: legion-dashboard
+  namespace: games
+  files: [server.py, index.html, app.js, style.css, PartyStats.py]
