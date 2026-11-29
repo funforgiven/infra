@@ -38,6 +38,14 @@ class ReportsTest(unittest.TestCase):
         self.publish(level=51, xp=49, at=1160)
         self.assertNotIn("xp_rate", server.snapshot(1160)["members"][0])
 
+    def test_clock_skew_and_duplicate_do_not_extend_online_status(self):
+        payload = {**self.report, "at": 1060, "received_at": 3000}
+        self.assertEqual(server.record(server.report(payload, 1000)), 204)
+        self.assertEqual(server.record(server.report(payload, 1070)), 204)
+        row = server.snapshot(1091)["members"][0]
+        self.assertEqual(row["received_at"], 1000)
+        self.assertFalse(row["online"])
+
     def test_identity_ordering_and_field_allowlist(self):
         self.publish(account="omit", private_setting="omit")
         self.publish(server="Two")

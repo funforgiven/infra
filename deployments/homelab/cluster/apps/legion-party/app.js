@@ -57,7 +57,7 @@ function card(character, online) {
     article.append(
       tag(
         "p",
-        `Last seen ${new Date(character.at * 1000).toLocaleTimeString()}`,
+        `Last seen ${new Date(character.received_at * 1000).toLocaleTimeString()}`,
         "bad",
       ),
     );
@@ -105,7 +105,7 @@ function card(character, online) {
 function render() {
   const now = (model?.now || 0) + (performance.now() - fetched) / 1000,
     rows = model?.members || [];
-  const fresh = (c) => reachable && c.online && now - c.at <= 90;
+  const fresh = (c) => reachable && c.online && now - c.received_at <= 90;
   const online = rows.filter(fresh),
     rates = online.map((c) => c.xp_rate).filter(Number.isFinite);
   const zones = [
@@ -145,7 +145,7 @@ function render() {
   el("connection").className = online.length ? "live" : "warn";
   el("viewtitle").textContent = titles[tab];
   el("updated").textContent = rows.length
-    ? `Last report ${new Date(Math.max(...rows.map((c) => c.at)) * 1000).toLocaleTimeString()}`
+    ? `Last report ${new Date(Math.max(...rows.map((c) => c.received_at)) * 1000).toLocaleTimeString()}`
     : "";
   el("cards").replaceChildren(...rows.map((c) => card(c, fresh(c))));
   el("range").textContent =

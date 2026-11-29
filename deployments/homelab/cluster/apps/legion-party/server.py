@@ -65,6 +65,7 @@ def report(data, now):
     if not number(data.get("level")) or not 1 <= data["level"] <= 255:
         raise ValueError("invalid level")
     clean = {key: data[key] for key in ("name", "server", "at")}
+    clean["received_at"] = int(now)
     clean.update({key: data[key] for key in NUMBERS if number(data.get(key))})
     clean.update({key: data[key] for key in TEXT if label(data.get(key))})
     if type(data.get("dead")) is bool:
@@ -84,7 +85,7 @@ def record(data):
     key = data["server"], data["name"]
     with lock:
         for k in list(characters):
-            if data["at"] - characters[k]["at"] > RETENTION:
+            if data["received_at"] - characters[k]["received_at"] > RETENTION:
                 characters.pop(k)
                 samples.pop(k, None)
         previous = characters.get(key)
@@ -93,7 +94,7 @@ def record(data):
         if not previous and len(characters) >= 256:
             return 429
         trail = samples.setdefault(key, deque(maxlen=40))
-        if previous and data["at"] - previous["at"] > STALE:
+        if previous and data["received_at"] - previous["received_at"] > STALE:
             trail.clear()
         if "xp" in data:
             while trail and data["at"] - trail[0][0] > 330:
@@ -126,9 +127,9 @@ def record(data):
 def snapshot(now):
     with lock:
         rows = [
-            dict(row, online=now - row["at"] <= STALE)
+            dict(row, online=now - row["received_at"] <= STALE)
             for _, row in sorted(characters.items())
-            if now - row["at"] <= RETENTION
+            if now - row["received_at"] <= RETENTION
         ]
     return {"now": now, "members": rows}
 
