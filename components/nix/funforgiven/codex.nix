@@ -92,6 +92,10 @@
               trust_level = "trusted";
             };
 
+            projects."${config.home.homeDirectory}/dev/sroster" = {
+              trust_level = "trusted";
+            };
+
             projects."${config.home.homeDirectory}/dev/yoseru" = {
               trust_level = "trusted";
             };
