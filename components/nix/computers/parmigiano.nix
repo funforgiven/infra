@@ -14,6 +14,7 @@ let
     "funforgiven-locale"
     "funforgiven-time"
     "networking"
+    "qbittorrent-airvpn"
     "homelab-management"
     "nix"
     "funforgiven-account"
