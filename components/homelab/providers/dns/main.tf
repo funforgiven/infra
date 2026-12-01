@@ -72,6 +72,7 @@ locals {
     "music",
     "netbird-api",
     "phbot",
+    "sroster-publisher",
     "upload",
     "unifi",
   ])
