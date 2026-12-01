@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: koito-bootstrap
+    namespace: media
+type: Opaque
+stringData:
+    password: ENC[AES256_GCM,data:bWpqyZJiBbcvVtpoLJ+PAqVlj0zyjp2p2OZT1sWyAWq9mBYKceiPPldAJ1OA8SBi,iv:U5vzT4EE/lh4HsQYay2rqYoCMLZLPiaCslv7zFXht/8=,tag:5aitIjgQF0JNBiynIBVAyg==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBGQ1hmbHRnSWlqQ21oQmo4
+            N1daUDE3ck5HVWtzNWdRc2NFall4czN1SkFrCkJ6MnhRN3ZWTW9wVXBad25OMzVI
+            bEdtcmJDSnVIT1VTd1R5VVY1b1JlYU0KLS0tIHQwYzc0NjhCM3VzM0o2Rk9MWFM4
+            SVNhVC9EenFhNFlFbmgrTDZoT2pVa3cKl2L0haLSBeivLJTTOWNdQFJrcfSHNuHO
+            77DEb95yadp0HtgehSuxpIvP/D2BIW9y2Dz/IsRdRbYt8ia25lanAw==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age14xx2n9unst4zc02lt26fxez8hg9ke44hrwefm3c9w79fap29mpuqu26eea
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBFbjhWL0tZUjkwaU16NGs4
+            Mjk2NlJKLzJyS3lCZlNLczBONzNERDdKa1RRCjJvamRzMlFjdFBZWXVSejVveENX
+            dUovSlg1VjBBb1RwODlZS3hhM3dQb0kKLS0tIDYvUmhXL1pmTDBWS0tiZVZveHpm
+            bmZMZnlvMlJucFFGcTRYR2c4MGI2NzgK7FShkwd+O5qGIOoWBCHY6mzgqzm6Y9V3
+            Qq7CSIv057w8UOelSP0LbvrOkdElLeibJHAwbmAebXyfDfdb7pzBkg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age10n9tyln0hwpdmxpe90af6kwtzrplgp9kq6qy58mnak4mugjcwy6s8w4es7
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-01T20:04:57Z"
+    mac: ENC[AES256_GCM,data:TyZFFbDQVj4u2d3l3Gwv/AcAGcEERqOl1j7yBucSgR4uwYrwinvup8ofmVbVYCDxHCbN6ieHYM5hSo46NJU5vLp0QoA9pJYYTBp316YCrJzKgqKTEppteD7FT/Ry873tbx4MJDzWD76yXA685Fj2HxtGUe0lydKHoU+tzvnQ1+s=,iv:252O+PwtgvzxIWOLWwbuAa4LW4GLwg8SNzs8uHAxn1E=,tag:2luN9Lil/TJOCpDGxoYqng==,type:str]
+    version: 3.13.3

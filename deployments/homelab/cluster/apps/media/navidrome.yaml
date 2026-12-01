@@ -138,7 +138,7 @@ spec:
         - /config/configure-navidrome-plugins.sh
         env:
         - name: ND_AGENTS
-          value: audiomuseai,lastfm,listenbrainz,deezer
+          value: audiomuseai,listenbrainz,deezer
         - name: ND_DEFAULTLANGUAGE
           value: en
         - name: ND_ENABLEINSIGHTSCOLLECTOR
@@ -201,7 +201,7 @@ spec:
         image: docker.io/deluan/navidrome:0.65.0@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
         env:
         - name: ND_AGENTS
-          value: audiomuseai,lastfm,listenbrainz,deezer
+          value: audiomuseai,listenbrainz,deezer
         - name: ND_BACKUP_COUNT
           value: '7'
         - name: ND_BACKUP_PATH

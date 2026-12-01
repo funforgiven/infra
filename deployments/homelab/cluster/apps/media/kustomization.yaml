@@ -5,6 +5,8 @@ resources:
 - sftpgo.yaml
 - beets.yaml
 - navidrome.yaml
+- koito.yaml
+- koito.sops.yaml
 - audiomuse-config.yaml
 - audiomuse.yaml
 - discord-music.yaml

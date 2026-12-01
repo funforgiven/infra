@@ -71,6 +71,18 @@ Last.fm and ListenBrainz authorization is performed separately by each
 Navidrome user. Provider tokens remain in Navidrome state and its encrypted
 backups.
 
+Navidrome sends plays directly to both linked providers. Its metadata agents are
+AudioMuse, ListenBrainz and Deezer. Koito stores a separate listening history on
+the `koito-data` PVC, which participates in the daily off-cluster volume snapshots.
+Open its dashboard through a loopback port-forward:
+
+```sh
+nix run .#matrix-access -- cluster -- kubectl -n media port-forward service/koito 4110:4110
+```
+
+Visit <http://127.0.0.1:4110>. The initial login is `admin` and the password is
+the `password` entry in the SOPS-encrypted `koito.sops.yaml`.
+
 SFTPGo rebuilds its declared configuration and upload account from the runtime
 Secret at pod start. The local administrator account is only for emergency
 inspection. Browser access uses ZITADEL OIDC; local user passwords, user API
