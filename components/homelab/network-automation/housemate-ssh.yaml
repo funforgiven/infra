@@ -1,0 +1,203 @@
+---
+# On the admin workstation, put the encrypted device manifest at
+# ~/.config/sops/housemate-ssh.yaml. Run from the network-automation directory.
+# ansible-playbook housemate-ssh.yaml                 (read-only preflight)
+# ansible-playbook housemate-ssh.yaml --tags apply   (reserve, restrict, enroll)
+- name: Grant one WireGuard device SSH access to its housemate Mac
+  hosts: core_router
+  gather_facts: false
+  vars:
+    housemate_peer: "{{ (housemate_manifest.stdout | from_json) }}"
+  pre_tasks:
+    - name: Load the router login from the workstation
+      ansible.builtin.import_tasks: tasks/load-routeros-login-password.yaml
+      tags: [always]
+
+    - name: Decrypt the device manifest on the workstation
+      ansible.builtin.command:
+        argv:
+          - sops
+          - decrypt
+          - --output-type
+          - json
+          - "{{ '~/.config/sops/housemate-ssh.yaml' | expanduser }}"
+      delegate_to: localhost
+      vars:
+        ansible_connection: local
+      register: housemate_manifest
+      changed_when: false
+      no_log: true
+      tags: [always]
+
+    - name: Validate the device manifest before using it in RouterOS commands
+      ansible.builtin.assert:
+        that:
+          - housemate_peer.public_key is match('^[A-Za-z0-9+/]{43}=$')
+          - housemate_peer.preshared_key is match('^[A-Za-z0-9+/]{43}=$')
+          - housemate_peer.mac is match('^([0-9A-F]{2}:){5}[0-9A-F]{2}$')
+          - housemate_peer.address is match('^([0-9]{1,3}[.]){3}[0-9]{1,3}/32$')
+          - housemate_peer.destination is match('^([0-9]{1,3}[.]){3}[0-9]{1,3}$')
+          - housemate_peer.address.split('/')[0] != routeros_wireguard.address.split('/')[0]
+          - housemate_peer.destination != routeros_housemate.gateway
+          - housemate_peer.address not in (routeros_wireguard.peers | map(attribute='allowed_address'))
+          - housemate_peer.public_key not in (routeros_wireguard.peers | map(attribute='public_key'))
+          - housemate_peer.destination not in (routeros_static_leases | map(attribute='address'))
+          - housemate_peer.mac not in (routeros_static_leases | map(attribute='mac_address'))
+      no_log: true
+      tags: [always]
+
+    - name: Check the existing WireGuard endpoint, DHCP server and peer ownership
+      community.routeros.command:
+        commands:
+          - >-
+            :local client [:toip "{{ housemate_peer.address.split('/')[0] }}"];
+            :local target [:toip "{{ housemate_peer.destination }}"];
+            :if (!( $client in {{ routeros_wireguard.network }} ) or
+            !( $target in {{ routeros_housemate.network }} ))
+            do={ :error "device manifest addresses outside designated subnets" };
+            :if ([:len [/interface wireguard find where name="{{ routeros_wireguard.name }}"
+            and public-key="{{ routeros_wireguard.public_key }}" and disabled=no]] != 1 or
+            [:len [/ip dhcp-server find where name="{{ routeros_housemate.dhcp_server }}"
+            and interface="{{ routeros_housemate.interface }}" and disabled=no]] != 1)
+            do={ :error "unexpected endpoint or DHCP server" };
+            :foreach id in=[/interface wireguard peers find where interface="{{ routeros_wireguard.name }}"] do={
+            :local label [/interface wireguard peers get $id comment];
+            :local key [/interface wireguard peers get $id public-key];
+            :if ($label = "infra: WireGuard peer housemate-ssh" and $key != "{{ housemate_peer.public_key }}")
+            do={ :error "housemate peer identity mismatch" };
+            :if ($label != "infra: WireGuard peer housemate-ssh") do={
+            :if ($key = "{{ housemate_peer.public_key }}") do={ :error "peer key already in use" };
+            :foreach prefix in=[/interface wireguard peers get $id allowed-address] do={
+            :if ($client in $prefix) do={ :error "peer address already in use" } } } };
+            :put ("__infra_" . "housemate_ok__")
+        wait_for:
+          - result[0] contains __infra_housemate_ok__
+        retries: 1
+      changed_when: false
+      tags: [always]
+
+  tasks:
+    - name: Reserve the Mac address and verify the static DHCP lease
+      community.routeros.command:
+        commands:
+          - >-
+            :local addr {{ housemate_peer.destination }};
+            :local mac "{{ housemate_peer.mac }}";
+            :local srv "{{ routeros_housemate.dhcp_server }}";
+            :local label "infra: housemate Mac SSH";
+            :local owned [/ip dhcp-server lease find where comment=$label];
+            :local matches [/ip dhcp-server lease find where (server=$srv or server="all") and
+            (address=$addr or active-address=$addr or mac-address=$mac or active-mac-address=$mac)];
+            :if ([:len $matches] = 0 and [:len $owned] = 0) do={
+            /ip dhcp-server lease add address=$addr mac-address=$mac server=$srv comment=$label disabled=no
+            } else={
+            :local exact [/ip dhcp-server lease find where server=$srv and address=$addr and mac-address=$mac];
+            :if ([:len $matches] != 1 or [:len $exact] != 1 or [:len $owned] > 1 or
+            ([:len $owned] = 1 and [:pick $owned 0] != [:pick $exact 0]))
+            do={ :error "DHCP address or MAC conflict" };
+            :local row [:pick $exact 0];
+            :if ([/ip dhcp-server lease get $row status] = "bound" and
+            ([:tostr [/ip dhcp-server lease get $row active-address]] != [:tostr $addr] or
+            [:tostr [/ip dhcp-server lease get $row active-mac-address]] != [:tostr $mac]))
+            do={ :error "DHCP address actively held by another client" };
+            :if ([/ip dhcp-server lease get $row dynamic]) do={ /ip dhcp-server lease make-static $row };
+            :set exact [/ip dhcp-server lease find where server=$srv and address=$addr and mac-address=$mac and dynamic=no];
+            :if ([:len $exact] != 1) do={ :error "failed to adopt lease" };
+            /ip dhcp-server lease set [:pick $exact 0] comment=$label disabled=no };
+            :if ([:len [/ip dhcp-server lease find where comment=$label and server=$srv and address=$addr
+            and mac-address=$mac and dynamic=no and disabled=no]] != 1) do={ :error "reservation mismatch" };
+            :put ("__infra_" . "housemate_ok__")
+        wait_for:
+          - result[0] contains __infra_housemate_ok__
+        retries: 1
+      tags: [never, apply]
+
+    - name: Apply SSH-only firewall and peer settings
+      tags: [never, apply]
+      block:
+        # Use the built-in chains so the peer cannot inherit an earlier wg-admin
+        # accept. Install the fallback drops before the exception and peer enrollment.
+        - name: Place the housemate SSH rules ahead of general input and forward access
+          community.routeros.command:
+            commands:
+              - >-
+                :local label "infra: housemate SSH {{ item.name }}";
+                :local row [/ip firewall filter find where comment=$label];
+                :if ([:len $row] > 1) do={ :error "duplicate housemate SSH filter" };
+                :if ([:len $row] = 0) do={
+                /ip firewall filter add comment=$label chain={{ item.chain }}
+                in-interface="{{ routeros_wireguard.name }}" src-address={{ housemate_peer.address }}
+                {{ item.settings }} disabled=no
+                } else={
+                /ip firewall filter set $row chain={{ item.chain }}
+                in-interface="{{ routeros_wireguard.name }}" src-address={{ housemate_peer.address }}
+                {{ item.settings }} disabled=no };
+                :local owned [:pick [/ip firewall filter find where comment=$label] 0];
+                :local first [:pick [/ip firewall filter find where chain="{{ item.chain }}" and dynamic=no] 0];
+                :if ($owned != $first) do={ /ip firewall filter move $owned destination=$first };
+                :put ("__infra_" . "housemate_ok__")
+            wait_for:
+              - result[0] contains __infra_housemate_ok__
+            retries: 1
+          loop:
+            - { name: deny router, chain: input, settings: action=drop }
+            - { name: deny forwarding, chain: forward, settings: action=drop }
+            - name: allow Mac
+              chain: forward
+              settings: >-
+                action=accept out-interface="{{ routeros_housemate.interface }}"
+                dst-address={{ housemate_peer.destination }} protocol=tcp dst-port=22
+          loop_control:
+            label: "{{ item.name }}"
+
+        - name: Verify the leading rules before enabling the housemate peer
+          community.routeros.command:
+            commands:
+              - >-
+                :local inputRules [/ip firewall filter find where chain=input and dynamic=no];
+                :local forwardRules [/ip firewall filter find where chain=forward and dynamic=no];
+                :local denyInput [/ip firewall filter find where comment="infra: housemate SSH deny router"
+                and chain=input and action=drop and disabled=no and in-interface="{{ routeros_wireguard.name }}"
+                and src-address={{ housemate_peer.address }}];
+                :local denyForward [/ip firewall filter find where comment="infra: housemate SSH deny forwarding"
+                and chain=forward and action=drop and disabled=no and in-interface="{{ routeros_wireguard.name }}"
+                and src-address={{ housemate_peer.address }}];
+                :local allowSSH [/ip firewall filter find where comment="infra: housemate SSH allow Mac"
+                and chain=forward and action=accept and disabled=no and in-interface="{{ routeros_wireguard.name }}"
+                and src-address={{ housemate_peer.address }} and out-interface="{{ routeros_housemate.interface }}"
+                and dst-address={{ housemate_peer.destination }} and protocol=tcp and dst-port=22];
+                :if ([:len $denyInput] != 1 or [:len $denyForward] != 1 or [:len $allowSSH] != 1 or
+                [:pick $inputRules 0] != [:pick $denyInput 0] or
+                [:pick $forwardRules 0] != [:pick $allowSSH 0] or
+                [:pick $forwardRules 1] != [:pick $denyForward 0])
+                do={ :error "housemate SSH filter or priority mismatch" };
+                :put ("__infra_" . "housemate_ok__")
+            wait_for:
+              - result[0] contains __infra_housemate_ok__
+            retries: 1
+          changed_when: false
+
+        - name: Reconcile the housemate peer on the existing WireGuard endpoint
+          community.routeros.command:
+            commands:
+              - >-
+                :local label "infra: WireGuard peer housemate-ssh";
+                :local row [/interface wireguard peers find where comment=$label];
+                :if ([:len $row] > 1) do={ :error "duplicate housemate peer" };
+                :if ([:len $row] = 0) do={
+                /interface wireguard peers add comment=$label {{ settings }}
+                } else={ /interface wireguard peers set $row {{ settings }} };
+                :if ([:len [/interface wireguard peers find where comment=$label and
+                interface="{{ routeros_wireguard.name }}" and public-key="{{ housemate_peer.public_key }}"
+                and allowed-address={{ housemate_peer.address }} and disabled=no]] != 1)
+                do={ :error "housemate WireGuard peer mismatch" };
+                :put ("__infra_" . "housemate_ok__")
+            wait_for:
+              - result[0] contains __infra_housemate_ok__
+            retries: 1
+          vars:
+            settings: >-
+              interface="{{ routeros_wireguard.name }}" public-key="{{ housemate_peer.public_key }}"
+              allowed-address={{ housemate_peer.address }} disabled=no
+              preshared-key="{{ housemate_peer.preshared_key }}"
+          no_log: true
