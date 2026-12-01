@@ -20,6 +20,21 @@ resource "zitadel_application_oidc" "sroster_development" {
   dev_mode                    = true
 }
 
+resource "zitadel_application_oidc" "sroster_production" {
+  org_id                      = local.org_id
+  project_id                  = zitadel_project.sroster.id
+  name                        = "Sroster production"
+  redirect_uris               = ["https://sroster.fahrican.com/auth/callback"]
+  response_types              = ["OIDC_RESPONSE_TYPE_CODE"]
+  grant_types                 = ["OIDC_GRANT_TYPE_AUTHORIZATION_CODE"]
+  app_type                    = "OIDC_APP_TYPE_WEB"
+  auth_method_type            = "OIDC_AUTH_METHOD_TYPE_BASIC"
+  version                     = "OIDC_VERSION_1_0"
+  access_token_type           = "OIDC_TOKEN_TYPE_BEARER"
+  id_token_userinfo_assertion = true
+  dev_mode                    = false
+}
+
 output "sroster_development_client_id" {
   value     = zitadel_application_oidc.sroster_development.client_id
   sensitive = true
@@ -28,4 +43,22 @@ output "sroster_development_client_id" {
 output "sroster_development_client_secret" {
   value     = zitadel_application_oidc.sroster_development.client_secret
   sensitive = true
+}
+
+output "sroster_production_client_id" {
+  value     = zitadel_application_oidc.sroster_production.client_id
+  sensitive = true
+}
+
+output "sroster_production_client_secret" {
+  value     = zitadel_application_oidc.sroster_production.client_secret
+  sensitive = true
+}
+
+output "sroster_project_id" {
+  value = zitadel_project.sroster.id
+}
+
+output "sroster_org_id" {
+  value = local.org_id
 }
