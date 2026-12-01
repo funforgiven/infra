@@ -61,6 +61,10 @@ spec:
         env:
         - name: SROSTER_ORIGIN
           value: https://sroster.fahrican.com
+        - name: SROSTER_MAP_ASSETS
+          value: /var/lib/sroster-assets/legion-20261201/terrain
+        - name: SROSTER_ITEM_ART
+          value: /var/lib/sroster-assets/legion-20261201/item-art
         envFrom:
         - secretRef:
             name: sroster-runtime
@@ -91,12 +95,18 @@ spec:
         volumeMounts:
         - name: data
           mountPath: /var/lib/sroster
+        - name: native-assets
+          mountPath: /var/lib/sroster-assets
+          readOnly: true
         - name: scratch
           mountPath: /tmp
       volumes:
       - name: data
         persistentVolumeClaim:
           claimName: sroster-data
+      - name: native-assets
+        persistentVolumeClaim:
+          claimName: sroster-native-assets
       - name: scratch
         emptyDir:
           sizeLimit: 128Mi
@@ -128,7 +138,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: web
-        image: git.fahrican.com/forge-runner/sroster-web:a19be9b@sha256:41fa94c50e8fb3ae87404a61f3b07a9eca77d3cfb8f991158c7ad68ff48a44bb
+        image: git.fahrican.com/forge-runner/sroster-web:0b9535b@sha256:edd024ea143963b236e42fec2557a70c4eca03ac09dd14f1e67b26c177eb4ad3
         ports:
         - name: http
           containerPort: 8080
