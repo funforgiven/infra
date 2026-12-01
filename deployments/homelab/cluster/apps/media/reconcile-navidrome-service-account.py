@@ -74,6 +74,9 @@ def run_password_command(args: list[str], password: str) -> None:
         raise RuntimeError("Navidrome password prompts drifted")
 
 
+# In 0.65, artwork status runs pending schema migrations before it reports.
+# The user commands open the database without migrating it.
+subprocess.run([NAVIDROME, "artwork", "status"], check=True, stdout=subprocess.DEVNULL)
 users = json.loads(navidrome("user", "list", "--format", "json").stdout)
 if not any(user["admin"] for user in users):
     raise RuntimeError("Refusing to create a service account without an admin")
