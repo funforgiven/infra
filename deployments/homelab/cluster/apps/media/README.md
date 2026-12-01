@@ -83,6 +83,19 @@ nix run .#matrix-access -- cluster -- kubectl -n media port-forward service/koit
 Visit <http://127.0.0.1:4110>. The initial login is `admin` and the password is
 the `password` entry in the SOPS-encrypted `koito.sops.yaml`.
 
+Multi-Scrobbler reads the linked ListenBrainz account and sends new listens to
+Koito. Its state is on `koito-sync-state` and its credentials are in
+`koito-sync.sops.yaml`. Koito's outgoing relay is disabled. The namespace's
+ingress policies allow only the sync pod to reach Koito over the pod network.
+
+The original ListenBrainz export is under `/data/archives` on `koito-data`.
+Koito 0.3.2 imports `listens/*.jsonl` from a ZIP and expects integer
+`listened_at` values. For a repeat import, preserve the original ZIP, validate
+that each timestamp represents a whole second, and convert its JSON type in a
+separate import copy. Compare Koito's authenticated export by timestamp and
+recording identity after importing. Navidrome keeps its own plays, stars and
+playlists.
+
 SFTPGo rebuilds its declared configuration and upload account from the runtime
 Secret at pod start. The local administrator account is only for emergency
 inspection. Browser access uses ZITADEL OIDC; local user passwords, user API

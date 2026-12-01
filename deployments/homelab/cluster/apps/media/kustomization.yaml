@@ -7,6 +7,8 @@ resources:
 - navidrome.yaml
 - koito.yaml
 - koito.sops.yaml
+- koito-sync.yaml
+- koito-sync.sops.yaml
 - audiomuse-config.yaml
 - audiomuse.yaml
 - discord-music.yaml
