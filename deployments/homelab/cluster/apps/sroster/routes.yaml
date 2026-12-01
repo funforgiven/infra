@@ -1,0 +1,83 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: sroster-public
+  namespace: sroster
+spec:
+  parentRefs:
+  - name: matrix-public
+    namespace: services-network
+    sectionName: https-sroster
+  hostnames:
+  - sroster.fahrican.com
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /api
+    - path:
+        type: PathPrefix
+        value: /auth
+    filters:
+    - type: ResponseHeaderModifier
+      responseHeaderModifier:
+        set:
+        - name: Strict-Transport-Security
+          value: max-age=31536000
+    timeouts:
+      request: 0s
+    backendRefs:
+    - name: sroster-api
+      port: 80
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    filters:
+    - type: ResponseHeaderModifier
+      responseHeaderModifier:
+        set:
+        - name: Strict-Transport-Security
+          value: max-age=31536000
+    backendRefs:
+    - name: sroster-web
+      port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: sroster-publisher
+  namespace: sroster
+spec:
+  parentRefs:
+  - name: services
+    namespace: services-network
+    sectionName: https-sroster-publisher
+  hostnames:
+  - sroster-publisher.fahrican.com
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /v1
+    backendRefs:
+    - name: sroster-api
+      port: 80
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: sroster-publisher
+  namespace: sroster
+spec:
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: sroster-publisher
+  authorization:
+    defaultAction: Deny
+    rules:
+    - action: Allow
+      principal:
+        clientCIDRs:
+        - 10.21.10.106/32

@@ -389,3 +389,17 @@ spec:
   wait: true
   dependsOn:
   - name: gateway
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sroster
+  namespace: flux-system
+spec:
+  path: ./deployments/homelab/cluster/apps/sroster
+  wait: true
+  dependsOn:
+  - name: ceph
+  - name: gateway
+  - name: forge
+  - name: backups

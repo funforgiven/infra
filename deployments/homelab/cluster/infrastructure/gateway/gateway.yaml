@@ -110,6 +110,21 @@ spec:
         selector:
           matchLabels:
             gateway.fahrican.com/services: allowed
+  - name: https-sroster-publisher
+    hostname: sroster-publisher.fahrican.com
+    protocol: HTTPS
+    port: 443
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - kind: Secret
+        name: sroster-publisher-tls
+    allowedRoutes:
+      namespaces:
+        from: Selector
+        selector:
+          matchLabels:
+            gateway.fahrican.com/sroster: allowed
   - name: https
     protocol: HTTPS
     port: 443

@@ -93,3 +93,18 @@ spec:
         selector:
           matchLabels:
             gateway.fahrican.com/matrix: allowed
+  - name: https-sroster
+    hostname: sroster.fahrican.com
+    protocol: HTTPS
+    port: 443
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - kind: Secret
+        name: sroster-public-tls
+    allowedRoutes:
+      namespaces:
+        from: Selector
+        selector:
+          matchLabels:
+            gateway.fahrican.com/sroster: allowed

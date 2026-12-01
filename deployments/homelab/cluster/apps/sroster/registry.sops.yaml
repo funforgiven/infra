@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    namespace: sroster
+    name: sroster-registry
+type: kubernetes.io/dockerconfigjson
+stringData:
+    .dockerconfigjson: ENC[AES256_GCM,data:OK0AtN1nXiM3pWIGS9temG0NjXhfB9zkCs3BnwfS5ptbxPPd/zQ4nkJqVaqodOpMViDLESWeAGACtEe085DHrcnAaYe77ZNmqjdJxyS97Ub+sZ+3FIDdWlBiuAPwkGGqJUJLqrpP+a7V0LvsTJh0iwhCLXLQ,iv:Ap4g/+Nh07u8rfU8fhdJXF+qEQWouHSAE/fWd4GdD/4=,tag:R8elH6vFtMWx/+Fk4lvKVA==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBpMEk4c24vLzFFRHB3MXIy
+            R2FlSVdBc21lZXdiUHY2RHRZNVR5Sk5pMGxzClJ0VDIvSkhxbTFhKzg3QlJOZ1hM
+            UHpCemoyQ244Z2JNOHFCYjExZFNOUVEKLS0tICtjSlFiVkdzVGY4QVNVMS90amc5
+            VUhzQml6RnVKNm40cDhrUEF0elRqY3MKzg8QxWqBqWErNUX2ejq+sBjj7raA5AV3
+            lXdqr3WwyljCAHyc32EAXzrh70W7PKI8Qf4Y47Rq5bul0bTU+0Zlpg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age14xx2n9unst4zc02lt26fxez8hg9ke44hrwefm3c9w79fap29mpuqu26eea
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBRajVJMzZGTE9jSGoxWkdB
+            Y0hHdk1ZWWhIS3JPOGVUYm41S3ZTWGUzVXhNCkc5ZWRKRGhubnU3enBGN21vcjZi
+            ZHhLVC8yODNwT0sxcmx0MWovSnJqekkKLS0tIHRhQWdKeERIS2tvdWFuTUVocUgr
+            THgvd041b3lOcG4xVnZxYW9zRnpHUHcKCC0jIcflqIFe2b2dJUZevOKxFYV/pypI
+            kiWkYEfyr0etyS9tPmX1D3RgZGT/oan5m+Jw1tv9AuMuFmUgBfhCNQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age10n9tyln0hwpdmxpe90af6kwtzrplgp9kq6qy58mnak4mugjcwy6s8w4es7
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-01T19:14:26Z"
+    mac: ENC[AES256_GCM,data:zq0qdLHVHFABbj+7WGusjFptZocfOQJwAO8kKyIU98VC6LyuvdNvXcppHhZuwE8IH1b7P3k4PFD1vMAK9TWjRML1eupYLI9qitlu6UXgQAV3rROlVt5GbZF0gUS4sX5NTJBWZirtxpFXuajMoNsVxlMKAV2L55AAdUStjLIfyTk=,iv:uq3VhqGI8EK9MctEqKK2spPgH6UNJS/S8DixtRODCxI=,tag:OmMw83ARyCI6BxH7G2pOHg==,type:str]
+    version: 3.13.3
