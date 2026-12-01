@@ -41,7 +41,7 @@ spec:
           type: RuntimeDefault
       initContainers:
       - name: install-cli
-        image: docker.io/deluan/navidrome:0.63.2@sha256:9012939114fbb1bb641b81cf96dec5ded15f0aafefe8d47a511d7cb919658e40
+        image: docker.io/deluan/navidrome:0.65.0@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
         command:
         - install
         - -m
@@ -113,7 +113,7 @@ spec:
         - name: tmp
           mountPath: /tmp
       - name: install-plugins
-        image: docker.io/deluan/navidrome:0.63.2@sha256:9012939114fbb1bb641b81cf96dec5ded15f0aafefe8d47a511d7cb919658e40
+        image: docker.io/deluan/navidrome:0.65.0@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
         command:
         - /bin/sh
         - /config/install-navidrome-plugins.sh
@@ -132,7 +132,7 @@ spec:
           mountPath: /config
           readOnly: true
       - name: configure-plugins
-        image: docker.io/deluan/navidrome:0.63.2@sha256:9012939114fbb1bb641b81cf96dec5ded15f0aafefe8d47a511d7cb919658e40
+        image: docker.io/deluan/navidrome:0.65.0@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
         command:
         - /bin/sh
         - /config/configure-navidrome-plugins.sh
@@ -198,7 +198,7 @@ spec:
           mountPath: /tmp
       containers:
       - name: navidrome
-        image: docker.io/deluan/navidrome:0.63.2@sha256:9012939114fbb1bb641b81cf96dec5ded15f0aafefe8d47a511d7cb919658e40
+        image: docker.io/deluan/navidrome:0.65.0@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
         env:
         - name: ND_AGENTS
           value: audiomuseai,lastfm,listenbrainz,deezer
