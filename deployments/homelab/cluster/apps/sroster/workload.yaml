@@ -57,7 +57,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: api
-        image: git.fahrican.com/forge-runner/sroster-api:6bd854a@sha256:c763cbf7313245470de39cf407d76f9f20beb9f10f712165e3bc9c269a022fc4
+        image: git.fahrican.com/forge-runner/sroster-api:738f1d3@sha256:fbc817d98a16cfd4c769dda7567200eb66b7aaf3037f5a0680edf838b3aedb3d
         env:
         - name: SROSTER_ORIGIN
           value: https://sroster.fahrican.com
@@ -145,7 +145,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: web
-        image: git.fahrican.com/forge-runner/sroster-web:6bd854a@sha256:4a8c5df22bb26cff074488febba0901cd64919054883940522ac4af9f83c9944
+        image: git.fahrican.com/forge-runner/sroster-web:738f1d3@sha256:41882107979d9ff68c77d03ba2b84f7b7f6a4e1d0c1f82ae0fd45ed0ac7ac99f
         ports:
         - name: http
           containerPort: 8080
