@@ -41,6 +41,8 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: sroster-api
+      annotations:
+        sroster.fahrican.com/oidc-config: production-project-v2
     spec:
       automountServiceAccountToken: false
       imagePullSecrets:
