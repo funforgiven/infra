@@ -7,9 +7,10 @@ player's computer generates the world tiles.
 
 Players start BeamNG.drive with the matching BeamNG.Earth launcher, choose
 **More → BeamMP → Direct Connect**, and enter the site's public IPv4 address and
-port `30814`. Guests can join. The CCR2004 forwards TCP and UDP `30814` to
-`10.21.40.125:30814` and reflects the public endpoint for LAN clients. The trusted
-LAN can also connect directly to the MetalLB address.
+port `30814`. Guests can join. Each player can spawn up to 32 vehicles,
+including player cars, AI traffic, and parked cars. The CCR2004 forwards TCP and
+UDP `30814` to `10.21.40.125:30814` and reflects the public endpoint for LAN
+clients. The trusted LAN can also connect directly to the MetalLB address.
 
 `BEAMMP_PRIVATE=true` and `BNGE_LISTED=false` keep the server unlisted. BeamMP's
 configuration requires a nonempty AuthKey, so this private server uses a

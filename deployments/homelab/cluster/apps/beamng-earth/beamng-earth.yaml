@@ -66,6 +66,8 @@ spec:
           value: private-direct-connect-only
         - name: BEAMMP_ALLOW_GUESTS
           value: 'true'
+        - name: BEAMMP_MAX_CARS
+          value: '32'
         - name: BEAMMP_MAP
           value: /levels/beamng_earth/info.json
         - name: BNGE_LISTED
