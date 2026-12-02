@@ -62,6 +62,8 @@ spec:
         env:
         - name: SROSTER_ORIGIN
           value: https://sroster.fahrican.com
+        - name: MALLOC_ARENA_MAX
+          value: "4"
         - name: SROSTER_MAP_ASSETS
           value: /var/lib/sroster-assets/legion-20261201/terrain
         - name: SROSTER_ITEM_ART
@@ -91,9 +93,9 @@ spec:
         resources:
           requests:
             cpu: 100m
-            memory: 128Mi
+            memory: 768Mi
           limits:
-            memory: 1Gi
+            memory: 2Gi
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
