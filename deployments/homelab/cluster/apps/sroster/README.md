@@ -12,3 +12,16 @@ Sroster serves provisioned Silkroad players and anonymous viewers of owner-share
 The web image and API image are built independently from [Sroster](https://github.com/funforgiven/sroster). Publish them to the homelab registry under the release revision and update the pinned digests in `workload.yaml`. Runtime values and the registry pull credential are SOPS encrypted. The [ZITADEL root](../../../../../components/homelab/providers/identity/sroster.tf) puts development and production in separate projects. ZITADEL includes all client IDs in a project in the audience, and the API accepts the environment's client and project only. Update the `sroster.fahrican.com/oidc-config` pod annotation when rotating the injected client credentials. The public and LAN records are managed in the [DNS root](../../../../../components/homelab/providers/dns/README.md).
 
 For deployment acceptance, verify external HTTPS and provisioned sign-in, public link scope and revocation, and all six reporters. Keep the current PartyStats deployment serving until replacement checks pass.
+
+## Telegram alerts
+
+The dedicated production bot is `@srosterbot`. BotFather creates the bot and issues its API token. Store the token, username and independently generated webhook secret as `SROSTER_TELEGRAM_BOT_TOKEN`, `SROSTER_TELEGRAM_BOT_USERNAME` and `SROSTER_TELEGRAM_WEBHOOK_SECRET` under `stringData` in `telegram.sops.yaml`. Edit that file with SOPS so only ciphertext enters Git. The API also uses the existing `SROSTER_ALERT_KEY` from `sroster-runtime`. Keep this key stable so existing links remain readable. [BotFather setup](https://core.telegram.org/bots/features#botfather) · [Sroster Telegram configuration](https://github.com/funforgiven/sroster#configure-telegram-alerts)
+
+After Flux has reconciled a new bot configuration, run the image's registration helper from the infra root. It uses the pod's secret environment and confirms Telegram registered the expected public HTTPS URL. The existing `/api` route already serves the webhook.
+
+```sh
+nix run .#matrix-access -- cluster -- kubectl -n sroster exec deployment/sroster-api -- \
+  python3 /opt/sroster/tools/configure_telegram.py
+```
+
+When rotating the token or webhook secret, update the SOPS file and increment the `sroster.fahrican.com/telegram-config` pod annotation in the same commit. Reconcile the release before running the helper again. Confirm the private deep link from **Alerts**, the Telegram confirmation, a test receipt, a selected alert and disconnect. [Telegram webhooks](https://core.telegram.org/bots/api#setwebhook)

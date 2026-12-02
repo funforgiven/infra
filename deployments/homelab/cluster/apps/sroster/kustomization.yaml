@@ -5,4 +5,5 @@ resources:
 - workload.yaml
 - routes.yaml
 - runtime.sops.yaml
+- telegram.sops.yaml
 - registry.sops.yaml

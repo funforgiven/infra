@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+    name: sroster-telegram
+    namespace: sroster
+stringData:
+    SROSTER_TELEGRAM_BOT_TOKEN: ENC[AES256_GCM,data:SZN0b1SmbPpWqYX3Gm+gWPVTMlUj+iK4FrSrKS7h3m6IN5SfTTSzPUQEkotiBw==,iv:DLQ1X1gmeLDM+atxWST639YLfy2hN6ll5Gbr3L5FyeA=,tag:kEzW3Da3yResVp/ie3WzeA==,type:str]
+    SROSTER_TELEGRAM_BOT_USERNAME: ENC[AES256_GCM,data:xsjwshRf9BeB/w==,iv:179cisjcQTVaENmgFENJmqWEyvGCoXueS9bIrVYo1eA=,tag:d93wOLgjCy+N4NEFSNaVdA==,type:str]
+    SROSTER_TELEGRAM_WEBHOOK_SECRET: ENC[AES256_GCM,data:D/3sOZAp4Ez3Xey+W9GJ8uY0192Naq7YGmsNEze+mAxyCTKgesQLVf7hjw==,iv:EwQ2Wn/XVnBKVTYADreACYXSPf+vQD6xDOB0QWpkdbw=,tag:OEuyrfZ3FMASUQzo5IzfRg==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBrNzNHeTFQZzkrbGN1TkpL
+            SThFaVA0V0VlOWpvQWRDaUI2QjkzTlZUNzBzCkdLRERORkRjTWlRcmY2eGFCaDRW
+            RWtINjNyME9GZTJVb3Z4dURBMWJHRTAKLS0tICt0QUhHdXVDT3lpaUxhNmJHWnM5
+            SmJZZmtoQ1V2MDVld1FCYjVGQjFpV3cKVJwNAdj9OYzUjcTeyoZ5hlXGkajQ6ftD
+            sgOIHbeV83S3k+B3J46ab/ngfsowzkeZwomVV+hVpO+LdtEvfp1YXg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age14xx2n9unst4zc02lt26fxez8hg9ke44hrwefm3c9w79fap29mpuqu26eea
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBzQ1pURmJuZnhsOExsc1l2
+            TWdjY1JZYjErM2VEeVU4M2JKUWhiLzFTbVFZCnhmeDcwZmVhWjB1QmxWeVJHa2RB
+            OE5nV0RBSHVzMXUzVFMrYUpvNXBSZTAKLS0tIE42V0hCVkVaY2RIL3FhNzBjUDRC
+            dFNiM2xQU0tlWWFocEVJZTFmUW5FQ3MKeBSFLlaxsI7+ReBr4dmeMK0+EHEPjyhB
+            CbUOi/03CTwWF017qhFEyvLfTQMMvoSK6yellEvedclFJX28RxB73A==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age10n9tyln0hwpdmxpe90af6kwtzrplgp9kq6qy58mnak4mugjcwy6s8w4es7
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-02T00:04:51Z"
+    mac: ENC[AES256_GCM,data:2Ckt94BmeOP58zZieulll4+sCbv/qYiW1ZGqL6FPf36CFNzJ20yYLQeEEM6Rkl7S0HUQe6HvBtT2JNQTP3wU8bD8imUA4ws15O1tLfFguIWRcH3Geh5Ep+oJte3ttmm2jo41PDcCNBHQv9Dj7Hvy+vR9+pf4uN8sv9/zaPHcCgk=,iv:eTVSsV2ktB1ydRhDByeOqLE16UoYxhi0a9LXkbTx+vk=,tag:YR3G8z4eKLv+P1G5uscfKg==,type:str]
+    version: 3.13.3

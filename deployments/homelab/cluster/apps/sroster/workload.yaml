@@ -43,6 +43,7 @@ spec:
         app.kubernetes.io/name: sroster-api
       annotations:
         sroster.fahrican.com/oidc-config: production-project-v2
+        sroster.fahrican.com/telegram-config: production-v1
     spec:
       automountServiceAccountToken: false
       imagePullSecrets:
@@ -57,7 +58,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: api
-        image: git.fahrican.com/forge-runner/sroster-api:b68edbb@sha256:549765f6ec1a0f7bef75943d9ce94d462733675dea31625c0c232122bf58fcd8
+        image: git.fahrican.com/forge-runner/sroster-api:99e63db@sha256:6bdc4e9fd479849abe90c8250b5d95a6ddc4b9a6d9741dfd23d514963628f249
         env:
         - name: SROSTER_ORIGIN
           value: https://sroster.fahrican.com
@@ -72,6 +73,8 @@ spec:
         envFrom:
         - secretRef:
             name: sroster-runtime
+        - secretRef:
+            name: sroster-telegram
         ports:
         - name: http
           containerPort: 8001
@@ -147,7 +150,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: web
-        image: git.fahrican.com/forge-runner/sroster-web:b68edbb@sha256:dd0753eadc95b088f290b71096d1c7e518289312ec9554bf73eb76df076f491b
+        image: git.fahrican.com/forge-runner/sroster-web:99e63db@sha256:1c396f8b1a88b5808a04f48f7b9ca9da0d2af3d3c0ab32ee25b830e20beaa3a6
         ports:
         - name: http
           containerPort: 8080
