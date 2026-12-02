@@ -324,6 +324,20 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: beamng-earth
+  namespace: flux-system
+  labels:
+    homelab.fahrican.com/recovery: hold
+spec:
+  path: ./deployments/homelab/cluster/apps/beamng-earth
+  wait: true
+  dependsOn:
+  - name: backups
+  - name: load-balancers
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: netbird
   namespace: flux-system
   labels:

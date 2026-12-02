@@ -614,6 +614,18 @@ all:
             destination_port: 2456-2457
             to_address: 10.21.40.124
             to_port: 2456-2457
+          - comment: 'infra: BeamNG.Earth TCP'
+            in_interface_list: INFRA-WAN
+            protocol: tcp
+            destination_port: '30814'
+            to_address: 10.21.40.125
+            to_port: '30814'
+          - comment: 'infra: BeamNG.Earth UDP'
+            in_interface_list: INFRA-WAN
+            protocol: udp
+            destination_port: '30814'
+            to_address: 10.21.40.125
+            to_port: '30814'
           - comment: 'infra: Syncthing parmigiano TCP'
             in_interface_list: INFRA-WAN
             protocol: tcp
@@ -659,6 +671,22 @@ all:
             destination_port: 2456-2457
             to_address: 10.21.40.124
             to_port: 2456-2457
+          - comment: 'infra: BeamNG.Earth TCP LAN reflection'
+            source_interface_list: INFRA-LAN
+            destination_address_type: local
+            excluded_destination_address_list: INFRA-LAN-NAT
+            protocol: tcp
+            destination_port: '30814'
+            to_address: 10.21.40.125
+            to_port: '30814'
+          - comment: 'infra: BeamNG.Earth UDP LAN reflection'
+            source_interface_list: INFRA-LAN
+            destination_address_type: local
+            excluded_destination_address_list: INFRA-LAN-NAT
+            protocol: udp
+            destination_port: '30814'
+            to_address: 10.21.40.125
+            to_port: '30814'
           routeros_source_port_pins:
           - comment: 'infra: Factorio Space Age egress port'
             source_interface: vlan40-external

@@ -1,0 +1,128 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: beamng-earth
+  namespace: games
+  annotations:
+    metallb.io/address-pool: services
+    metallb.io/loadBalancerIPs: 10.21.40.125
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  externalTrafficPolicy: Cluster
+  selector:
+    app.kubernetes.io/name: beamng-earth
+  ports:
+  - name: game-tcp
+    protocol: TCP
+    port: 30814
+    targetPort: game-tcp
+  - name: game-udp
+    protocol: UDP
+    port: 30814
+    targetPort: game-udp
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: beamng-earth
+  namespace: games
+spec:
+  serviceName: beamng-earth
+  replicas: 1
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: beamng-earth
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: beamng-earth
+        app.kubernetes.io/part-of: game-servers
+      annotations:
+        backup.velero.io/backup-volumes: data
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: beamng-earth
+        image: ghcr.io/tecnagamer/beamng.earth-server:1.10.1-beta@sha256:8558688cbd4d265a7f9141f8397e7652c2c6fba6904b1d517fe211d059103998
+        env:
+        - name: BEAMMP_NAME
+          value: Fahrican BeamNG.Earth
+        - name: BEAMMP_PRIVATE
+          value: 'true'
+        - name: BEAMMP_AUTH_KEY
+          # BeamMP requires a nonempty value for private Direct Connect servers.
+          value: private-direct-connect-only
+        - name: BEAMMP_ALLOW_GUESTS
+          value: 'true'
+        - name: BEAMMP_MAP
+          value: /levels/beamng_earth/info.json
+        - name: BNGE_LISTED
+          value: 'false'
+        ports:
+        - name: game-tcp
+          containerPort: 30814
+          protocol: TCP
+        - name: game-udp
+          containerPort: 30814
+          protocol: UDP
+        readinessProbe:
+          tcpSocket:
+            port: game-tcp
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 768Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: data
+          mountPath: /data
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      storageClassName: ceph-block
+      resources:
+        requests:
+          storage: 5Gi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: beamng-earth-game-ingress
+  namespace: games
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: beamng-earth
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+    ports:
+    - port: 30814
+      protocol: TCP
+    - port: 30814
+      protocol: UDP
