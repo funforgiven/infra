@@ -152,7 +152,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: web
-        image: git.fahrican.com/forge-runner/sroster-web:b61dd16@sha256:1d13f69a41fee66aafb6cb3df2c05297e20f23a2a614133f1a5a2533c93f7567
+        image: git.fahrican.com/forge-runner/sroster-web:10def0c@sha256:f3a4622cf8e4457321eaf8694ab92a331636c713bdeaf0cb599efcaf71038a11
         ports:
         - name: http
           containerPort: 8080
