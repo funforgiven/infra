@@ -5,6 +5,7 @@ metadata:
   namespace: flux-system
 type: Opaque
 stringData:
+  deployment-signing-key.sshpub: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIId8OfGr9xOND7DbdLwxj0RuZNFl+W7XbIBWXwMdwmxo git-signing-2026-12
   trusted-signing-key.sshpub: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL1nHHxNA1YUl+89HhieA+YOyOLYJaSRBmutEOVxVQeB
     github-funforgiven-2026-07-18
 
