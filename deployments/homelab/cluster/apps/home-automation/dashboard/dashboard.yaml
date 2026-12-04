@@ -278,6 +278,14 @@ views:
         tap_action:
           action: more-info
         entity: sensor.0x54ef441001724e3e_humidity
+      - type: template
+        entity: sensor.bosch_washerdryer_operation_state
+        icon: mdi:washing-machine
+        icon_color: teal
+        content: "Laundry · {{ state_translated(entity) }}"
+        tap_action:
+          action: navigate
+          navigation_path: /dashboard-rooftrollen/bathroom
       grid_options:
         columns: 12
         rows: auto
@@ -1834,6 +1842,51 @@ views:
         name: Light
       card_mod:
         style: 'ha-card { border-radius: 24px; box-shadow: none; border: 1px solid var(--divider-color);  }'
+    column_span: 1
+  - type: grid
+    cards:
+    - type: custom:mushroom-template-card
+      primary: Washer-dryer
+      entity: sensor.bosch_washerdryer_operation_state
+      icon: mdi:washing-machine
+      color: teal
+      secondary: >-
+        {% set program = states('select.bosch_washerdryer_selected_program') %}
+        {% set key = program.removeprefix('laundrycare_washerdryer_program_').split('_')[0] %}
+        {% set names = {'favorite': 'Favourite', 'automatic30': 'Automatic 30°',
+          'automatic4060': 'Automatic 40–60°', 'cotton': 'Cottons',
+          'delicatessilk': 'Delicates / Silk', 'drumcleandry': 'Drum care',
+          'easycare': 'Easy care', 'fastwashdry': 'Wash & Dry 45′',
+          'hygienedrylaundry': 'Hygiene', 'labeleu19': 'Eco 40–60',
+          'laundrywarming': 'Laundry warming', 'mix': 'Mixed load',
+          'moistremove': 'Drum drying', 'mydryingtime': 'Timed drying',
+          'refreshwd': 'Refresh', 'rinse': 'Rinse', 'shirtsblouses': 'Shirts / Blouses',
+          'spin': 'Spin / Drain', 'wool': 'Wool'} %}
+        {{ state_translated(entity) }}{{ ' · ' ~ names.get(key, key | capitalize)
+          if has_value(entity) and has_value('select.bosch_washerdryer_selected_program') else '' }}
+      tap_action:
+        action: more-info
+      grid_options:
+        columns: full
+        rows: auto
+    - type: tile
+      entity: sensor.bosch_washerdryer_door
+      name: Washer door
+      icon: mdi:washing-machine
+    - type: tile
+      entity: sensor.bosch_washerdryer_program_progress
+      name: Cycle progress
+      visibility:
+      - condition: numeric_state
+        entity: sensor.bosch_washerdryer_program_progress
+        above: -1
+    - type: tile
+      entity: sensor.bosch_washerdryer_remaining_program_time
+      name: Time remaining
+      visibility:
+      - condition: numeric_state
+        entity: sensor.bosch_washerdryer_remaining_program_time
+        above: -1
     column_span: 1
   subview: true
   back_path: /dashboard-rooftrollen/home

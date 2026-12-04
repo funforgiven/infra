@@ -39,6 +39,9 @@ in **Fahrican Bathroom** on the **6th floor**.
   leaf is closed.
 - Automation cards open more-info; they do not invoke an automation action when
   tapped.
+- The Laundry chip on Home opens Fahrican Bathroom. The washer-dryer card shows
+  operating state, selected program and door state. Cycle progress and time
+  remaining appear when the Bosch appliance reports numeric values.
 
 The layout takes inspiration from
 [Mushroom](https://github.com/piitaya/lovelace-mushroom) and

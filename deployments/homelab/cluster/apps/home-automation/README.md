@@ -20,6 +20,7 @@ include it.
 | Zigbee2MQTT | 2.14.1 | Ember coordinator over Ethernet at `10.21.50.20` |
 | OpenThread Border Router | ownbee v0.3.0 | TCP-connected Thread RCP at `10.21.50.21` |
 | Daikin Onecta custom integration | 4.6.19 | Cloud control and telemetry for the Daikin AC |
+| Home Connect Local | 1.0.6 | Local push updates from the Bosch washer-dryer |
 
 Every image is pinned by digest. The main StatefulSet contains HA, Matter,
 Mosquitto, Zigbee2MQTT and a backup/metrics sidecar. They share one network
@@ -112,6 +113,30 @@ and the separate trusted-LAN/admin-VPN `10.21.40.120:8123` Service; Zigbee UI an
 metrics are internal or gateway controlled. Later HTTP changes use HA's UI and
 its confirmation/rollback mechanism. The initializer never overwrites
 configuration, network identities or user state.
+
+## Bosch washer-dryer
+
+The Fahrican Bathroom WNC254A0TR uses Home Connect Local (`homeconnect_ws`).
+RouterOS reserves `10.21.50.114` on `Rooftrollen_IoT`. HA connects from
+`10.21.50.10` to the appliance on TCP 443. The integration, Python library,
+device registry and appliance profile are on the configuration PVC and included
+in the home automation backup.
+
+For a fresh HA volume, run the installer in the running HA container and restart
+Home Assistant. The installer verifies the release and wheel checksums and puts
+the pinned Python library in HA's writable `/config/deps` user site. Rerun it
+after a Python minor-version upgrade to populate the new user site.
+
+```sh
+kubectl -n home-automation exec -i home-assistant-0 -c home-assistant -- python - < deployments/homelab/cluster/apps/home-automation/install-homeconnect.py
+```
+
+Pair the appliance in the Bosch app. In [Home Connect Profile Downloader](https://github.com/bruestel/homeconnect-profile-downloader),
+choose **Europe** and **Home Assistant – Home Connect Local** and export the
+washer's ZIP. It contains the appliance key. Upload it directly through
+**Settings → Devices & services → Add integration → Home Connect Local**.
+If prompted for the host, enter the reserved IP. Assign the device to
+**Fahrican Bathroom**. The washer sends status updates over the LAN after pairing.
 
 ## Daikin Onecta
 

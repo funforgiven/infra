@@ -97,3 +97,7 @@ daikin_ac:
   area: Fahrican Loft
   name: Fahrican Loft AC
   integration: daikin_onecta
+washer_dryer:
+  model: WNC254A0TR
+  area: Fahrican Bathroom
+  integration: homeconnect_ws
