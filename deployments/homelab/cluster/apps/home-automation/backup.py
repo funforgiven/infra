@@ -8,6 +8,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import socket
@@ -18,6 +19,7 @@ import threading
 import time
 import urllib.request
 import uuid
+from xml.etree import ElementTree
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -50,7 +52,10 @@ def verify(path):
                     digest.update(chunk)
             if digest.hexdigest() != manifest['files'][member.name]:
                 raise ValueError('State checksum mismatch')
-            if member.name.endswith('.json') or '/.storage/' in member.name:
+            if re.fullmatch(r'home-assistant/\.storage/homeconnect_ws/[0-9a-f]{8}/'
+                            r'(DeviceDescription|FeatureMapping)\.xml', member.name):
+                ElementTree.parse(archive.extractfile(member))
+            elif member.name.endswith('.json') or '/.storage/' in member.name:
                 json.load(archive.extractfile(member))
             if member.name == 'home-assistant/home-assistant_v2.db':
                 with tempfile.TemporaryDirectory() as directory:

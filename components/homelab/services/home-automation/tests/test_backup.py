@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import unittest
+from xml.etree import ElementTree
 import yaml
 import jsonpatch
 
@@ -76,6 +77,19 @@ class RecoveryTests(unittest.TestCase):
             self.snapshot(failed='matter')
         self.assertEqual(previous, archive.read_bytes())
         self.assertFalse((self.control / 'pause').exists())
+
+    def test_homeconnect_profile_xml_is_validated_during_backup_and_restore(self):
+        profile = self.state / 'home-assistant/.storage/homeconnect_ws/1234abcd'
+        profile.mkdir(parents=True)
+        for name in ('DeviceDescription', 'FeatureMapping'):
+            (profile / f'{name}.xml').write_text('<profile/>')
+        archive = self.snapshot()
+        manifest = backup.verify(archive)
+        self.assertIn(str((profile / 'FeatureMapping.xml').relative_to(self.state)), manifest['files'])
+        (profile / 'FeatureMapping.xml').write_text('<profile>')
+        with self.assertRaises(ElementTree.ParseError):
+            self.snapshot()
+        self.assertEqual(backup.verify(archive), manifest)
 
     def test_symlink_failure_always_resumes_writers(self):
         (self.state / 'matter/external').symlink_to('/etc/passwd')
