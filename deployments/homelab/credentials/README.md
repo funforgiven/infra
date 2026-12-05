@@ -92,7 +92,8 @@ The command uses the personal hybrid age identity to verify the recovery copy.
    Confirm the new version decrypts to the expected payload. Refresh only
    `/run/stalwart-secrets/backup` by an atomic root-only file replacement over
    IAP. The mail service continues running on its existing credentials.
-4. Run `mail-backup.service` and then `mail-restore-check.service`. Verify a
+4. Run `mail-operations@backup.service` and then
+   `mail-operations@restore-check.service`. Verify a
    fresh `mail-gcp` snapshot, archive checksums, SQLite integrity, and PostgreSQL
    archive validation. Publish the tested ciphertext. Only after those checks,
    retire the *previous ID* from the checkpoint after matching its account and
