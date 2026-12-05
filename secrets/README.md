@@ -95,6 +95,13 @@ signatures currently use Ed25519. Keep the historical verification keys for
 old commits. [`github-ssh-key.sops`](github-ssh-key.sops) retains the former
 shared private key for legacy hosts pending enrollment.
 
+Flux verifies the head of `main` with the current deployment signer. For a
+rollback, verify the historical commit with `git verify-commit`, then publish
+the required revert as a new commit signed by the current key. The workstation
+keeps the July public key in its historical allowed signers. Before changing
+the Flux trust Secret, verify a disposable signed revision with the proposed
+public key in a separate Flux GitRepository and keep the running source healthy.
+
 After changing a secret consumed by the NixOS controller, apply the host
 configuration so sops-nix refreshes its runtime file:
 
