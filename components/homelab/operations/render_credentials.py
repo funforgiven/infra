@@ -91,7 +91,12 @@ def render(root,outputs=None):
     update(media_path,[secret("media-runtime","media",media),secret("discord-music-runtime","media",{"DISCORD_TOKEN":runtime["DISCORD_MUSIC_BOT_TOKEN"],"YOUTUBE_API_KEY":runtime["DISCORD_MUSIC_YOUTUBE_API_KEY"]})])
     for app,prefix in [("factorio","FACTORIO_"),("valheim","VALHEIM_")]:
         update(f"deployments/homelab/cluster/apps/{app}/runtime.sops.yaml",[secret(app+"-runtime","games",{k:v for k,v in runtime.items() if k.startswith(prefix)})])
-    update("deployments/homelab/cluster/infrastructure/velero/credentials.sops.yaml",[secret("velero-object-storage","velero",{"cloud":"[default]\naws_access_key_id="+runtime["B2_APPLICATION_KEY_ID"]+"\naws_secret_access_key="+runtime["B2_APPLICATION_KEY"]+"\n"})])
+    cloud = "[default]\naws_access_key_id="+runtime["B2_APPLICATION_KEY_ID"]+"\naws_secret_access_key="+runtime["B2_APPLICATION_KEY"]+"\n"
+    velero_dir = "deployments/homelab/cluster/infrastructure/velero/"
+    update(velero_dir+"credentials.sops.yaml",[secret("velero-object-storage","velero",{"cloud":cloud})])
+    protected_storage = secret("velero-object-storage","velero-v2",{"cloud":cloud})
+    protected_storage["metadata"]["labels"] = {"velero.io/exclude-from-backup": "true"}
+    update(velero_dir+"v2-object-storage.sops.yaml",[protected_storage])
     # NetBird's Barman archive lives under Velero's services/kubernetes/ prefix
     # and uses the same B2 writer.
     update("deployments/homelab/cluster/apps/netbird/server/backup.sops.yaml",[secret("netbird-backup","netbird",{"ACCESS_KEY_ID":runtime["B2_APPLICATION_KEY_ID"],"ACCESS_SECRET_KEY":runtime["B2_APPLICATION_KEY"],"AWS_REGION":region})])

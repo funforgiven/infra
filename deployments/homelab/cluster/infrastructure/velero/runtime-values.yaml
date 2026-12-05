@@ -1,9 +1,11 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
+  protected-prefix: services/kubernetes/plugins/nixos-v2/velero
   name: velero-runtime-values
   namespace: velero
 data:
+  protected-prefix: services/kubernetes/plugins/nixos-v2/velero
   values.yaml: |
     configuration:
       backupStorageLocation:

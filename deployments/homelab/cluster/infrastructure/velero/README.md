@@ -31,6 +31,27 @@ read, write, and delete within its scope, so a compromised homelab
 credential can damage these backups. Keep the administrative and restore
 credentials outside the cluster.
 
+## Kopia repository migration
+
+The `velero-v2` Helm release runs a separate server and node agents in
+`velero-v2`. It writes under `services/kubernetes/plugins/nixos-v2/velero`.
+Both releases use the same pinned chart and images. Velero 1.18 reads a single
+repository password per installation namespace. A different prefix alone
+cannot select a different password. [Velero repository credentials](https://velero.io/docs/v1.18/file-system-backup/#install-velero-node-agent)
+
+`v2-repository.sops.yaml` escrows a random 256-bit credential under the
+operator and Flux hybrid age recipients. The server requires this Secret
+before startup. Restore the same Secret when rebuilding this generation.
+`v2-object-storage.sops.yaml` contains the B2 writer for the new namespace
+and is refreshed by `render-cluster-credentials`.
+
+During qualification the four existing schedules continue in `velero`.
+Use `velero --namespace velero-v2` for the new generation and
+`velero --namespace velero` for old backups. Verify a filesystem restore
+onto a separate PVC and a CSI data-mover restore before changing the
+corresponding schedules and their recovery jobs. Preserve the original
+location and credentials while any of its backups are retained.
+
 ## Check the controller
 
 Run these commands with the homelab kubeconfig:
