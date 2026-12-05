@@ -153,7 +153,7 @@ def main():
         ["-n", "matrix-restore", "wait", "--for=condition=Ready", "--timeout=15m"]
         + ["pod/" + pod for pod in PODS]
     )
-    source_pod = get("matrix", "pod", "matrix-synapse-0")
+    source_pod = get("matrix", "pod", "matrix-dumps-0")
     image = source_pod["spec"]["containers"][0]["image"]
     job = {
         "apiVersion": "batch/v1",

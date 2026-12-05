@@ -683,13 +683,13 @@ def publish(args):
             raise ValueError("invalid published image digest")
         kfile = DEPLOYMENT / "kustomization.yaml"
         k = yaml.safe_load(kfile.read_text())
-        k["images"] = [
-            {
-                "name": destination.split(":")[0],
-                "newName": destination.split(":")[0],
-                "digest": digest,
-            }
-        ]
+        image_name = destination.split(":")[0]
+        images = k.setdefault("images", [])
+        entry = next((image for image in images if image["name"] == image_name), None)
+        if entry is None:
+            entry = {"name": image_name}
+            images.append(entry)
+        entry.update(newName=image_name, digest=digest)
         kfile.write_text(yaml.safe_dump(k, sort_keys=False))
         registry_secret = secret(
             "matrix-registry", "matrix", {".dockerconfigjson": json.dumps(auth)}

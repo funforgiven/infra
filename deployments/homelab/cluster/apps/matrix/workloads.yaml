@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: dumps
-        image: git.fahrican.com/forge-runner/matrix-runtime
+        image: matrix-backup-runtime
         command:
         - bash
         - -c

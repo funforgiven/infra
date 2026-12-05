@@ -157,7 +157,7 @@ rules:
   resources:
   - pods
   resourceNames:
-  - matrix-synapse-0
+  - matrix-dumps-0
   verbs:
   - get
 ---

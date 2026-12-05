@@ -22,3 +22,6 @@ images:
 - name: git.fahrican.com/forge-runner/matrix-runtime
   newName: git.fahrican.com/forge-runner/matrix-runtime
   digest: sha256:9a2085fccc6c24252b545f0a1899542cf315d02c91d78171d389594753e8ddcc
+- name: matrix-backup-runtime
+  newName: git.fahrican.com/forge-runner/matrix-runtime
+  digest: sha256:642484d579c41b2f19740b35d854022a7a9799cc408e85dee802f106ad44ced7

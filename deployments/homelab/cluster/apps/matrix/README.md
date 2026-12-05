@@ -77,6 +77,12 @@ nix run .#matrix-access -- cluster -- kubectl -n matrix get pods,pvc
 nix run .#matrix-access -- cluster -- nix run .#matrix-admin -- qualify
 ```
 
+The dump pod uses a separate digest of the runtime image with PostgreSQL 18.
+The restore controller takes its verifier image from the dump pod so both use
+the same PostgreSQL major version. When upgrading the database, test a dump
+and restore with the proposed image and update the `matrix-backup-runtime`
+digest in `kustomization.yaml`.
+
 Build the runtime image and run the disposable local test with:
 
 ```sh
@@ -85,8 +91,8 @@ nix build .#matrix-runtime-image
 ```
 
 Publish and pin a replacement image with `matrix-admin publish-image` only after
-review and a passing local test. The `images:` entry in `kustomization.yaml`
-pins the digest for every workload; the restore modifiers in `restore.yaml`
+review and a passing local test. The application entry in `kustomization.yaml`
+pins its runtime digest. The restore modifiers in `restore.yaml`
 carry their own pinned reference, which `publish-image` updates. Deployment
 Secrets contain the enrolled identity and session material. `matrix-admin
 initialize` writes the MAS upstream provider without a client; fill it, and
