@@ -22,8 +22,7 @@ stringData:
       sudo:
       - ALL=(ALL) NOPASSWD:ALL
       ssh_authorized_keys:
-      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL1nHHxNA1YUl+89HhieA+YOyOLYJaSRBmutEOVxVQeB
-        github-funforgiven-2026-07-18
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPie5sq4p/nWCaK7GQhoq7daGfxxBB8Hl4To4sytwEtQ unifi-login-2026-12
     write_files:
     - path: /usr/local/lib/unifi/bootstrap.sh
       permissions: '0755'
