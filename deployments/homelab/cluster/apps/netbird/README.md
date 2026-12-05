@@ -150,29 +150,25 @@ MikroTik WireGuard profile separately for infrastructure recovery.
 
 ### Service-router preshared key
 
-The existing Android service profile and its NetBird routing peers can use a
-shared random WireGuard preshared key. It protects recorded payloads while it
-remains secret. NetBird 0.80 applies this key to all peers in the profile.
-The service ACL and private DNS still apply. The native MikroTik administrator
-profile has a separate key and different privileges.
+The Android service profile and routing peers share a random 256-bit
+WireGuard preshared key. NetBird 0.80 applies this key to every peer in the
+profile. It protects recorded payloads while the key remains secret. The
+native MikroTik administrator profile uses a separate key and permissions.
 
-The encrypted candidate is in `access/router-psk.sops.yaml` under
-`stringData.preshared-key`. It has a versioned, immutable Kubernetes Secret
-name. Stage the candidate before the router rollout. Keep one healthy router
-on the previous profile while the other is checked with the replacement key.
-On the Android device, disconnect NetBird, open **Settings → Advanced →
-Pre-shared key**, enter the key, save and reconnect. Use a private device-to-device
-handoff; keep the value out of Git, chat and shell arguments.
+The routing container receives `NB_PRESHARED_KEY` from the immutable Secret
+in `access/router-psk.sops.yaml`. On Android, disconnect NetBird, open
+**Settings → Advanced → Pre-shared key**, enter the key, save and reconnect.
+Transfer the key privately between devices. A phone using the active key
+completed authenticated handshakes with Taleggio and Asiago and opened
+Home Assistant over cellular data.
 
-From cellular data, open an authorized private HTTPS service and verify a
-WireGuard handshake and increasing traffic counters on the router running the
-replacement. Inspect that peer's kernel preshared key locally on the router,
-comparing its fingerprint privately against the expected key. The NetBird
-quantum-resistance indicator specifically tracks Rosenpass. Once the phone has
-passed, wire the immutable Secret into the `netbird` container's
-`NB_PRESHARED_KEY` variable in `access/routing.yaml` and verify both routers.
-To roll back during the transition, reset the changed router to the previous
-profile and restore the matching setting on the phone.
+For a rotation, create a new versioned Secret and change one healthy router
+behind a timed rollback. Confirm a fresh phone handshake in that router’s
+WireGuard kernel interface. Synchronize the second router and open a private
+service over cellular data before publishing the new Secret reference. The
+phone may select either router for DNS or application traffic. Verify
+handshakes and traffic again after the declared router pods start.
+NetBird’s quantum-resistance indicator tracks Rosenpass separately.
 
 ## Recovery
 

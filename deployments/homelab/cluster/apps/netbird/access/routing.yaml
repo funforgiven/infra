@@ -83,6 +83,11 @@ spec:
               - NET_BIND_SERVICE
               - SYS_RESOURCE
           env:
+          - name: NB_PRESHARED_KEY
+            valueFrom:
+              secretKeyRef:
+                name: netbird-service-router-psk-v1
+                key: preshared-key
           - name: NB_MANAGEMENT_URL
             value: https://netbird.fahrican.com
           - name: NB_DISABLE_UPDATE_SETTINGS
