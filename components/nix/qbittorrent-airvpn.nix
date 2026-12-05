@@ -90,11 +90,15 @@ in
         requires = [ nsUnit ];
         after = [ nsUnit ];
       };
+      systemd.services."wireguard-${interface}-peer-toliman".preStart = ''
+        psk="$(< ${config.sops.secrets.airvpn-preshared-key.path})"
+        [[ "$psk" =~ ^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$ && ! "$psk" =~ ^A{43}=$ ]]
+      '';
       networking.wireguard.interfaces.${interface} = {
         interfaceNamespace = namespace;
         ips = [
-          "10.143.209.199/32"
-          "fd7d:76ee:e68f:a993:d5b8:3c7b:15f4:4202/128"
+          "10.132.108.61/32"
+          "fd7d:76ee:e68f:a993:33e7:b2cb:48a7:4cd2/128"
         ];
         mtu = 1320;
         privateKeyFile = config.sops.secrets.airvpn-private-key.path;

@@ -10,6 +10,7 @@ let
   name = config.networking.hostName;
   host = inventory.hosts.${name};
   bootstrap = host.bootstrap or false;
+  nodeSecrets = ./. + "/${name}.sops.yaml";
   prefix = toString cluster.managementPrefixLength;
   peers = map (item: item.management) (
     lib.attrValues (lib.filterAttrs (peer: _: peer != name) inventory.hosts)
@@ -279,22 +280,33 @@ in
     useSystemdActivation = true;
     defaultSopsFile = ./secrets.sops.yaml;
     age = {
-      keyFile = "/var/lib/sops-nix/key.txt";
+      keyFile = "/var/lib/sops-nix/age-pq.txt";
       sshKeyPaths = [ ];
     };
     secrets = {
       k3s-token.key = "k3s_token";
       ssh-host-key = {
-        key = "hosts/${name}/ssh_host_ed25519_key";
+        sopsFile = nodeSecrets;
+        key = "ssh_host_ed25519_key";
         path = "/etc/ssh/ssh_host_ed25519_key";
         mode = "0600";
       };
+      ssh-host-key-pq = {
+        sopsFile = nodeSecrets;
+        key = "ssh_host_mldsa44_ed25519_key";
+        path = "/etc/ssh/ssh_host_mldsa44_ed25519_key";
+        mode = "0600";
+      };
       console-password-hash = {
-        key = "hosts/${name}/console_password_hash";
+        sopsFile = nodeSecrets;
+        key = "console_password_hash";
         neededForUsers = true;
       };
     };
   };
+  users.users.${config.dendritic.primaryUser.username}.openssh.authorizedKeys.keys = [
+    (lib.removeSuffix "\n" (builtins.readFile ../../../secrets/cluster-admin-ssh.pub))
+  ];
   users.users.root = {
     hashedPasswordFile = config.sops.secrets.console-password-hash.path;
     openssh.authorizedKeys.keys =
@@ -306,8 +318,25 @@ in
         path = "/etc/ssh/ssh_host_ed25519_key";
         type = "ed25519";
       }
+      {
+        path = "/etc/ssh/ssh_host_mldsa44_ed25519_key";
+        type = "mldsa44-ed25519";
+      }
     ];
-    settings.PermitRootLogin = "prohibit-password";
+    settings = {
+      PermitRootLogin = "prohibit-password";
+      KexAlgorithms = [
+        "mlkem768x25519-sha256"
+        "sntrup761x25519-sha512"
+        "sntrup761x25519-sha512@openssh.com"
+      ];
+      Ciphers = [
+        "chacha20-poly1305@openssh.com"
+        "aes256-gcm@openssh.com"
+      ];
+      HostKeyAlgorithms = "ssh-mldsa44-ed25519";
+      PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519";
+    };
   };
   systemd.services.sshd = {
     after = [ "sops-install-secrets.service" ];

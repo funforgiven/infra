@@ -7,25 +7,33 @@
 let
   user = config.users.funforgiven;
   atollionWorkspace = "${user.homeDirectory}/dev/atollion";
-  hostIdentityPath = "/etc/ssh/ssh_host_ed25519_key";
   homelabHosts =
     (builtins.fromJSON (builtins.readFile ../../../deployments/homelab/hosts/inventory.json)).hosts;
   # Verification-only key for older signed commits.
   historicalSigningPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHj9lWCKgMOZg6K1QzZvNH0QYY4m0lA0l6A+E4wVdVMT historical-signing-key";
   apiTokensFile = ../../../secrets/api-tokens.yaml;
+  operatorKeyNames = [
+    "github-login"
+    "git-signing"
+    "pikvm-login"
+    "unifi-login"
+  ];
   githubSshKeyFile = ../../../secrets/github-ssh-key.sops;
   routerosSecretsFile = ../../../secrets/routeros.yaml;
-  kubernetesSecretsFile = ../../../secrets/kubernetes.yaml;
   passwordHashesFile = ../../../secrets/password-hashes.yaml;
   passwordHashSecretName = "${user.username}-password-hash";
   apiTokenKeys = {
     atollion-github-cli-token = "codex/atollion_github_cli_token";
     context7-api-key = "codex/context7_api_key";
   };
-  consumerSecretNames = builtins.attrNames apiTokenKeys ++ [
-    "github-ssh-key"
-    "instawow-access-tokens"
-  ];
+  consumerSecretNames =
+    builtins.attrNames apiTokenKeys
+    ++ operatorKeyNames
+    ++ [
+      "github-ssh-key"
+      "cluster-admin-ssh"
+      "instawow-access-tokens"
+    ];
   runtimeSecretSpecs = {
     home-assistant-midi-webhooks = {
       key = "home_midi/webhooks";
@@ -51,21 +59,9 @@ let
       key = "routeros/ccr2004_wireguard_parmigiano_preshared_key";
       sopsFile = routerosSecretsFile;
     };
-    homelab-routeros-ccr2004-wireguard-mail-preshared-key = {
-      key = "preshared_key";
-      sopsFile = ../../../secrets/mail-vpn.yaml;
-    };
     homelab-routeros-ccr2004-mullvad-private-key = {
       key = "routeros/ccr2004_mullvad_private_key";
       sopsFile = routerosSecretsFile;
-    };
-    cluster-host-age-identity = {
-      key = "cluster/host_age_identity";
-      sopsFile = kubernetesSecretsFile;
-    };
-    cluster-flux-age-identity = {
-      key = "cluster/flux_age_identity";
-      sopsFile = kubernetesSecretsFile;
     };
   };
   runtimeSecretNames = builtins.attrNames runtimeSecretSpecs;
@@ -73,7 +69,19 @@ let
   mkConsumerSopsSecrets =
     permissions:
     lib.mapAttrs (_: key: permissions // { inherit key; }) apiTokenKeys
+    // lib.genAttrs operatorKeyNames (
+      key:
+      permissions
+      // {
+        inherit key;
+        sopsFile = ../../../secrets/operator-ssh.yaml;
+      }
+    )
     // {
+      cluster-admin-ssh = permissions // {
+        sopsFile = ../../../secrets/cluster-admin-ssh.sops;
+        format = "binary";
+      };
       github-ssh-key = permissions // {
         sopsFile = githubSshKeyFile;
         format = "binary";
@@ -144,18 +152,46 @@ let
           IdentityFile = secretPaths.github-ssh-key;
           StrictHostKeyChecking = "yes";
         };
-      managedHostSshSettings = lib.mapAttrs (_: mkManagedHostSshSettings) (
-        lib.mapAttrs (_: host: {
-          hostName = host.management;
-          inherit (user) username;
-        }) homelabHosts
+      managedHostSshSettings =
+        lib.mapAttrs' (
+          name: host:
+          lib.nameValuePair "${name} ${host.management}" (
+            mkManagedHostSshSettings {
+              hostName = host.management;
+              inherit (user) username;
+            }
+            // {
+              KexAlgorithms = "mlkem768x25519-sha256";
+              HostKeyAlgorithms = "ssh-mldsa44-ed25519";
+              PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519";
+              IdentityFile = secretPaths.cluster-admin-ssh;
+            }
+          )
+        ) homelabHosts
         // {
-          burrata = {
-            hostName = "10.21.90.8";
-            username = "root";
-          };
-        }
-      );
+          "burrata 10.21.90.8 burrata.mgmt.cloud.fahrican.com" =
+            (mkManagedHostSshSettings {
+              hostName = "10.21.90.8";
+              username = "root";
+            })
+            // {
+              IdentityFile = secretPaths.pikvm-login;
+              KexAlgorithms = "mlkem768x25519-sha256";
+              HostKeyAlgorithms = "ssh-mldsa44-ed25519";
+              PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519";
+            };
+          "unifi 10.21.40.127" =
+            (mkManagedHostSshSettings {
+              hostName = "10.21.40.127";
+              username = "ubuntu";
+            })
+            // {
+              IdentityFile = secretPaths.unifi-login;
+              KexAlgorithms = "sntrup761x25519-sha512@openssh.com";
+              HostKeyAlgorithms = "ssh-ed25519";
+              PubkeyAcceptedAlgorithms = "ssh-ed25519";
+            };
+        };
       context7McpLauncher = mkSecretMcpLauncher {
         name = "context7-mcp";
         package = pkgs.context7-mcp;
@@ -226,6 +262,7 @@ let
         home.file = {
           ".ssh/config".source = lib.mkForce (config.lib.file.mkOutOfStoreSymlink sshConfigPath);
           ".ssh/allowed_signers".text = ''
+            ${config.programs.git.settings.user.email} ${lib.removeSuffix "\n" (builtins.readFile ../../../secrets/git-signing.pub)}
             ${config.programs.git.settings.user.email} ${githubPublicKey}
             ${config.programs.git.settings.user.email} ${historicalSigningPublicKey}
           '';
@@ -303,10 +340,6 @@ in
       {
         assertions = [
           {
-            assertion = lib.any (key: key.path == hostIdentityPath) config.services.openssh.hostKeys;
-            message = "The sops-nix age identity must be declared as an OpenSSH host key.";
-          }
-          {
             assertion =
               passwordHashSecret.neededForUsers
               && passwordHashSecret.path == "/run/secrets-for-users/${passwordHashSecretName}"
@@ -348,7 +381,8 @@ in
         sops = {
           defaultSopsFile = apiTokensFile;
           defaultSopsFormat = "yaml";
-          age.sshKeyPaths = [ hostIdentityPath ];
+          age.keyFile = "/var/lib/sops-nix/age-pq.txt";
+          age.sshKeyPaths = [ ];
           secrets =
             mkConsumerSopsSecrets secretPermissions
             // mkRuntimeSopsSecrets secretPermissions
@@ -374,7 +408,6 @@ in
         ];
 
         programs.ssh.systemd-ssh-proxy.enable = false;
-        services.openssh.generateHostKeys = true;
         users.users.${user.username}.hashedPasswordFile =
           config.sops.secrets.${passwordHashSecretName}.path;
       }
@@ -398,7 +431,7 @@ in
         ];
 
         sops = {
-          age.keyFile = "${config.xdg.configHome}/sops/age/keys.txt";
+          age.keyFile = "${config.xdg.configHome}/sops/age/recovery-pq.txt";
           defaultSopsFile = apiTokensFile;
           defaultSopsFormat = "yaml";
           secrets = mkConsumerSopsSecrets { mode = "0400"; };

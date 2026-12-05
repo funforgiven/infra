@@ -1,7 +1,7 @@
 # NixOS physical servers and AWS mail
 
 `deployments/homelab/hosts/` declares pecorino, taleggio and asiago as NixOS/K3s
-servers with embedded etcd, dedicated SOPS recipient, 25 Gb/s LACP/VLAN
+servers with embedded etcd, per-node SOPS recipients, 25 Gb/s LACP/VLAN
 networking and mirrored-SATA disko. Their six NVMe disks are outside disko and
 belong to Rook-Ceph. Home automation runs as Kubernetes pods; UniFi runs in a
 supported Ubuntu guest managed by KubeVirt. Mail runs on a separate aarch64 AWS
@@ -52,31 +52,55 @@ and match the host's SATA serials and connectors against
 `deployments/homelab/hosts/inventory.json` before formatting. Only the two SATA
 members are in disko; never wipe the NVMe OSD disks while Ceph holds data.
 
-Prepare an owner-only `extra-files` directory outside Git:
-
-| Destination | Encrypted source | Mode |
-| --- | --- | --- |
-| `/var/lib/sops-nix/key.txt` | `secrets/kubernetes.yaml`, `cluster.host_age_identity` | 0600; parents 0700 |
-| `/etc/ssh/ssh_host_ed25519_key` | `deployments/homelab/hosts/secrets.sops.yaml`, `hosts.<host>.ssh_host_ed25519_key` | 0600 |
+Prepare an owner-only directory on a private RAM filesystem for the target's
+bootstrap files. Run in the repository dev shell with the personal recovery
+key available to SOPS. Set `host` to the machine being installed. Keep the
+shell open and use the resulting `$EXTRA` with the installer below.
 
 ```sh
+set -euo pipefail
 umask 077
-EXTRA=/private/path/pecorino-extra-files
+host=pecorino
+EXTRA=$(mktemp -d -p "$XDG_RUNTIME_DIR" "$host-install.XXXXXXXX")
 install -d -m 0700 "$EXTRA/var/lib/sops-nix" "$EXTRA/etc/ssh"
-sops decrypt --extract '["cluster"]["host_age_identity"]' secrets/kubernetes.yaml \
-  > "$EXTRA/var/lib/sops-nix/key.txt"
-sops decrypt --extract '["hosts"]["pecorino"]["ssh_host_ed25519_key"]' \
-  deployments/homelab/hosts/secrets.sops.yaml > "$EXTRA/etc/ssh/ssh_host_ed25519_key"
-ssh-keygen -y -f "$EXTRA/etc/ssh/ssh_host_ed25519_key" | ssh-keygen -lf -
+sops decrypt --extract "[\"$host\"]" secrets/age-bootstrap.yaml > "$EXTRA/var/lib/sops-nix/age-pq.txt"
+for kind in ed25519 mldsa44_ed25519; do
+  key="ssh_host_${kind}_key"
+  sops decrypt --extract "[\"$key\"]" "deployments/homelab/hosts/$host.sops.yaml" > "$EXTRA/etc/ssh/$key"
+  actual=$(ssh-keygen -y -f "$EXTRA/etc/ssh/$key" | cut -d ' ' -f 1,2)
+  pin="$host"
+  if [ "$kind" = mldsa44_ed25519 ]; then pin="$host-pq"; fi
+  expected=$(jq -r --arg pin "$pin" '.[$pin].publicKey' deployments/homelab/ssh-host-keys.json | cut -d ' ' -f 1,2)
+  test "$actual" = "$expected"
+done
 ```
 
-Check the fingerprint against `deployments/homelab/ssh-host-keys.json`. Do not
-copy the personal or Flux age key onto the hosts. Install, which runs disko and
-destroys the selected SATA contents:
+For an existing host, install its age file at `/var/lib/sops-nix/age-pq.txt`
+as root with mode `0600` before switching generations. Stage the workstation
+first with the `workstation` identity from the same encrypted file. Keep a
+console or an existing SSH session open. The new configuration requires the
+10.6 spelling of the hybrid signature on the three cluster nodes. Test from a
+client with the repository's new public pins and the cluster administrator
+key. Roll one healthy node at a time with etcd quorum and a working recovery path.
+Pecorino needs hardware repair before its identity can be installed.
+
+Boot the NixOS installer and obtain its temporary Ed25519 host key from its
+trusted console (PiKVM or physical console) with
+`cat /etc/ssh/ssh_host_ed25519_key.pub`. On the workstation, put that public
+key in an owner-only known-hosts file outside `$EXTRA`. Use one line of the
+form `INSTALLER_ADDRESS ssh-ed25519 PUBLIC_KEY_BASE64`, substituting the same
+address used below. Verify its fingerprint with `ssh-keygen -lf` against the
+installer console. The repository-packaged installer requires this SSH trust
+check and hybrid key exchange. If the installer reboots with a new key,
+verify it at the console before continuing.
+
+Installation runs disko and destroys the selected SATA contents.
 
 ```sh
-nix run --inputs-from . nixos-anywhere -- \
+nix run .#nixos-anywhere -- \
   --flake .#pecorino --target-host root@INSTALLER_ADDRESS \
+  --ssh-option "UserKnownHostsFile=/private/path/installer_known_hosts" \
+  --ssh-option GlobalKnownHostsFile=/dev/null \
   --extra-files "$EXTRA"
 ```
 
@@ -84,6 +108,41 @@ Do not use `--copy-host-keys`; those are temporary installer keys. Remove the
 extra-files directory afterwards. A reinstalled host rejoins etcd through the
 API VIP `10.21.20.128` with the K3s token from its secrets. Restore one host at
 a time and keep etcd and Ceph quorum.
+
+### Finishing the live enrollment
+
+Taleggio and Asiago serve OpenSSH 10.6 on port 22. Both require hybrid key
+exchange, a pinned hybrid host signature and the dedicated hybrid administrator
+key. The workstation's `ssh taleggio` and `ssh asiago` aliases reach these
+listeners. The user service `infra-cluster-ssh-client.service` restores the
+administrator key and pins into the private runtime directory after login.
+Pecorino's identity is escrowed for repair.
+
+The live listener on each healthy node uses
+`/etc/systemd/system.control/sshd.service.d/90-infra-hybrid-ssh.conf` and
+`/nix/var/nix/gcroots/infra-cluster-sshd-handover`. When a node can safely
+activate its declarative generation, keep an authenticated session open. Check
+the native listener's OpenSSH version, host key, authorized administrator key
+and algorithm policy first. Stage rollback of the override before removing it
+and restarting that listener. From the workstation, open a fresh
+`ssh -o ControlPath=none HOST sudo -n true` session and verify the retired
+key is denied. Release the dedicated GC root after the native listener passes.
+On the workstation, verify both aliases and their pinned host signatures with
+the declarative identity before retiring the client handover service. The early
+workstation activation also needs its own root-owned `age-pq.txt`.
+
+The live targeted backup override uses
+`/etc/systemd/system.control/restic-backups-homelab-etcd.service.d/90-infra-hybrid-backup.conf`
+on Taleggio and Asiago. It survives a reboot and pins its tools under
+`/nix/var/nix/gcroots/infra-etcd-hybrid-backup/`. After activating a
+generation with the encrypted backup module, inspect the base unit's
+`ExecStartPre` and confirm its include list names only `recovery.tar.age`.
+The second override, `95-infra-restic-repository.conf`, selects the new
+`nixos-etcd-v2` repository and its root-only password. Check that the native
+unit points to this same repository and that its SOPS-managed password opens
+it. Remove both overrides together, reload systemd and verify the timer and
+effective pre-start command. Release the dedicated GC roots after verifying
+the first backup from the native unit. Retain the override on older generations.
 
 ### Rebuilding the whole cluster
 
@@ -102,12 +161,15 @@ kubectl wait nodes --all --for=condition=Ready --timeout=20m
 Check the chart archive SHA-256 against
 `deployments/homelab/validation/sources.json`. Flux adopts the release later.
 
-Install Flux, deliver `cluster.flux_age_identity` from `secrets/kubernetes.yaml`
-as the `flux-system/sops-age` Secret through stdin, then bootstrap the recovery
-overlay instead of `gotk-sync.yaml`:
+Install Flux and deliver only the `flux` identity. On an existing installation,
+merge the new `pq.agekey` field into the existing Secret, retaining its historical
+field until all production stages have reconciled the migrated revision. For
+a fresh cluster, create the Secret after installing the Flux components:
 
 ```sh
 kubectl apply -f deployments/homelab/cluster/bootstrap/flux/gotk-components.yaml
+sops decrypt --extract '["flux"]' secrets/age-bootstrap.yaml | \
+  kubectl -n flux-system create secret generic sops-age --from-file=pq.agekey=/dev/stdin
 kubectl -n flux-system wait deployment/source-controller --for=condition=Available --timeout=10m
 kubectl apply -k deployments/homelab/recovery
 ```
@@ -118,3 +180,30 @@ suspend the root Kustomization; otherwise its next reconciliation sets
 `suspend: true` again. Restore each app from Velero or its native backup before
 releasing it. Once everything runs, `kubectl apply -k deployments/homelab/cluster`
 returns the root to the normal path.
+
+
+## Restoring an etcd export
+
+After the backup module is activated, Restic stores `recovery.tar.age`
+under `/var/lib/homelab-etcd-export` in new snapshots. Restore that ciphertext
+with Restic, then decrypt it on the recovery workstation. Use an empty private
+destination and verify that the archive contains the expected node and K3s
+material. The live backup writer needs only the public age recipient.
+
+```sh
+set -euo pipefail
+umask 077
+restore=$(mktemp -d -p "$XDG_RUNTIME_DIR" etcd-restore.XXXXXXXX)
+age -d -i ~/.config/sops/age/recovery-pq.txt /private/path/recovery.tar.age |
+  tar -xf - -C "$restore"
+test -s "$restore/snapshot.db"
+test -s "$restore/token"
+test -s "$restore/host-age-identity"
+```
+
+The active repository ends in `services/kubernetes/nixos-etcd-v2`. The
+recovery-only `secrets/backblaze.yaml` stores the original repository URL and
+its matching password under `restic_rotation_2026_12.etcd`. Earlier Restic
+snapshots can contain the previous loose files. Randomized age
+encryption reduces deduplication between new exports. Continue monitoring the
+existing Restic retention and storage usage.

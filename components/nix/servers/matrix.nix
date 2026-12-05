@@ -95,6 +95,7 @@ _: {
             ];
             text = ''
               export HOMELAB_INVENTORY=${../../../deployments/homelab/hosts/inventory.json}
+              export HOMELAB_HOST_KEYS=${../../../deployments/homelab/ssh-host-keys.json}
               exec ${accessPython}/bin/python ${source}/access.py "$@"
             '';
           }

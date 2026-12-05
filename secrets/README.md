@@ -16,22 +16,35 @@ Both documents use the personal recovery recipient and are not deployed to hosts
 
 ## Recovery keys
 
-Back up the complete personal age identity at:
+The personal hybrid recovery identity is in
+`~/.config/sops/age/recovery-pq.txt`. Its public recipient is in
+[`recovery-age.pub`](recovery-age.pub). Keep the private file in an independent
+vault. The workstation's default `~/.config/sops/age/keys.txt` contains the
+current and historical identities so ordinary SOPS commands work for both.
+On a recovered workstation, restore the hybrid file first and use
+`export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/recovery-pq.txt"`.
+Test a restored copy with the command below. Run it from the repository root
+in a shell with the pinned SOPS CLI. The empty home prevents another identity
+from satisfying the test.
 
-```text
-~/.config/sops/age/keys.txt
+```sh
+probe_home=$(mktemp -d)
+env -i PATH="$PATH" HOME="$probe_home" XDG_CONFIG_HOME="$probe_home" \
+  SOPS_AGE_KEY_FILE=/private/path/to/restored-recovery-pq.txt \
+  sops decrypt secrets/age-bootstrap.yaml >/dev/null
+rmdir "$probe_home"
 ```
 
-It can decrypt and rekey every current SOPS document. Store its backup outside
-the workstation and test that the backup is readable.
-
-NixOS also derives a recipient from `/etc/ssh/ssh_host_ed25519_key` for secrets
-needed during unattended activation. Backing up that host key keeps the
-machine identity and its recipient. If the key is replaced, add the new
-recipient and update every host-consumed SOPS document before installation.
-
-Hosts and Flux use the age identities in `secrets/kubernetes.yaml` and host SSH
-keys in `deployments/homelab/hosts/secrets.sops.yaml`.
+[`age-bootstrap.yaml`](age-bootstrap.yaml) is encrypted only to personal recovery.
+It contains separate `workstation`, `pecorino`, `taleggio`, `asiago` and `flux`
+identities. Provision only the named identity to each destination. NixOS reads
+`/var/lib/sops-nix/age-pq.txt`, owned by root with mode `0600`, including during
+early user activation. Standalone Home Manager reads the personal hybrid file.
+Flux reads the `pq.agekey` field in `flux-system/sops-age`. Each cluster node
+can read its own SSH keys and password hash, plus the shared K3s and backup
+inputs. The workstation's machine identity cannot decrypt individual node files. Historical
+cluster identities are retained under personal recovery in `kubernetes.yaml`.
+See the [host enrollment and reinstall procedure](../components/nix/servers/README.md#reinstall-a-host--rebuild-the-cluster).
 
 Backblaze restore readers, backup decryption identities, and the ZITADEL
 break-glass credential are administrator recovery material. They are not
@@ -59,8 +72,8 @@ nix run .#sops --accept-flake-config -- path/to/workload-secrets.sops.yaml
 Generate a replacement account password hash with `mkpasswd -m yescrypt`, then
 update `users/funforgiven/password_hash` in `password-hashes.yaml`.
 
-Server installation uses `deployments/homelab/hosts/secrets.sops.yaml` for SSH
-identities and account password hashes. Password SSH login stays disabled. Host
+Server installation uses the corresponding `deployments/homelab/hosts/<host>.sops.yaml`
+for SSH identities and account password hashes. Password SSH login stays disabled. Host
 key and age bootstrap are described in the
 [server README](../components/nix/servers/README.md).
 
@@ -84,6 +97,32 @@ sudo nixos-rebuild switch --flake .#parmigiano --accept-flake-config
 ```
 
 Restart or reconcile the affected consumer after the new value is present.
+
+## AirVPN workstation cutover
+
+On 5 December 2026, Parmigiano switched its qBittorrent namespace to the
+replacement AirVPN device using two persistent systemd overrides. These take
+precedence over the native WireGuard units, including after a rebuild. The
+provider forwards TCP and UDP port `34593` to this device. The desired peer and
+runtime secret names are in the [qBittorrent module](../components/nix/qbittorrent-airvpn.nix).
+
+During the next deployment of that module and [its ciphertext](airvpn.yaml),
+confirm that the native units use the new tunnel addresses and that both
+`/run/secrets/airvpn-*` credentials match the deployed device. For the private
+key, compare the output of `wg pubkey` with the namespace interface's public
+key. Compare the PSK privately with the host-encrypted `preshared-key.cred`
+using `cmp -s`. Keep secret values out of the terminal and journal.
+
+In a maintenance window, move `95-infra-airvpn-rotation.conf` out of the
+`wireguard-airvpn.service.d` and `wireguard-airvpn-peer-toliman.service.d`
+directories under `/etc/systemd/system.control/`. Run `systemctl daemon-reload`,
+stop the peer and interface, then start the interface followed by the peer.
+Check the public key and fresh handshake inside `qbittorrent`, HTTPS over IPv4
+and IPv6, and the provider's port test with qBittorrent listening. If a check
+fails, restore both overrides, reload systemd and repeat the unit restart.
+After the native configuration passes, remove the two saved overrides, the
+`/nix/var/nix/gcroots/infra-airvpn-rotation` link and the two encrypted
+credentials in `/var/lib/infra-airvpn-rotation/`.
 
 ## Atollion GitHub CLI token
 
@@ -189,8 +228,8 @@ RouterOS automation currently receives five files:
 | `/run/secrets/homelab-routeros-ccr2004-wireguard-parmigiano-preshared-key` | Workstation WireGuard peer |
 | `/run/secrets/homelab-routeros-ccr2004-mullvad-private-key` | Destination-scoped Mullvad tunnel |
 
-Other workstation runtime files include the cluster host and Flux age
-identities. Their declarations live in
+The workstation also installs its dedicated cluster administrator SSH key.
+The runtime declarations live in
 [`secrets.nix`](../components/nix/funforgiven/secrets.nix).
 
 PPPoE credentials are encrypted recovery material because there is no
@@ -200,14 +239,13 @@ or written to a runtime file.
 
 ## Change recipients
 
-Derive an age recipient from an SSH public key:
+Create a fresh native hybrid age identity in a new owner-only file outside Git:
 
 ```sh
-nix run .#ssh-to-age --accept-flake-config \
-  < /path/to/ssh_host_ed25519_key.pub
+nix shell .#age --command age-keygen -pq -o /private/path/new-identity.txt
 ```
 
-After editing `.sops.yaml`, update each affected encrypted document:
+For an additive enrollment, edit `.sops.yaml` and update each affected document:
 
 ```sh
 nix run .#sops --accept-flake-config -- updatekeys PATH
@@ -216,11 +254,11 @@ nix run .#sops --accept-flake-config -- updatekeys PATH
 Review the recipient diff and verify that both the personal recovery identity
 and every required host or cluster identity can still decrypt their documents.
 
-If a recipient is compromised, remove it and rotate the SOPS data key in every
-affected file:
+To retire a recipient, remove it from the rule and replace it while rotating the
+SOPS data key. Supply public recipients as the arguments:
 
 ```sh
-nix run .#sops --accept-flake-config -- rotate --in-place PATH
+nix run .#sops --accept-flake-config -- rotate --rm-age "$OLD_RECIPIENT" --add-age "$NEW_RECIPIENT" --in-place PATH
 ```
 
 Then rotate the underlying API token, SSH key, password, or provider credential.

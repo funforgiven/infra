@@ -83,7 +83,7 @@ in
             "systemd-journal"
             "wheel"
           ];
-          openssh.authorizedKeys.keys = [
+          openssh.authorizedKeys.keys = lib.mkDefault [
             operator.accounts.github.sshPublicKey
           ];
         };

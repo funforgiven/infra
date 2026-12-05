@@ -178,9 +178,9 @@ nix run .#initialize-services-restic -- apply
 nix run .#enroll-service-host-secrets -- ubuntu@10.21.40.127 unifi-backup
 ```
 
-`UNIFI_BACKUP_RESTIC_PASSWORD` is generated in the declared SOPS file. Reuse it
-for enrollment and do not regenerate it: password rotation needs a Restic key
-change and a restore check.
+`UNIFI_BACKUP_RESTIC_PASSWORD` is generated in the declared SOPS file. Use it with the active repository at
+`services/hosts/unifi/v2`. The recovery-only `secrets/backblaze.yaml` holds the
+previous repository and password under `restic_rotation_2026_12.unifi`.
 
 The Backblaze reconciler consumes the usual one-time master-key intake and
 creates a separate writer restricted to `services/hosts/unifi/`. Never reuse a

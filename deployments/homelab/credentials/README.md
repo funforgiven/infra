@@ -4,8 +4,8 @@ The single homelab cluster consumes concrete SOPS Secrets beside each workload.
 Workstation enrollment inputs live here and in `secrets/service-runtime.sops.yaml`.
 `runtime-contract.yaml` declares each input's destination, generation or external
 provisioner. Host-only inputs are in `host-runtime`; they are not a Flux bundle.
-Host and Flux age identities are in `../../../secrets/kubernetes.yaml`; host SSH
-keys are in `../hosts/secrets.sops.yaml`.
+Host and Flux age identities are backed up in `../../../secrets/age-bootstrap.yaml`.
+Each host has its own SSH keys in `../hosts/<host>.sops.yaml`.
 
 On restore, reuse the enrolled values; do not generate replacement secrets or
 initialize backup repositories. Restore runtime, signing, database, backup,

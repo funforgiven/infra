@@ -17,11 +17,48 @@ INVENTORY = json.loads(Path(
 ).read_text())
 SERVERS = tuple(host["management"] for host in INVENTORY["hosts"].values())
 
+def handover_identity(server):
+    # Until the workstation generation switches, the user service holds the
+    # key in tmpfs. Trust only the repository pin for this exact node.
+    state = Path.home() / ".local/state/infra-cluster-ssh-handover"
+    host = next(name for name, node in INVENTORY["hosts"].items() if node["management"] == server)
+    if not (state / (host + ".enabled")).is_file():
+        return None
+    pin = (state / "bundle" / (host + ".pin")).resolve(strict=True)
+    inventory = Path(os.environ.get("HOMELAB_HOST_KEYS") or
+                     Path(__file__).resolve().parents[4] / "deployments/homelab/ssh-host-keys.json")
+    entry = json.loads(inventory.read_text())[host + "-pq"]
+    expected = ",".join(entry["hostNames"]) + " " + entry["publicKey"]
+    if not pin.is_relative_to("/nix/store") or pin.read_text().strip() != expected:
+        raise ValueError("Cluster handover host pin differs from the repository")
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    return runtime / "infra-cluster-ssh-handover/cluster-admin-ssh", pin
+
 def read_admin_config():
+    # Use the trust policy installed on the workstation. Once a node has a
+    # hybrid pin, a missing key or failed login must fail closed for that node.
+    pins = Path("/etc/ssh/ssh_known_hosts").read_text().splitlines()
+    hybrid_hosts = set()
+    for line in pins:
+        fields = line.split()
+        if len(fields) >= 3 and fields[1] == "ssh-mldsa44-ed25519":
+            hybrid_hosts.update(fields[0].split(","))
     for index, server in enumerate(SERVERS):
-        command = ["ssh", "-F", "/dev/null", "-i", "/run/secrets/github-ssh-key",
+        hybrid = server in hybrid_hosts
+        identity = "/run/secrets/cluster-admin-ssh" if hybrid else "/run/secrets/github-ssh-key"
+        known_hosts = "/etc/ssh/ssh_known_hosts"
+        if not hybrid:
+            staged = handover_identity(server)
+            if staged:
+                identity, known_hosts = map(str, staged)
+                hybrid = True
+        signature = "ssh-mldsa44-ed25519" if hybrid else "ssh-ed25519"
+        command = ["ssh", "-F", "/dev/null", "-i", identity,
+                   "-o", "KexAlgorithms=mlkem768x25519-sha256",
+                   "-o", "HostKeyAlgorithms=" + signature,
+                   "-o", "PubkeyAcceptedAlgorithms=" + signature,
                    "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none",
-                   "-o", "UserKnownHostsFile=/dev/null", "-o", "GlobalKnownHostsFile=/etc/ssh/ssh_known_hosts",
+                   "-o", "UserKnownHostsFile=/dev/null", "-o", "GlobalKnownHostsFile=" + known_hosts,
                    "-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
                    f"funforgiven@{server}", "sudo -n cat /etc/rancher/k3s/k3s.yaml"]
         try: return capture(command)

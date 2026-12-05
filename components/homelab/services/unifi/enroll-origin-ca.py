@@ -13,12 +13,14 @@ DESTINATION = ROOT / "deployments/homelab/cluster/apps/unifi"
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--identity-file", default="/run/secrets/github-ssh-key")
+    parser.add_argument("--identity-file", help="Override the enrolled UniFi SSH client identity")
     parser.add_argument("--known-hosts-file", help="Optional file containing the console-verified host key")
     args = parser.parse_args()
     known_hosts = ["-o", f"UserKnownHostsFile={args.known_hosts_file}"] if args.known_hosts_file else []
+    identity = ["-i", args.identity_file] if args.identity_file else []
     result = subprocess.run(
-        ["ssh", "-i", args.identity_file, "-o", "IdentitiesOnly=yes",
+        ["ssh", *identity, "-o", "IdentitiesOnly=yes",
+         "-o", "KexAlgorithms=sntrup761x25519-sha512@openssh.com",
          "-o", "IdentityAgent=none", "-o", "StrictHostKeyChecking=yes",
          "-o", "BatchMode=yes", *known_hosts, "ubuntu@10.21.40.127",
          "sudo -n cat /var/lib/unifi-proxy/tls/ca.crt"],

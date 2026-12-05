@@ -26,7 +26,8 @@ fi
 
 readonly ssh_target="$1"
 readonly profile="$2"
-ssh_options=(-o BatchMode=yes -o StrictHostKeyChecking=yes)
+ssh_options=(-o BatchMode=yes -o StrictHostKeyChecking=yes
+  -o 'KexAlgorithms=mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com')
 if [[ -n "${SERVICE_HOST_SSH_IDENTITY_FILE:-}" ]]; then
   ssh_options+=(-i "$SERVICE_HOST_SSH_IDENTITY_FILE" -o IdentitiesOnly=yes -o IdentityAgent=none)
 fi
@@ -125,7 +126,7 @@ case "$profile" in
     ssh "${ssh_options[@]}" "$ssh_target" 'sudo systemctl restart unifi-poller'
     ;;
   unifi-backup)
-    enroll_backup services/hosts/unifi UNIFI_BACKUP_RESTIC_PASSWORD \
+    enroll_backup services/hosts/unifi/v2 UNIFI_BACKUP_RESTIC_PASSWORD \
       UNIFI_BACKUP_B2_APPLICATION_KEY_ID UNIFI_BACKUP_B2_APPLICATION_KEY
     ;;
   *)

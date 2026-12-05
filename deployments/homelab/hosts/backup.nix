@@ -18,11 +18,11 @@ in
     etcd-backup-environment.key = "etcd_backup_environment";
   };
   services.restic.backups.homelab-etcd = {
-    repository = "s3:s3.us-west-004.backblazeb2.com/fahrican-cloud-recovery/services/kubernetes/nixos-etcd";
+    repository = "s3:s3.us-west-004.backblazeb2.com/fahrican-cloud-recovery/services/kubernetes/nixos-etcd-v2";
     passwordFile = config.sops.secrets.etcd-restic-password.path;
     environmentFile = config.sops.secrets.etcd-backup-environment.path;
     initialize = false;
-    paths = [ "/var/lib/homelab-etcd-export" ];
+    paths = [ "/var/lib/homelab-etcd-export/recovery.tar.age" ];
     extraBackupArgs = [
       "--host=${config.networking.hostName}"
       "--tag=homelab-etcd"
@@ -59,12 +59,17 @@ in
       test "$age" -lt 28800
       stage=/var/lib/homelab-etcd-export
       ${pkgs.coreutils}/bin/install -d -m 0700 "$stage"
-      ${pkgs.coreutils}/bin/cp --reflink=auto "$latest" "$stage/snapshot.db"
-      ${pkgs.coreutils}/bin/cp /var/lib/rancher/k3s/server/token "$stage/token"
-      ${pkgs.coreutils}/bin/cp -a /var/lib/rancher/k3s/server/tls "$stage/"
-      ${pkgs.coreutils}/bin/cp -a /var/lib/rancher/k3s/server/cred "$stage/"
-      ${pkgs.coreutils}/bin/cp /var/lib/sops-nix/key.txt "$stage/host-age-identity"
-      ${pkgs.coreutils}/bin/cp /etc/ssh/ssh_host_ed25519_key "$stage/ssh_host_ed25519_key"
+      # Only the recovery custodian
+      # can open new exports, including the Flux identity in the etcd snapshot.
+      ${pkgs.gnutar}/bin/tar -c -f - --dereference \
+        --transform='s|^homelab-[^/]*$|snapshot.db|' \
+        --transform='s|^age-pq.txt$|host-age-identity|' \
+        -C /var/lib/rancher/k3s/server/db/snapshots/ "''${latest##*/}" \
+        -C /var/lib/rancher/k3s/server token tls cred \
+        -C /var/lib/sops-nix age-pq.txt \
+        -C /etc/ssh ssh_host_ed25519_key ssh_host_mldsa44_ed25519_key \
+        | ${pkgs.age}/bin/age -R ${../../../secrets/recovery-age.pub} > "$stage/recovery.tar.age.new"
+      ${pkgs.coreutils}/bin/mv "$stage/recovery.tar.age.new" "$stage/recovery.tar.age"
     '';
     backupCleanupCommand = ''
       #!${pkgs.bash}/bin/bash

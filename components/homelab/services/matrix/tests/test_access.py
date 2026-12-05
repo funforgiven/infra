@@ -43,8 +43,26 @@ class AccessTests(unittest.TestCase):
         calls = []
         def capture(command, **kwargs):
             calls.append(command[-2])
+            self.assertIn("KexAlgorithms=mlkem768x25519-sha256", command)
+            if len(calls) == 1:
+                self.assertIn("/run/secrets/cluster-admin-ssh", command)
+                self.assertIn("HostKeyAlgorithms=ssh-mldsa44-ed25519", command)
+            else:
+                self.assertIn("/run/secrets/github-ssh-key", command)
+                self.assertIn("HostKeyAlgorithms=ssh-ed25519", command)
             if len(calls) == 1: raise subprocess.CalledProcessError(255, command)
             return b"config"
-        with patch.object(access, "capture", side_effect=capture):
+        pins = "pecorino,10.21.20.10 ssh-mldsa44-ed25519 public\n10.21.20.11 ssh-ed25519 public\n"
+        with patch.object(Path, "read_text", return_value=pins), patch.object(access, "handover_identity", return_value=None), patch.object(access, "capture", side_effect=capture):
             self.assertEqual(access.read_admin_config(), b"config")
         self.assertEqual(calls, ["funforgiven@10.21.20.10", "funforgiven@10.21.20.11"])
+
+    def test_workstation_handover_uses_scoped_identity_and_pin(self):
+        staged = (Path("/run/user/1000/infra-cluster-ssh-handover/cluster-admin-ssh"), Path("/nix/store/verified/pecorino.pin"))
+        with patch.object(Path, "read_text", return_value=""), patch.object(access, "handover_identity", return_value=staged), patch.object(access, "capture", return_value=b"config") as capture:
+            self.assertEqual(access.read_admin_config(), b"config")
+        command = capture.call_args.args[0]
+        self.assertIn(str(staged[0]), command)
+        self.assertIn("GlobalKnownHostsFile=" + str(staged[1]), command)
+        self.assertIn("HostKeyAlgorithms=ssh-mldsa44-ed25519", command)
+        self.assertIn("PubkeyAcceptedAlgorithms=ssh-mldsa44-ed25519", command)
