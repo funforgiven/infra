@@ -142,7 +142,22 @@ The second override, `95-infra-restic-repository.conf`, selects the new
 unit points to this same repository and that its SOPS-managed password opens
 it. Remove both overrides together, reload systemd and verify the timer and
 effective pre-start command. Release the dedicated GC roots after verifying
-the first backup from the native unit. Retain the override on older generations.
+the first backup from the native unit and removing the writer handover below.
+Retain the overrides on older generations.
+
+The B2 writer handover adds
+`/etc/systemd/system.control/restic-backups-homelab-etcd.service.d/96-infra-b2-writer.conf`
+and `/etc/systemd/system.control/infra-etcd-writer-handover.service` on both
+healthy nodes. That service opens the node-encrypted copy in
+`/var/lib/infra-etcd-writer-handover/env.age` into the root-only runtime file
+`/run/infra-etcd-writer/env`. After activating a generation that includes the
+rotated writer, use `sudo cmp -s /run/secrets/etcd-backup-environment /run/infra-etcd-writer/env`
+to verify the native credentials. Wait for any active backup to finish, then
+remove the writer drop-in, reload systemd, and verify that the effective
+`EnvironmentFiles` names the native SOPS file. Run and restore a fresh backup
+before stopping the handover service and removing its unit and encrypted copy.
+On Pecorino, install the current generation and SOPS credentials as part of its
+repair before enabling its backup timer.
 
 ### Rebuilding the whole cluster
 
