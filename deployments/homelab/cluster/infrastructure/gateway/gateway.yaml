@@ -9,6 +9,10 @@ spec:
     kind: Gateway
     name: services
     sectionName: https
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: services
+    sectionName: https-sroster-publisher
   tls:
     ecdhCurves:
     - X25519MLKEM768
