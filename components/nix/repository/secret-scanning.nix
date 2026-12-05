@@ -44,9 +44,13 @@
       checks.repository-secret-scan =
         pkgs.runCommandLocal "repository-secret-scan"
           {
-            nativeBuildInputs = [ pkgs.gitleaks ];
+            nativeBuildInputs = [
+              pkgs.gitleaks
+              (pkgs.python3.withPackages (ps: [ ps.pyyaml ]))
+            ];
           }
           ''
+            python ${../../homelab/validation/check_sops_recipients.py} ${inputs.self}
             gitleaks dir \
               --no-banner \
               --redact \
