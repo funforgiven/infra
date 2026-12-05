@@ -33,6 +33,7 @@ def request_json(
     payload: dict | None = None,
     data: bytes | None = None,
     allow_empty: bool = False,
+    reject_redirects: bool = False,
     timeout: int = 30,
 ) -> object:
     """Send one request with a JSON `payload` or raw `data` and decode its JSON reply.
@@ -45,8 +46,15 @@ def request_json(
         method=method,
         headers=headers,
     )
+    open_request = urllib.request.urlopen
+    if reject_redirects:
+        # A redirect must not receive the account or native API authorization header.
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None
+        open_request = urllib.request.build_opener(NoRedirect()).open
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with open_request(request, timeout=timeout) as response:
             body = response.read()
         return {} if allow_empty and not body else json.loads(body)
     except urllib.error.HTTPError as cause:

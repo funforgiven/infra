@@ -185,6 +185,11 @@ class BackblazeClient:
         try:
             storage = document["apiInfo"]["storageApi"]
             self.api_url = storage["apiUrl"]
+            self.allowed = storage.get("allowed", {})
+            parsed = urllib.parse.urlsplit(self.api_url)
+            if (parsed.scheme != "https" or not (parsed.hostname or "").endswith(".backblazeb2.com")
+                    or parsed.username is not None or parsed.password is not None or parsed.port not in (None, 443)):
+                raise ReconcileError("Backblaze returned an unexpected API endpoint")
             self.account_id = document["accountId"]
             self.authorization = document["authorizationToken"]
         except (KeyError, TypeError) as error:
@@ -203,6 +208,7 @@ class BackblazeClient:
             method=method,
             headers={"Authorization": authorization, "Content-Type": "application/json"},
             payload=payload,
+            reject_redirects=True,
             rejected="Backblaze API rejected a request with",
             failed="Backblaze API request failed",
         )

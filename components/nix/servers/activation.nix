@@ -60,6 +60,9 @@
       reconcileServicesBackblaze =
         reconcilerApplication "reconcile-services-backblaze" ./activation/reconcile_services_backblaze.py
           [ ];
+      rotateMailBackupWriter =
+        reconcilerApplication "rotate-mail-backup-writer" ./activation/rotate_mail_backup_writer.py
+          [ pkgs.age ];
       initializeServicesRestic =
         reconcilerApplication "initialize-services-restic" ./activation/initialize_services_restic.py
           [ pkgs.restic ];
@@ -105,6 +108,11 @@
         meta.description = "Update Backblaze backup settings and application keys";
       };
 
+      apps.rotate-mail-backup-writer = {
+        program = "${rotateMailBackupWriter}/bin/rotate-mail-backup-writer";
+        meta.description = "Stage and select the Backblaze mail backup writer";
+      };
+
       apps.initialize-services-restic = {
         program = "${initializeServicesRestic}/bin/initialize-services-restic";
         meta.description = "Initialize Restic repositories for service hosts";
@@ -131,6 +139,7 @@
         generate-services-credential = generateServicesCredential;
         reconcile-services-backblaze = reconcileServicesBackblaze;
         initialize-services-restic = initializeServicesRestic;
+        rotate-mail-backup-writer = rotateMailBackupWriter;
         reconcile-services-telegram = reconcileServicesTelegram;
         reconcile-services-resend = reconcileServicesResend;
         aws-mail-credentials = awsMailCredentials;
@@ -141,6 +150,8 @@
           {
             nativeBuildInputs = [
               python
+              pkgs.age
+              pkgs.sops
               pkgs.shellcheck
               runtimeContract
             ];
