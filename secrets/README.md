@@ -50,6 +50,13 @@ Backblaze restore readers, backup decryption identities, and the ZITADEL
 break-glass credential are administrator recovery material. They are not
 deployed by sops-nix or injected into the cluster.
 
+The archived Hermes and Home Assistant Restic repositories have a separate
+read-only B2 credential per host. The `archived_hosts.hermes` and
+`archived_hosts.home_assistant` entries in `backblaze.yaml` contain the
+bucket prefix, application key pair and original Restic password. Use the
+documented S3 endpoint and add `--no-lock` to Restic list and restore commands
+because these credentials cannot create lock objects. [Backup destination](../deployments/homelab/credentials/backup-destination.yaml)
+
 Recovery checkpoints in Backblaze decrypt with the age identity at
 `undercloud.etcd_recovery.age_identity` in [`backblaze.yaml`](backblaze.yaml);
 the scoped download credential is in
