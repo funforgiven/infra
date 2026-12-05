@@ -1,4 +1,4 @@
-"""Verify the repository's single-group age policies without private keys."""
+"""Verify age recipients, field selection, and encrypted values without private keys."""
 
 import base64
 import json
@@ -11,6 +11,65 @@ import yaml
 
 class RecipientPolicyError(Exception):
     pass
+
+
+DATA_REGEX = "^(data|stringData)$"
+HOST_RUNTIME_MANIFESTS = {
+    f"deployments/homelab/credentials/host-runtime/{name}.sops.yaml"
+    for name in ("atollion-agents", "backups", "generated", "unifi")
+}
+FIELD_SELECTORS = (
+    "encrypted_regex", "unencrypted_regex", "encrypted_suffix", "unencrypted_suffix",
+    "encrypted_comment_regex", "unencrypted_comment_regex",
+)
+CIPHERTEXT = re.compile(
+    r"ENC\[AES256_GCM,data:([A-Za-z0-9+/=]+),iv:([A-Za-z0-9+/=]+),"
+    r"tag:([A-Za-z0-9+/=]+),type:(str|bytes|int|float|bool|time|comment)\]"
+)
+
+
+def check_selection(settings, partial, location):
+    selectors = {key: settings[key] for key in FIELD_SELECTORS if key in settings}
+    expected = ({"encrypted_regex": DATA_REGEX},) if partial else ({}, {"unencrypted_suffix": "_unencrypted"})
+    if selectors not in expected or settings.get("mac_only_encrypted", False) is not False:
+        raise RecipientPolicyError(f"{location}: unexpected SOPS field selection or MAC scope")
+
+
+def is_ciphertext(value):
+    match = CIPHERTEXT.fullmatch(value) if isinstance(value, str) else None
+    if not match:
+        return False
+    try:
+        data, iv, tag = (base64.b64decode(part, validate=True) for part in match.groups()[:3])
+    except ValueError:
+        return False
+    return bool(data) and len(iv) == 32 and len(tag) == 16
+
+
+def check_values(value, selected, location):
+    if isinstance(value, dict):
+        for key, child in value.items():
+            check_values(child, selected or key in ("data", "stringData"), location)
+    elif isinstance(value, list):
+        for child in value:
+            check_values(child, selected, location)
+    elif selected and value not in (None, "", b"") and not is_ciphertext(value):
+        raise RecipientPolicyError(f"{location}: expected an AES-256-GCM encrypted payload value")
+
+
+def unique_mapping(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise RecipientPolicyError("Duplicate mapping key in SOPS input")
+        result[key] = value
+    return result
+
+
+class UniqueSafeLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)
+        return unique_mapping(self.construct_pairs(node, deep=deep))
 
 
 def is_hybrid_wrap(key):
@@ -28,7 +87,7 @@ def is_hybrid_wrap(key):
 
 
 def verify(root):
-    rules = yaml.safe_load((root / ".sops.yaml").read_bytes())["creation_rules"]
+    rules = yaml.load((root / ".sops.yaml").read_bytes(), Loader=UniqueSafeLoader)["creation_rules"]
     recovery = (root / "secrets/recovery-age.pub").read_text().strip()
     policies = []
     for rule in rules:
@@ -40,19 +99,25 @@ def verify(root):
             raise RecipientPolicyError("Every SOPS policy reader must have a hybrid age recipient")
         if recovery not in recipients:
             raise RecipientPolicyError("The backup recovery recipient must open every SOPS file")
-        policies.append((re.compile(rule["path_regex"]), recipients))
+        policies.append((re.compile(rule["path_regex"]), recipients, rule))
 
     paths = set((root / "deployments").rglob("*.sops.yaml"))
     paths.update(p for p in (root / "secrets").iterdir() if p.suffix in {".yaml", ".json", ".sops"})
     for path in sorted(paths):
         relative = path.relative_to(root).as_posix()
-        expected = next((keys for regex, keys in policies if regex.search(relative)), None)
-        if expected is None:
+        match = next(((keys, rule) for regex, keys, rule in policies if regex.search(relative)), None)
+        if match is None:
             raise RecipientPolicyError(f"{relative}: missing creation rule")
+        expected, rule = match
+        partial = relative.startswith("deployments/homelab/cluster/") or relative in HOST_RUNTIME_MANIFESTS
+        check_selection(rule, partial, f"{relative} creation rule")
         if relative == "secrets/age-bootstrap.yaml" and expected != {recovery}:
             raise RecipientPolicyError(f"{relative}: only personal recovery may open the machine identities")
         raw = path.read_bytes()
-        documents = [json.loads(raw)] if path.suffix in {".json", ".sops"} else list(yaml.safe_load_all(raw))
+        if path.suffix in {".json", ".sops"}:
+            documents = [json.loads(raw, object_pairs_hook=unique_mapping)]
+        else:
+            documents = list(yaml.load_all(raw, Loader=UniqueSafeLoader))
         if not documents:
             raise RecipientPolicyError(f"{relative}: empty SOPS file")
         for index, doc in enumerate(documents, start=1):
@@ -64,6 +129,11 @@ def verify(root):
                 raise RecipientPolicyError(f"{relative} document {index}: recipients differ from .sops.yaml")
             if len(keys) != len(actual) or not all(is_hybrid_wrap(key) for key in keys):
                 raise RecipientPolicyError(f"{relative} document {index}: invalid hybrid age envelope")
+            location = f"{relative} document {index}"
+            check_selection(metadata, partial, location)
+            if not is_ciphertext(metadata.get("mac")):
+                raise RecipientPolicyError(f"{location}: invalid encrypted MAC")
+            check_values({key: value for key, value in doc.items() if key != "sops"}, not partial, location)
     return len(paths)
 
 

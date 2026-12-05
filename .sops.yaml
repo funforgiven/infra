@@ -22,6 +22,10 @@ creation_rules:
   encrypted_regex: ^(data|stringData)$
   key_groups:
   - age: [*recovery, *flux]
+- path_regex: '^deployments/homelab/credentials/host-runtime/(atollion-agents|backups|generated|unifi)\.sops\.yaml$'
+  encrypted_regex: ^(data|stringData)$
+  key_groups:
+  - age: [*recovery, *workstation]
 - path_regex: '^deployments/homelab/credentials/.*\.sops\.yaml$'
   key_groups:
   - age: [*recovery, *workstation]
