@@ -35,8 +35,11 @@ The CRS bridge, the CCR VLAN-90 interface/address, and
 prerequisites but does not manage them. Removing an item from inventory does
 not delete the corresponding live RouterOS object.
 
-Passwords and WireGuard private keys are read from user-owned mode-`0400`
-sops-nix files. Public host keys come from
+RouterOS SSH passwords are read from user-owned mode-`0400` sops-nix files.
+Enroll WireGuard identities and PSKs over serial or a directly attached rescue
+port. The playbook compares the interface public key and a router-local SHA-512
+fingerprint of each enrolled PSK before applying public settings. Public SSH
+host keys come from
 `deployments/homelab/ssh-host-keys.json`; automatic SSH host-key enrollment is
 disabled.
 

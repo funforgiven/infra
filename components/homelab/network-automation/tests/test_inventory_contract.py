@@ -344,31 +344,69 @@ class NetworkInventoryTests(unittest.TestCase):
             self.playbook,
         )
 
-    def test_mail_backend_peer_is_isolated_and_gateway_allows_trusted_lan_and_vpn(self) -> None:
+    def test_retired_mail_key_and_address_have_no_access(self) -> None:
         vpn = json.loads((ROOT / "deployments/homelab/network/mail-admin-vpn.json").read_text())
-        peers = self.router["routeros_wireguard"]["peers"]
-        peer = next(peer for peer in peers if peer["name"] == "mail-aws")
-        self.assertTrue(peer["isolated_backend"])
-        self.assertEqual(vpn["address"], peer["allowed_address"])
-        self.assertEqual(vpn["publicKey"], peer["public_key"])
-        rules = [rule for rule in self.router["routeros_access_rules"]
-                 if rule["comment"].startswith("infra: services gateway ")]
-        self.assertEqual({rule["source_address"] for rule in rules}, set(vpn["gatewaySources"]))
-        self.assertEqual(3, len(rules))
-        for rule in rules:
-            self.assertEqual(rule["destination"], vpn["address"])
-            self.assertEqual(rule["destination_port"], "8080")
-            self.assertEqual(rule["source_interface"], "vlan20-servers")
-        resources = list(yaml.safe_load_all((ROOT / "deployments/homelab/cluster/infrastructure/gateway/mail-admin.yaml").read_text()))
-        policy = next(obj for obj in resources if obj["kind"] == "SecurityPolicy")["spec"]["authorization"]
-        self.assertEqual(policy["defaultAction"], "Deny")
-        self.assertEqual(policy["rules"], [{"action": "Allow", "principal": {"clientCIDRs": ["10.21.10.0/24", "10.21.91.0/24"]}}])
-        endpoint = next(obj for obj in resources if obj["kind"] == "EndpointSlice")
-        self.assertEqual(endpoint["endpoints"][0]["addresses"], [vpn["backendAddress"]])
-        wireguard_tasks = (ROOT / "components/homelab/network-automation/tasks/reconcile-routeros-wireguard.yaml").read_text()
-        self.assertIn("connection-state=new", wireguard_tasks)
-        self.assertIn("place-before=0", wireguard_tasks)
-        self.assertIn("selectattr('isolated_backend')", wireguard_tasks)
+        wireguard = self.router["routeros_wireguard"]
+        self.assertIn(vpn["publicKey"], wireguard["retired_public_keys"])
+        self.assertTrue(any(peer["name"] == "parmigiano" for peer in wireguard["peers"]))
+        for peer in wireguard["peers"]:
+            self.assertNotIn(peer["public_key"], wireguard["retired_public_keys"])
+            self.assertNotEqual(peer["allowed_address"], vpn["address"])
+        for rule in self.router["routeros_access_rules"]:
+            self.assertNotIn(rule.get("destination"), (vpn["address"], vpn["backendAddress"]))
+        retired = wireguard["retired_mail_admin"]
+        self.assertEqual(retired["destination"], vpn["backendAddress"])
+        self.assertEqual(retired["destination_port"], "8080")
+        self.assertEqual(
+            {(rule["source"], rule["source_interface"], rule.get("out_interface"), rule.get("connection_state"))
+             for rule in retired["grants"]},
+            {(address.removesuffix("/32"), "vlan20-servers", wireguard["name"], "new")
+             for address in vpn["gatewaySources"]} | {("10.21.40.154", "vlan40-external", None, None)},
+        )
+        active_comments = {rule["comment"] for rule in self.router["routeros_access_rules"]}
+        self.assertTrue(active_comments.isdisjoint(rule["comment"] for rule in retired["grants"]))
+        dns = json.loads((ROOT / "deployments/homelab/credentials/mail-dns-inputs.json").read_text())
+        self.assertTrue(dns["mail_admin_via_iap"])
+
+    def test_mail_gateway_restricts_the_archived_backend_when_configured(self) -> None:
+        gateway = ROOT / "deployments/homelab/cluster/infrastructure/gateway"
+        if "mail-admin.yaml" in yaml.safe_load((gateway / "kustomization.yaml").read_text())["resources"]:
+            resources = list(yaml.safe_load_all((gateway / "mail-admin.yaml").read_text()))
+            policy = next(doc for doc in resources if doc["kind"] == "SecurityPolicy")["spec"]["authorization"]
+            self.assertEqual(policy["defaultAction"], "Deny")
+            self.assertEqual(policy["rules"], [{"action": "Allow", "principal": {"clientCIDRs": ["10.21.10.0/24", "10.21.91.0/24"]}}])
+            endpoints = next(doc for doc in resources if doc["kind"] == "EndpointSlice")["endpoints"]
+            self.assertEqual(endpoints[0]["addresses"], [self.router["routeros_wireguard"]["retired_mail_admin"]["destination"]])
+
+    def test_wireguard_remote_commands_keep_key_material_on_its_endpoint(self) -> None:
+        tasks = yaml.safe_load((PLAYBOOK.parent / "tasks" / "reconcile-routeros-wireguard.yaml").read_text())
+        for task in tasks:
+            for command in task.get("community.routeros.command", {}).get("commands", []):
+                with self.subTest(task=task["name"]):
+                    self.assertNotRegex(command, r"\b(?:private-key|preshared-key)\s*=")
+                    if "preshared_key_file" in command:
+                        self.assertRegex(command, r"preshared_key_file\) \| trim \| hash\('sha512'\) }}")
+                    self.assertNotIn("private_key_file", command)
+                    if "/interface wireguard" in command and " print " in command:
+                        self.assertIn("proplist=", command)
+                        self.assertNotRegex(command, r"\b(?:private-key|preshared-key)\b")
+
+    def test_router_default_is_read_only_and_apply_retires_the_old_mail_access(self) -> None:
+        def selected(*args):
+            return subprocess.check_output(
+                ["ansible-playbook", "--list-tasks", "--limit", "core_router", *args, PLAYBOOK.name],
+                cwd=PLAYBOOK.parent,
+                text=True,
+            )
+
+        default = selected()
+        apply = selected("--tags", "apply")
+        self.assertIn("Read current WireGuard admin state", default)
+        for task in ("Revoke retired public keys on the admin interface",
+                     "Disable the historical AWS mail grants if a backup restored them",
+                     "Reconcile the WireGuard admin interface"):
+            self.assertNotIn(task, default)
+            self.assertIn(task, apply)
 
     def test_internal_management_dns_matches_host_inventory(self) -> None:
         for host in ("pecorino", "taleggio", "asiago"):
@@ -573,18 +611,6 @@ class NetworkInventoryTests(unittest.TestCase):
                     "10.21.20.131",
                     "tcp",
                     "443",
-                ),
-                (
-                    "infra: services gateway pecorino to mail administration",
-                    "infra-forward", "vlan20-servers", "10.21.91.3/32", "tcp", "8080",
-                ),
-                (
-                    "infra: services gateway taleggio to mail administration",
-                    "infra-forward", "vlan20-servers", "10.21.91.3/32", "tcp", "8080",
-                ),
-                (
-                    "infra: services gateway asiago to mail administration",
-                    "infra-forward", "vlan20-servers", "10.21.91.3/32", "tcp", "8080",
                 ),
                 (
                     "infra: UniFi AP inform", "infra-forward", "vlan90-mgmt",

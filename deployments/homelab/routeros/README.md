@@ -127,14 +127,41 @@ uses `10.21.91.1` for private DNS. The stable `10.21.40.122` services Gateway
 fronts every personal service hostname, so publishing another application on
 that Gateway does not require another WireGuard route or firewall rule.
 
-The mail administration backend is an isolated peer on the same WireGuard
-interface at `10.21.91.3/32`. Only the three server management egress addresses
-`10.21.20.10/32`, `.11/32` and `.12/32` may reach its port 8080; Envoy admits end users to that route only from the admin
-VPN. Early input and forward drops prevent the mail peer from initiating any
-router or homelab connection, while established replies continue normally. Its
-preshared key is in `secrets/mail-vpn.yaml`, exposed by sops-nix at the declared
-runtime path. The private mail route uses the services Gateway and does
-not change administrator client routes.
+The former AWS mail peer at `10.21.91.3/32` is retired. Its public key stays
+on the revocation list for restored routers. The same apply checks and disables
+four historical grants to TCP 8080 at that address, including the original
+VLAN 40 source `10.21.40.154` and the three server-VLAN sources
+`10.21.20.10–12`. Each rule must match its recorded ownership and scope.
+The current mail VM uses
+[GCP OS Login through IAP](../../../components/homelab/services/mail-gcp/README.md).
+
+### Provision WireGuard keys at the router
+
+Use the physical serial console or a directly attached administration computer
+running WinBox on the isolated CCR rescue port. For WinBox, connect to
+`ether8`, give the computer `192.168.88.2/24`, log in at `192.168.88.1`
+and confirm the device identity. Keep this session open throughout a cutover.
+Use the WireGuard fields in WinBox for private values. The normal SSH playbook
+updates public settings and checks that the enrolled keys match before
+enabling an interface or peer. The CCR's wired SSH management login still uses
+password authentication and classical key exchange.
+
+On a fresh router, provision these rows before applying the playbook. Match
+the names and comments exactly so the automation can identify its own rows.
+
+| WinBox row | Local enrollment |
+| --- | --- |
+| WireGuard interface `wg-admin`, comment `infra: WireGuard admin` | Import the interface key from the encrypted recovery copy. For a new identity generate a fresh key, escrow it, and record the displayed public key in `routeros_wireguard.public_key`. |
+| WireGuard peer, comment `infra: WireGuard peer <name>` | Select `wg-admin`, enter the device public key, its unique allowed `/32`, and the same random 32-byte PSK installed on the client. Keep the matching PSK in the encrypted peer entry. The playbook checks a SHA-512 fingerprint. |
+
+For a live administrator rotation keep the existing profile operational.
+Enroll the replacement client alongside it with a distinct name and unused
+`/32`. A server key rotation also needs a parallel interface, UDP port and
+scoped firewall rules so the existing endpoint can keep serving the old
+profile. From outside the LAN, confirm a fresh handshake and a new SSH
+session to a pinned cluster host through the replacement profile. Keep the
+rescue session and old profile until the new session works. Then revoke the
+old key and confirm a fresh attempt using it fails.
 
 ## Reconciliation
 
