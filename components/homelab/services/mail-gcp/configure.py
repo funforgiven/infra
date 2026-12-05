@@ -17,6 +17,24 @@ RUNTIME = Path("/run/stalwart-secrets")
 STATE = Path("/var/lib/stalwart")
 
 
+def google_secret_request(url, token, *, post=False, payload=None):
+    # curl reads both the bearer and any secret payload through stdin. Keeping
+    # the TLS group explicit prevents a credential transfer over classical KEX.
+    if not token or any(char in token for char in "\r\n"):
+        raise ValueError("Invalid Google access token")
+    config = ["header = " + json.dumps("Authorization: Bearer " + token)]
+    if post:
+        body = "" if payload is None else json.dumps(payload, separators=(",", ":"))
+        config.extend(['header = "Content-Type: application/json"', "data-binary = " + json.dumps(body)])
+    response = subprocess.run(
+        ["curl", "-q", "--proto", "=https", "--tlsv1.3", "--curves", "X25519MLKEM768",
+         "--connect-timeout", "10", "--max-time", "30", "--silent", "--show-error",
+         "--fail", "--config", "-", "--url", url],
+        input=("\n".join(config) + "\n").encode(), stdout=subprocess.PIPE, check=True,
+    )
+    return json.loads(response.stdout)
+
+
 def fetch_secrets():
     project = os.environ["MAIL_GCP_PROJECT"]
     request = urllib.request.Request(
@@ -32,9 +50,8 @@ def fetch_secrets():
     files = {}
     for name in ("admin", "mailbox", "canary", "backup", "resend", "gcs-hmac"):
         url = f"https://secretmanager.googleapis.com/v1/projects/{project}/secrets/mail-{name}/versions/latest:access"
-        with urllib.request.urlopen(urllib.request.Request(
-                url, headers={"Authorization": "Bearer " + token}), timeout=20) as response:
-            value = base64.b64decode(json.load(response)["payload"]["data"], validate=True).strip()
+        response = google_secret_request(url, token)
+        value = base64.b64decode(response["payload"]["data"], validate=True).strip()
         if not value:
             raise ValueError(f"Missing value for {name}")
         if name == "gcs-hmac":

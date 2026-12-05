@@ -2,15 +2,17 @@
 """Enroll credentials for an AWS-to-GCP migration without logging or storing their values."""
 
 import argparse
+import base64
 import json
 import subprocess
 import urllib.parse
-import urllib.request
+
+from configure import google_secret_request
 
 
 def main(project, profile):
-    def gcloud(*args, data=None):
-        return subprocess.run(["gcloud", *args, "--project", project], input=data,
+    def gcloud(*args):
+        return subprocess.run(["gcloud", *args, "--project", project],
                               stdout=subprocess.PIPE, check=True).stdout
 
     for name in ("admin", "mailbox", "canary", "resend", "backup", "gcs-hmac"):
@@ -18,14 +20,12 @@ def main(project, profile):
         if gcloud("secrets", "versions", "list", target, "--filter=state=ENABLED",
                   "--limit=1", "--format=value(name)").strip():
             continue
+        token = gcloud("auth", "print-access-token").decode().strip()
         if name == "gcs-hmac":
             owner = f"mail-blobs@{project}.iam.gserviceaccount.com"
             url = (f"https://storage.googleapis.com/storage/v1/projects/{project}/hmacKeys?"
                    + urllib.parse.urlencode({"serviceAccountEmail": owner}))
-            token = gcloud("auth", "print-access-token").decode().strip()
-            req = urllib.request.Request(url, data=b"", headers={"Authorization": "Bearer " + token})
-            with urllib.request.urlopen(req, timeout=30) as response:
-                key = json.load(response)
+            key = google_secret_request(url, token, post=True)
             access_id = key["metadata"]["accessId"]
             value = json.dumps({"accessId": access_id, "secret": key["secret"]}).encode()
         else:
@@ -36,7 +36,9 @@ def main(project, profile):
         if not value or value == b"None":
             raise ValueError(f"No credential returned for {name}")
         try:
-            gcloud("secrets", "versions", "add", target, "--data-file=-", data=value)
+            url = f"https://secretmanager.googleapis.com/v1/projects/{project}/secrets/{target}:addVersion"
+            google_secret_request(url, token, post=True,
+                                  payload={"payload": {"data": base64.b64encode(value).decode("ascii")}})
         except subprocess.CalledProcessError:
             if name == "gcs-hmac":
                 gcloud("storage", "hmac", "update", access_id, "--deactivate")
