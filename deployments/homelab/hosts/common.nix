@@ -36,7 +36,10 @@ let
   };
 in
 {
-  imports = [ ./backup.nix ];
+  imports = [
+    ./backup.nix
+    ./mullvad-gateway.nix
+  ];
   assertions = [
     {
       assertion = lib.count (peer: peer.bootstrap or false) (lib.attrValues inventory.hosts) == 1;

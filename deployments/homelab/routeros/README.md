@@ -149,6 +149,51 @@ resolved address list, HTTPS to both the site and asset host, and the two VLANs'
 classifier/routing counters. The preflight refuses active FastTrack rules,
 which would bypass this policy.
 
+## Testing the replacement Mullvad gateways
+
+The node role defines an opt-in `mullvad-gateway.service` on Taleggio for
+`jp-osa-wg-102` and Asiago for `us-nyc-wg-301`. Each node receives its own
+registered WireGuard profile from its node-specific SOPS file. The pinned
+Mullvad v1.0.6 utility negotiates Classic McEliece and ML-KEM-1024 with the
+relay and installs an ephemeral WireGuard identity and PSK. Its release
+signature was checked against the Mullvad RSW key
+`10241484929EEC4248D6F68035332B90D3936CAE`. The package pins the archive
+and extracted executable by SHA-256. [Mullvad's guide](https://mullvad.net/en/help/quantum-resistant-tunnels-with-wireguard)
+
+On a node running this configuration, start the test explicitly. Startup
+succeeds after a client in a second namespace reaches the expected Mullvad
+exit over both IPv4 and IPv6. The gateway permits forwarding from that client's
+veth through the upgraded tunnel. WireGuard's UDP socket uses the existing
+host network. The service has private routes, nftables rules and namespace
+mounts, and stops both namespaces together. The service checks the PSK, ephemeral public key and handshake age every
+minute and retests both authenticated exits every five minutes. Loss of the
+PSK, return of the registered key, a handshake older than five minutes, or a
+failed exit check ends the service and tears down forwarding. Systemd retries
+30 seconds later with a new negotiation using the registered identity.
+
+```sh
+sudo systemctl start mullvad-gateway
+sudo systemctl is-active mullvad-gateway
+sudo journalctl -u mullvad-gateway --no-pager -n 10
+sudo systemctl stop mullvad-gateway
+```
+
+On 5 December 2026 a one-shot test on each node verified both IP families,
+then lowered its own WireGuard link and confirmed that neither family could
+reach the public endpoint. Both tests removed their private namespaces and
+profiles. Each node also passed a fresh service startup through systemd's
+credential directory, readiness notification and explicit stop. Host routes
+and K3s invocation IDs matched the pre-test state.
+
+The current router policy still directs production traffic to its existing
+peers. Attaching a server-VLAN ingress and selecting it for routed traffic
+are separate changes. Validate addresses against live DHCP leases, MetalLB
+and static reservations, then run duplicate-address detection. Test the
+alternative next hop with one source and a specific destination before moving
+either policy table. Preserve the existing location-specific selectors,
+return routes and fail-closed filters. Keep the previous tables and a
+verified router management session available during that switch.
+
 ## Remote administration
 
 Native MikroTik WireGuard is the infrastructure recovery path. Keep its client
