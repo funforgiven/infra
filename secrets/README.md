@@ -77,17 +77,16 @@ for SSH identities and account password hashes. Password SSH login stays disable
 key and age bootstrap are described in the
 [server README](../components/nix/servers/README.md).
 
-Replace the binary GitHub SSH private key without first copying it into the
-repository:
-
-```sh
-nix run .#sops --accept-flake-config -- encrypt \
-  --input-type binary \
-  --output-type binary \
-  --filename-override secrets/github-ssh-key.sops \
-  --output secrets/github-ssh-key.sops \
-  /secure/path/github_ed25519
-```
+GitHub account authentication and Git signing use separate entries in
+[`operator-ssh.yaml`](operator-ssh.yaml). Register [`github-login.pub`](github-login.pub)
+as an authentication key and [`git-signing.pub`](git-signing.pub) as a signing
+key. After enrollment, check the account with `ssh -T git@github.com`, fetch
+with the normal repository remote, and verify a disposable signed commit with
+`git verify-commit`. The workstation pins GitHub's Ed25519 host key and
+requires `mlkem768x25519-sha256` for key exchange. Account and commit
+signatures currently use Ed25519. Keep the historical verification keys for
+old commits. [`github-ssh-key.sops`](github-ssh-key.sops) retains the former
+shared private key for legacy hosts pending enrollment.
 
 After changing a secret consumed by the NixOS controller, apply the host
 configuration so sops-nix refreshes its runtime file:

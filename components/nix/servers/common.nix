@@ -83,8 +83,9 @@ in
             "systemd-journal"
             "wheel"
           ];
+          # Retain the archived server login. Cluster nodes select their own key.
           openssh.authorizedKeys.keys = lib.mkDefault [
-            operator.accounts.github.sshPublicKey
+            (lib.removeSuffix "\n" (builtins.readFile ../../../secrets/github-ssh-key.pub))
           ];
         };
       };

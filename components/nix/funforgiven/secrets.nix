@@ -139,6 +139,9 @@ let
     let
       allowedSignersFile = "${config.home.homeDirectory}/.ssh/allowed_signers";
       githubPublicKey = user.accounts.github.sshPublicKey;
+      githubKnownHosts = pkgs.writeText "github-known-hosts" ''
+        github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+      '';
       mkManagedHostSshSettings =
         {
           hostName,
@@ -149,7 +152,6 @@ let
           User = username;
           IdentityAgent = "none";
           IdentitiesOnly = true;
-          IdentityFile = secretPaths.github-ssh-key;
           StrictHostKeyChecking = "yes";
         };
       managedHostSshSettings =
@@ -263,7 +265,7 @@ let
           ".ssh/config".source = lib.mkForce (config.lib.file.mkOutOfStoreSymlink sshConfigPath);
           ".ssh/allowed_signers".text = ''
             ${config.programs.git.settings.user.email} ${lib.removeSuffix "\n" (builtins.readFile ../../../secrets/git-signing.pub)}
-            ${config.programs.git.settings.user.email} ${githubPublicKey}
+            ${config.programs.git.settings.user.email} ${lib.removeSuffix "\n" (builtins.readFile ../../../secrets/github-ssh-key.pub)}
             ${config.programs.git.settings.user.email} ${historicalSigningPublicKey}
           '';
           ".ssh/github_ed25519.pub".text = "${githubPublicKey}\n";
@@ -277,7 +279,7 @@ let
           git = {
             signing = {
               format = "ssh";
-              key = secretPaths.github-ssh-key;
+              key = secretPaths.git-signing;
               signByDefault = true;
             };
             settings.gpg.ssh.allowedSignersFile = allowedSignersFile;
@@ -304,7 +306,13 @@ let
                 User = "git";
                 IdentityAgent = "none";
                 IdentitiesOnly = true;
-                IdentityFile = secretPaths.github-ssh-key;
+                IdentityFile = secretPaths.github-login;
+                KexAlgorithms = "mlkem768x25519-sha256";
+                HostKeyAlgorithms = "ssh-ed25519";
+                StrictHostKeyChecking = "yes";
+                UserKnownHostsFile = "${githubKnownHosts}";
+                GlobalKnownHostsFile = "/dev/null";
+                UpdateHostKeys = "no";
               };
               "*".IdentityAgent = "none";
             }
