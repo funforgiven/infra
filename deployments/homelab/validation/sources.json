@@ -101,6 +101,11 @@
       "url": "https://github.com/vmware-tanzu/helm-charts/releases/download/velero-12.1.0/velero-12.1.0.tgz",
       "ref": "12.1.0",
       "archiveSHA256": "cd23589ad1b2d25cdd3220f6866b3f6f4c5683c4c09494e76a14700b33f81f83"
+    },
+    "velero/velero-v2": {
+      "url": "https://github.com/vmware-tanzu/helm-charts/releases/download/velero-12.1.0/velero-12.1.0.tgz",
+      "ref": "12.1.0",
+      "archiveSHA256": "cd23589ad1b2d25cdd3220f6866b3f6f4c5683c4c09494e76a14700b33f81f83"
     }
   },
   "vendors": {

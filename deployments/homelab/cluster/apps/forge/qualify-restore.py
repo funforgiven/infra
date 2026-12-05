@@ -10,10 +10,13 @@ from restore_cleanup import cleanup
 api = Kubernetes().request
 
 
-velero = "/apis/velero.io/v1/namespaces/velero"
+velero = "/apis/velero.io/v1/namespaces/velero-v2"
 backup_name = os.environ.get("RESTORE_BACKUP")
 if backup_name:
-    backup = api("GET", velero + "/backups/" + backup_name)
+    backup = api("GET", velero + "/backups/" + backup_name, missing=True)
+    if backup is None:
+        velero = "/apis/velero.io/v1/namespaces/velero"
+        backup = api("GET", velero + "/backups/" + backup_name)
 else:
     backups = api("GET", velero + "/backups?labelSelector=velero.io%2Fschedule-name%3Dservices-daily")["items"]
     eligible = [item for item in backups if item.get("status", {}).get("phase") == "Completed"
@@ -36,7 +39,7 @@ cleanup(api)
 name = "forge-qualification-" + datetime.datetime.now(datetime.UTC).strftime("%Y%m%d%H%M%S")
 api("POST", velero + "/restores", {
     "apiVersion": "velero.io/v1", "kind": "Restore",
-    "metadata": {"name": name, "namespace": "velero",
+    "metadata": {"name": name, "namespace": backup["metadata"]["namespace"],
                  "labels": {"backup.fahrican.com/qualification": "true"}},
     "spec": {"backupName": backup_name, "includedNamespaces": ["forge"],
              # Velero 1.18 gates even file-system restores on PV inclusion.

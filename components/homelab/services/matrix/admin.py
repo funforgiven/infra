@@ -707,7 +707,7 @@ def publish(args):
             k["resources"].append("registry.sops.yaml")
         if "registry-restore.sops.yaml" not in k["resources"]:
             k["resources"].append("registry-restore.sops.yaml")
-        restore_file = DEPLOYMENT / "restore.yaml"
+        restore_file = DEPLOYMENT / "velero-access/base/restore.yaml"
         restore_docs = list(yaml.safe_load_all(restore_file.read_text()))
         for doc in restore_docs:
             if doc["kind"] == "ConfigMap":

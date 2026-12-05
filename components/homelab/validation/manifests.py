@@ -64,6 +64,23 @@ def decrypted_objects(root):
     return objects
 
 
+def chart_owner(release, objects):
+    """Resolve a shared Flux-generated HelmChart to its pinned source release."""
+    reference = release["spec"].get("chartRef", {})
+    if reference.get("kind") != "HelmChart":
+        return release
+    namespace = reference.get("namespace", release["metadata"]["namespace"])
+    for owner in objects.values():
+        if owner["kind"] != "HelmRelease" or "chart" not in owner["spec"]:
+            continue
+        metadata = owner["metadata"]
+        source = owner["spec"]["chart"]["spec"]["sourceRef"]
+        if (source.get("namespace", metadata["namespace"]) == namespace
+                and reference["name"] == metadata["namespace"] + "-" + metadata["name"]):
+            return owner
+    raise ValueError("Shared HelmChart has no declared source release: " + reference["name"])
+
+
 def release_values(release, objects, decrypted=None):
     """Resolve a HelmRelease's valuesFrom and inline values like Flux does."""
     namespace = release["metadata"]["namespace"]
@@ -93,7 +110,7 @@ def release_values(release, objects, decrypted=None):
 def helm_template(helm, release, chart, config):
     name = release["metadata"]["name"]
     command = [helm, "template", release["spec"].get("releaseName", name), str(chart),
-               "--namespace", release["metadata"]["namespace"], "--kube-version", KUBE_VERSION,
+               "--namespace", release["spec"].get("targetNamespace", release["metadata"]["namespace"]), "--kube-version", KUBE_VERSION,
                "--include-crds", "--values", "/dev/stdin"]
     for version in API_VERSIONS:
         command += ["--api-versions", version]

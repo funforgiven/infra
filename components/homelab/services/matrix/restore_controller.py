@@ -55,7 +55,7 @@ def main():
     )
     now = datetime.datetime.now(datetime.timezone.utc)
     candidates = []
-    for backup in get("velero", "backups.velero.io")["items"]:
+    for backup in get("velero-v2", "backups.velero.io")["items"]:
         if (
             backup["metadata"].get("labels", {}).get("velero.io/schedule-name")
             != "services-daily"
@@ -110,7 +110,7 @@ def main():
         {
             "apiVersion": "velero.io/v1",
             "kind": "Restore",
-            "metadata": {"name": restore_name, "namespace": "velero"},
+            "metadata": {"name": restore_name, "namespace": "velero-v2"},
             "spec": {
                 "backupName": backup_name,
                 "includedNamespaces": ["matrix"],
@@ -137,7 +137,7 @@ def main():
     deadline = time.monotonic() + 4800
     while time.monotonic() < deadline:
         state = (
-            get("velero", "restores.velero.io", restore_name)
+            get("velero-v2", "restores.velero.io", restore_name)
             .get("status", {})
             .get("phase")
         )

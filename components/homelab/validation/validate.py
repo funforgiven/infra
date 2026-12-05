@@ -14,7 +14,7 @@ from pathlib import Path
 import jsonschema
 import yaml
 
-from manifests import RECOVERY_HOLD, decrypted_objects, entrypoints as rendered_entrypoints, helm_template, key, release_values, render, verify_vendors
+from manifests import RECOVERY_HOLD, chart_owner, decrypted_objects, entrypoints as rendered_entrypoints, helm_template, key, release_values, render, verify_vendors
 
 def strict(schema):
     if not isinstance(schema,dict):return
@@ -175,7 +175,8 @@ def validate(root,kustomize,helm_cache=None,decrypt=False,helm="helm"):
         secrets=decrypted_objects(root) if decrypt else None
         for release in [d for d in all_objects.values() if d["kind"]=="HelmRelease"]:
             name=release["metadata"]["name"]
-            chart=charts[release["metadata"]["namespace"]+"/"+name]
+            owner = chart_owner(release, all_objects)["metadata"]
+            chart=charts[owner["namespace"]+"/"+owner["name"]]
             for document in helm_template(helm,release,chart["path"],release_values(release,all_objects,secrets)):
                 check(document,"Helm "+name);helm_count+=1
     for failure in sorted(set(failures)):print(failure)

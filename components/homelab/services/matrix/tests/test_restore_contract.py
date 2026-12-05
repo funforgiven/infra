@@ -17,7 +17,7 @@ controller=importlib.util.module_from_spec(spec);spec.loader.exec_module(control
 
 class RestoreContractTests(unittest.TestCase):
     def test_inert_verifiers_preserve_all_filesystem_helper_mounts(self):
-        docs=list(yaml.safe_load_all((MATRIX/'restore.yaml').read_text()))
+        docs=list(yaml.safe_load_all((MATRIX/'velero-access/base/restore.yaml').read_text()))
         rules=yaml.safe_load(docs[0]['data']['resource-modifiers.yaml'])['resourceModifierRules']
         workloads=[x for x in yaml.safe_load_all((MATRIX/'workloads.yaml').read_text()) if x and x['kind']=='StatefulSet' and x['metadata']['name'] in controller.WORKLOADS]
         self.assertEqual(len(workloads),3)

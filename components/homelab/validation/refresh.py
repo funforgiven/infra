@@ -4,7 +4,7 @@ from pathlib import Path
 import argparse, concurrent.futures, gzip, hashlib, io, json, re, subprocess, tarfile
 import requests, yaml
 from helm_values_schema import derived_chart
-from manifests import KUBE_VERSION, decrypted_objects, entrypoints as rendered_entrypoints, helm_template, key, release_values, verify_vendors
+from manifests import KUBE_VERSION, chart_owner, decrypted_objects, entrypoints as rendered_entrypoints, helm_template, key, release_values, verify_vendors
 
 
 def main():
@@ -113,15 +113,18 @@ def main():
                 provenance.setdefault('dependencies',[]).append({'url':url,'version':dependency['version'],'archiveSHA256':item['digest']})
         return release,path,provenance
 
-    charts=[]
+    owners = {key(release): chart_owner(release, objects) for release in releases}
+    unique = {key(owner): owner for owner in owners.values()}
+    charts = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
-        for release,path,provenance in executor.map(chart,releases):
-            charts.append((release,path,provenance))
+        for release,path,provenance in executor.map(chart,unique.values()):
+            charts[key(release)] = (path, provenance)
             print('Fetched pinned chart '+release['metadata']['name'],flush=True)
 
     rendered=[]
     chart_map={}
-    for release,path,provenance in charts:
+    for release in releases:
+        path, provenance = charts[key(owners[key(release)])]
         path, schema_changes = derived_chart(path, cache, fetch)
         if schema_changes:
             provenance["offlineValuesSchemas"] = schema_changes

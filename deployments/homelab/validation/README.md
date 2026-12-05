@@ -46,7 +46,7 @@ derived offline charts, without decrypted values or rendered Secrets.
 | `services-observability/loki` | `sha256:7b785f8096f1eb03499d958280d65c634d6ecb5d9942a14d5302d7517d4c9fc4` | `066756e9541507b665da700f3cf489cb990a9fab17b735845a60138a8e5c35fc` |
 | `rook-ceph/ceph-csi-drivers` | `29a66b683aa8873001c729b7b120e18604cdb445` | `83741558073367e05dad5594bd8daeafef728fe14dca83c84ce2ba10824ba9ad` |
 | `rook-ceph/rook-ceph` | `sha256:df8ebccb66165ff92aedf035cac9cd07eda9a44b92cb8f7f7570a7d7b5f19d84` | `95bd3966bcf36b383b88e1996132642057e8fe4bc133b9681092c4ddec4dd0b2` |
-| `velero/velero` | `12.1.0` | `cd23589ad1b2d25cdd3220f6866b3f6f4c5683c4c09494e76a14700b33f81f83` |
+| `velero/velero`, `velero/velero-v2` | `12.1.0` | `cd23589ad1b2d25cdd3220f6866b3f6f4c5683c4c09494e76a14700b33f81f83` |
 
 The snapshot controller and three v1 snapshot CRDs are vendored
 from `kubernetes-csi/external-snapshotter` v8.5.0 under the Rook stage. Their five

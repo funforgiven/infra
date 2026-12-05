@@ -39,12 +39,16 @@ def wait_for(check, seconds=1800):
     raise TimeoutError('Restore qualification timed out')
 
 
+velero_namespace = 'velero-v2'
 selected_backup = os.environ.get('BACKUP_NAME')
 if selected_backup:
-    latest = request('GET', '/apis/velero.io/v1/namespaces/velero/backups/'
-                     + urllib.parse.quote(selected_backup, safe=''))
+    name = urllib.parse.quote(selected_backup, safe='')
+    latest = request('GET', f'/apis/velero.io/v1/namespaces/{velero_namespace}/backups/{name}', missing_ok=True)
+    if latest is None:
+        velero_namespace = 'velero'
+        latest = request('GET', f'/apis/velero.io/v1/namespaces/{velero_namespace}/backups/{name}')
 else:
-    backups = request('GET', '/apis/velero.io/v1/namespaces/velero/backups?labelSelector=velero.io%2Fschedule-name%3Dservices-daily')['items']
+    backups = request('GET', f'/apis/velero.io/v1/namespaces/{velero_namespace}/backups?labelSelector=velero.io%2Fschedule-name%3Dservices-daily')['items']
     if not backups:
         raise SystemExit('No scheduled backup is available')
     latest = max(backups, key=lambda item: item['metadata']['creationTimestamp'])
@@ -64,7 +68,7 @@ for resource, name in resources:
 restore_name = os.environ['JOB_NAME']
 restore = {
     'apiVersion': 'velero.io/v1', 'kind': 'Restore',
-    'metadata': {'name': restore_name, 'namespace': 'velero',
+    'metadata': {'name': restore_name, 'namespace': velero_namespace,
                  'labels': {'backup.fahrican.com/qualification': 'home-automation'}},
     'spec': {
         'backupName': latest['metadata']['name'],
@@ -79,11 +83,11 @@ restore = {
         'resourceModifier': {'kind': 'ConfigMap', 'name': 'automation-restore-modifiers'},
     },
 }
-request('POST', '/apis/velero.io/v1/namespaces/velero/restores', restore)
+request('POST', f'/apis/velero.io/v1/namespaces/{velero_namespace}/restores', restore)
 
 
 def restored():
-    status = request('GET', f'/apis/velero.io/v1/namespaces/velero/restores/{restore_name}').get('status', {})
+    status = request('GET', f'/apis/velero.io/v1/namespaces/{velero_namespace}/restores/{restore_name}').get('status', {})
     phase = status.get('phase')
     if phase in ('Failed', 'PartiallyFailed', 'FailedValidation'):
         raise RuntimeError('Velero restore failed: ' + phase)
