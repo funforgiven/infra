@@ -45,9 +45,12 @@ locals {
   region = "europe-west1"
   zone   = "europe-west1-b"
   host_files = {
-    "mail-setup"      = file("${path.module}/../../services/mail-gcp/setup.sh")
-    "mail-configure"  = file("${path.module}/../../services/mail-gcp/configure.py")
-    "mail-operations" = file("${path.module}/../../services/mail-aws/operations.py")
+    "mail-setup"        = file("${path.module}/../../services/mail-gcp/setup.sh")
+    "mail-configure"    = file("${path.module}/../../services/mail-gcp/configure.py")
+    "mail-operations"   = file("${path.module}/../../services/mail-aws/operations.py")
+    "mail-ssh-recovery" = file("${path.module}/../../services/mail-gcp/ssh-recovery.sh")
+    "mail-prepare-ssh"  = file("${path.module}/../../services/mail-gcp/prepare-ssh.sh")
+    "mail-ssh-units"    = file("${path.module}/../../services/mail-gcp/install-ssh-units.sh")
   }
 }
 
@@ -189,6 +192,18 @@ resource "google_compute_instance" "mail" {
         "http://metadata.google.internal/computeMetadata/v1/instance/attributes/$file" \
         -o "/usr/local/lib/mail/$file"
     done
+    # SSH provisioning has its own unit. Its apt dependencies and recovery
+    # checks must not delay the mail service on a new or restored boot disk.
+    systemd-run --unit=mail-ssh-setup --collect --no-block /bin/bash -eu -c '
+      for file in mail-ssh-recovery mail-prepare-ssh mail-ssh-units; do
+        curl --fail --silent --show-error --retry 5 -H "Metadata-Flavor: Google" \
+          "http://metadata.google.internal/computeMetadata/v1/instance/attributes/$file" \
+          -o "/usr/local/lib/mail/$file.new"
+        install -m0755 "/usr/local/lib/mail/$file.new" "/usr/local/lib/mail/$file"
+        rm -f "/usr/local/lib/mail/$file.new"
+      done
+      exec /usr/local/lib/mail/mail-ssh-units bootstrap
+    ' || logger -t mail-ssh-setup 'Could not schedule SSH setup; check the guest unit'
     exec bash /usr/local/lib/mail/mail-setup
   SCRIPT
   depends_on              = [google_project_iam_member.vm, google_secret_manager_secret_iam_member.vm, google_sql_database.mail]

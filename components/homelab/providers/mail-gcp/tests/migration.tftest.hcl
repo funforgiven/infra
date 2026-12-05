@@ -25,6 +25,14 @@ run "foundation_is_private_and_waits_for_restore" {
   command = plan
   assert {
     condition = (
+      strcontains(google_compute_instance.mail.metadata["mail-ssh-recovery"], "/instance/attributes/mail-ssh-recovery-request") &&
+      !contains(keys(google_compute_instance.mail.metadata), "mail-ssh-recovery-request") &&
+      strcontains(google_compute_instance.mail.metadata_startup_script, "systemd-run --unit=mail-ssh-setup --collect --no-block")
+    )
+    error_message = "Keep the SSH recovery request separate from executable metadata and provision SSH independently of mail startup."
+  }
+  assert {
+    condition = (
       google_compute_instance.mail.metadata["mail-runtime"] == "false" &&
       google_compute_instance.mail.metadata["mail-monitor"] == "false" &&
       length(google_monitoring_uptime_check_config.jmap) == 0 &&

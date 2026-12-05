@@ -22,10 +22,16 @@ Cloud Billing alerts at 50%, 80% and 100% of a project-specific monthly budget b
 
 ## Access and monitoring
 
-Use OS Login through IAP for shell or CLI administration. The guest requires an ML-KEM/X25519 or sntrup761/X25519 exchange and a 256-bit AEAD cipher. The Debian guest and Google OS Login still authenticate with classical SSH signatures. Use the pinned host key associated with the GCE instance ID.
+Use the repository's OS Login helper for shell or CLI administration. It calls
+stock gcloud over IAP, pins the instance-specific composite host key and
+registers a ten-minute ML-DSA-44/Ed25519 operator key. The helper revokes
+the grant at exit. The server requires that composite signature for both sides,
+ML-KEM-768/X25519 key exchange, and a 256-bit AEAD cipher. The browser SSH
+button and clients without composite signatures may be unable to connect.
 
 ```sh
-gcloud compute ssh stalwart --project=fahrican-mail --zone=europe-west1-b --tunnel-through-iap
+components/homelab/services/mail-gcp/admin-ssh.sh
+components/homelab/services/mail-gcp/admin-ssh.sh 'sudo -n systemctl is-active stalwart'
 sudo systemctl status stalwart mail-sql
 sudo systemctl start mail-operations@health.service
 ```
@@ -33,6 +39,49 @@ sudo systemctl start mail-operations@health.service
 The management listener binds to `127.0.0.1:8081`. Administrative credentials are restricted to loopback. The public management and account panels are disabled. IAP replaces the AWS WireGuard administration path.
 
 Once `monitor_delivery` is enabled, Google Monitoring checks the public HTTPS endpoint independently and alerts the external operator mailbox when health telemetry stops. The host checks authenticated JMAP, SMTP STARTTLS, TLS expiry, queue age and recovery freshness. The half-hourly canary sends via Resend to the public MX, downloads the attachment through JMAP, verifies it, then deletes the probe message.
+
+## SSH recovery and package updates
+
+The Debian 13 guest installs the verified Trixie backport's binaries alongside
+the stock packages under `/opt/mail-pq-ssh`. Both listeners use Google's
+AuthorizedKeysCommand and SSH PAM policy. The public service runs as
+`mail-pq-sshd.service`. A staging listener is bound to `127.0.0.1:22222`.
+For a backport update use `sudo /usr/local/lib/mail/prepare-ssh stage`,
+verify fresh OS Login sessions through that listener, and switch the public
+listener with a timed stock-service rollback armed. On a new disk SSH setup
+runs in its own systemd unit independently of mail startup.
+
+An operator with instance metadata write access and serial-output read access
+can recover SSH without a guest login. Set the `mail-ssh-recovery-request` instance
+attribute to `verify-<nonce>` or `restore-<nonce>`, using a fresh random
+32-character lowercase hexadecimal nonce. The guest checks every 30 seconds.
+`verify` validates the stock configuration and reports the VM boot ID and
+the public composite host key. `restore` also re-enables the stock Debian
+SSH service, retaining normal OS Login and IAP. A successful request writes
+`MAIL_SSH_RECOVERY <nonce> <action> OK <boot-id>` to serial port 1.
+Read only the record matching your request and remove the metadata attribute
+afterward. The interactive serial console can remain disabled.
+
+```bash
+scope=(--project=fahrican-mail --zone=europe-west1-b)
+nonce=$(openssl rand -hex 16)
+gcloud compute instances add-metadata stalwart "${scope[@]}" \
+  --metadata="mail-ssh-recovery-request=verify-$nonce"
+# Allow up to a minute for the timer, then read the matching status and key.
+gcloud compute instances get-serial-port-output stalwart "${scope[@]}" \
+  --port=1 --start=-64000 | grep -F " $nonce "
+gcloud compute instances remove-metadata stalwart "${scope[@]}" \
+  --keys=mail-ssh-recovery-request
+```
+
+For a replacement disk or host key, use the authenticated instance API to
+check the instance ID, and obtain the `MAIL_SSH_PUBLIC <nonce>` record from
+a fresh `verify` operation. Update `ssh-known-hosts` for that instance ID
+before reconnecting. Stock recovery persists across boots using
+`/var/lib/mail-ssh-recovery/stock-requested`. After qualifying the new
+composite login, delete that marker and run
+`sudo /usr/local/lib/mail/prepare-ssh bootstrap` with a working fallback
+and timed rollback. Restore and verify the public port before canceling it.
 
 ## Migration record
 
