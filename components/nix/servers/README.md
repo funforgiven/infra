@@ -161,10 +161,11 @@ kubectl wait nodes --all --for=condition=Ready --timeout=20m
 Check the chart archive SHA-256 against
 `deployments/homelab/validation/sources.json`. Flux adopts the release later.
 
-Install Flux and deliver only the `flux` identity. On an existing installation,
-merge the new `pq.agekey` field into the existing Secret, retaining its historical
-field until all production stages have reconciled the migrated revision. For
-a fresh cluster, create the Secret after installing the Flux components:
+Install Flux and deliver the `flux` identity in the `pq.agekey` field.
+The production Secret uses this single hybrid identity. Personal recovery
+can open the historical Flux identity in `secrets/kubernetes.yaml` when
+restoring older encrypted revisions. For a fresh cluster, create the Secret
+after installing the Flux components.
 
 ```sh
 kubectl apply -f deployments/homelab/cluster/bootstrap/flux/gotk-components.yaml
