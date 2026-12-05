@@ -53,6 +53,11 @@ class KeySpec:
     key_credential: str
     restic_password_credential: str | None = None
     restic_password_file: Path | None = None
+    restic_subdirectory: str = ""
+
+    @property
+    def restic_prefix(self) -> str:
+        return f"{self.prefix}{self.restic_subdirectory}/" if self.restic_subdirectory else self.prefix
 
 
 @dataclass(frozen=True)
@@ -464,6 +469,9 @@ def _key_spec(
         if password_credential is None
         else runtime.managed_credential(password_credential).secret_file
     )
+    subdirectory = definition.get("resticSubdirectory", "")
+    if not isinstance(subdirectory, str) or (subdirectory and not subdirectory.isalnum()):
+        raise ReconcileError(f"invalid Restic subdirectory for {label}")
     return KeySpec(
         name=require_string(definition.get("keyName"), f"{label}.keyName"),
         prefix=require_string(definition.get("namePrefix"), f"{label}.namePrefix"),
@@ -479,6 +487,7 @@ def _key_spec(
         ),
         restic_password_credential=password_credential,
         restic_password_file=password_file,
+        restic_subdirectory=subdirectory,
     )
 
 

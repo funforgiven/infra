@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read and write base64 values in SOPS Secret documents without printing them."""
+"""Read and write Kubernetes data and stringData in SOPS Secret documents."""
 
 from __future__ import annotations
 
@@ -29,22 +29,39 @@ class SopsCredentialStore:
             raise SopsCredentialError(f"invalid SOPS destination {relative_path}")
         return path
 
-    def read(self, secret_file: Path, credential: str) -> str | None:
-        path = self._path(secret_file)
+    def _field(self, path: Path, credential: str) -> tuple[str, dict]:
         try:
             document = yaml.safe_load(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError) as error:
             raise SopsCredentialError(
-                f"cannot inspect SOPS destination {secret_file}"
+                f"cannot inspect SOPS destination {path.name}"
             ) from error
-        value = document.get("data", {}).get(credential) if isinstance(document, dict) else None
-        if value is None:
+        if not isinstance(document, dict):
+            raise SopsCredentialError(f"invalid SOPS destination {path.name}")
+        # Kubernetes gives stringData precedence when a key exists in both.
+        for section in ("stringData", "data"):
+            mapping = document.get(section, {})
+            if not isinstance(mapping, dict):
+                raise SopsCredentialError(f"invalid {section} in {path.name}")
+            if credential in mapping:
+                return section, mapping
+        if "stringData" in document and "data" not in document:
+            return "stringData", {}
+        return "data", {}
+
+    def read(self, secret_file: Path, credential: str) -> str | None:
+        path = self._path(secret_file)
+        section, mapping = self._field(path, credential)
+        if credential not in mapping:
             return None
-        if not isinstance(value, str) or not value.startswith("ENC["):
+        ciphertext = mapping[credential]
+        if not isinstance(ciphertext, str) or not ciphertext.startswith("ENC["):
             raise SopsCredentialError(f"{credential} is not SOPS ciphertext")
-        plaintext = self._data(path).get(credential)
+        plaintext = self._data(path).get(section, {}).get(credential)
         if not isinstance(plaintext, str):
             raise SopsCredentialError(f"cannot decrypt existing {credential}")
+        if section == "stringData":
+            return plaintext
         try:
             return base64.b64decode(plaintext.strip(), validate=True).decode("utf-8")
         except (ValueError, UnicodeDecodeError) as error:
@@ -65,19 +82,22 @@ class SopsCredentialStore:
         if result.returncode != 0:
             raise SopsCredentialError(f"cannot decrypt SOPS destination {path.name}")
         try:
-            data = json.loads(result.stdout).get("data")
-        except (json.JSONDecodeError, AttributeError) as error:
+            data = json.loads(result.stdout)
+        except json.JSONDecodeError as error:
             raise SopsCredentialError(f"cannot parse SOPS destination {path.name}") from error
         if not isinstance(data, dict):
-            raise SopsCredentialError(f"SOPS destination {path.name} has no data mapping")
+            raise SopsCredentialError(f"invalid SOPS destination {path.name}")
         self._decrypted[path] = data
         return data
 
     def _set(self, path: Path, credential: str, value: str) -> None:
         self._decrypted.pop(path, None)
-        encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
+        section, _ = self._field(path, credential)
+        encoded = value
+        if section == "data":
+            encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
         result = subprocess.run(
-            ["sops", "set", "--value-stdin", str(path), f'["data"]["{credential}"]'],
+            ["sops", "set", "--value-stdin", str(path), f'["{section}"][{json.dumps(credential)}]'],
             input=json.dumps(encoded),
             check=False,
             stdout=subprocess.PIPE,
@@ -91,8 +111,9 @@ class SopsCredentialStore:
 
     def _unset(self, path: Path, credential: str) -> None:
         self._decrypted.pop(path, None)
+        section, _ = self._field(path, credential)
         result = subprocess.run(
-            ["sops", "unset", str(path), f'["data"]["{credential}"]'],
+            ["sops", "unset", str(path), f'["{section}"][{json.dumps(credential)}]'],
             check=False,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

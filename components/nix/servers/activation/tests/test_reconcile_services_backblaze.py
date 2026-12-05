@@ -409,6 +409,26 @@ class ServicesBackblazeReconcilerTest(unittest.TestCase):
         )
         self.assertNotIn("HOME", run.call_args.kwargs["env"])
 
+    def test_existing_restic_objects_prevent_reinitialization(self) -> None:
+        spec = replace(self.contract.keys[1], restic_subdirectory="v2")
+        self.assertEqual(spec.prefix, "services/hosts/home-assistant/")
+        self.assertEqual(spec.restic_prefix, "services/hosts/home-assistant/v2/")
+        with (
+            patch("initialize_services_restic.shutil.which", return_value="restic"),
+            patch("initialize_services_restic.subprocess.run", return_value=MagicMock(returncode=0)),
+            patch("initialize_services_restic.BackblazeClient") as factory,
+        ):
+            provider = factory.return_value
+            provider.bucket.return_value = {"bucketId": "bucket"}
+            provider.call.return_value = {"files": [{"fileName": spec.restic_prefix + "config"}]}
+            runner = ResticRunner(self.contract.bucket_name, self.contract.s3_endpoint, self.contract.region)
+            with self.assertRaisesRegex(ReconcileError, "nonempty"):
+                runner.initialize(spec, "id", "key", "wrong-password")
+            provider.call.assert_called_once_with(
+                "b2_list_file_names", {"bucketId": "bucket", "prefix": spec.restic_prefix, "maxFileCount": 1}
+            )
+            provider.upload_file.assert_not_called()
+
     def test_native_upload_uses_scoped_protocol_headers(self) -> None:
         client = object.__new__(BackblazeClient)
         client.call = MagicMock(

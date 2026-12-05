@@ -64,7 +64,7 @@ class ResticRunner:
             if name in os.environ:
                 environment[name] = os.environ[name]
         repository = (
-            f"s3:{self.endpoint}/{self.bucket_name}/{spec.prefix.rstrip('/')}"
+            f"s3:{self.endpoint}/{self.bucket_name}/{spec.restic_prefix.rstrip('/')}"
         )
         return subprocess.run(
             [self.executable, "--no-cache", "--repo", repository, *arguments],
@@ -106,13 +106,21 @@ class ResticRunner:
             )
             if result.returncode != 0:
                 raise ReconcileError(
-                    f"cannot create local Restic repository for {spec.prefix}"
+                    f"cannot create local Restic repository for {spec.restic_prefix}"
                 )
             client = BackblazeClient(key_id, application_key)
             bucket = client.bucket(self.bucket_name)
             bucket_id = bucket.get("bucketId")
             if not isinstance(bucket_id, str) or not bucket_id:
                 raise ReconcileError("Backblaze bucket has no valid ID")
+            contents = client.call(
+                "b2_list_file_names",
+                {"bucketId": bucket_id, "prefix": spec.restic_prefix, "maxFileCount": 1},
+            )
+            if contents.get("files") != []:
+                raise ReconcileError(
+                    f"cannot initialize a nonempty or unreadable Restic destination {spec.restic_prefix}"
+                )
             files = sorted(
                 (path for path in root.rglob("*") if path.is_file()),
                 key=lambda path: (path.name == "config", path.as_posix()),
@@ -124,13 +132,13 @@ class ResticRunner:
                     uploaded.append(
                         client.upload_file(
                             bucket_id,
-                            f"{spec.prefix}{relative}",
+                            f"{spec.restic_prefix}{relative}",
                             path.read_bytes(),
                         )
                     )
                 if not self.ready(spec, key_id, application_key, password):
                     raise ReconcileError(
-                        f"Restic repository verification failed for {spec.prefix}"
+                        f"Restic repository verification failed for {spec.restic_prefix}"
                     )
             except (OSError, ReconcileError):
                 for file_name, file_id in reversed(uploaded):
@@ -178,7 +186,7 @@ class ServicesResticInitializer:
             key_id, application_key, password = self._material(spec)
             ready = self.runner.ready(spec, key_id, application_key, password)
             reports.append(
-                f"{spec.prefix}: {'ready' if ready else 'initialization required'}"
+                f"{spec.restic_prefix}: {'ready' if ready else 'initialization required'}"
             )
         return reports
 
@@ -187,14 +195,14 @@ class ServicesResticInitializer:
         for spec in self.repositories:
             key_id, application_key, password = self._material(spec)
             if self.runner.ready(spec, key_id, application_key, password):
-                reports.append(f"{spec.prefix}: ready")
+                reports.append(f"{spec.restic_prefix}: ready")
                 continue
             self.runner.initialize(spec, key_id, application_key, password)
             if not self.runner.ready(spec, key_id, application_key, password):
                 raise ReconcileError(
-                    f"Restic repository verification failed for {spec.prefix}"
+                    f"Restic repository verification failed for {spec.restic_prefix}"
                 )
-            reports.append(f"{spec.prefix}: initialized")
+            reports.append(f"{spec.restic_prefix}: initialized")
         return reports
 
 

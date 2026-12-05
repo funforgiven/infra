@@ -83,6 +83,28 @@ class SopsCredentialStoreTest(unittest.TestCase):
 
 
 class SopsDecryptionCacheTest(unittest.TestCase):
+    def test_rotation_updates_the_field_kubernetes_actually_uses(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / SECRET_FILE
+            path.write_text(
+                "data:\n  SHARED: ENC[a]\nstringData:\n  SHARED: ENC[b]\n",
+                encoding="utf-8",
+            )
+            store = SopsCredentialStore(root)
+            with patch("sops_credentials.subprocess.run") as run:
+                run.return_value = subprocess.CompletedProcess(
+                    [], 0, '{"data":{"SHARED":"YQ=="},"stringData":{"SHARED":"second"}}', ""
+                )
+                self.assertEqual(store.read(SECRET_FILE, "SHARED"), "second")
+                store._set(path, "SHARED", "replacement")
+                self.assertEqual(run.call_args.args[0][-1], '["stringData"]["SHARED"]')
+                self.assertEqual(json.loads(run.call_args.kwargs["input"]), "replacement")
+
+                path.write_text("stringData: {}\n", encoding="utf-8")
+                store._set(path, "NEW", "secret")
+                self.assertEqual(run.call_args.args[0][-1], '["stringData"]["NEW"]')
+
     def test_file_is_decrypted_once_until_written(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)

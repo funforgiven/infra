@@ -191,6 +191,23 @@ class MailOperationsTest(unittest.TestCase):
                 ops.health()
         self.assertEqual(publish.call_args.args[0]["ServiceHealthy"], 0)
 
+    def test_backup_password_and_destination_move_together(self):
+        bundle = {
+            "MAIL_AWS_BACKUP_B2_APPLICATION_KEY_ID": "id",
+            "MAIL_AWS_BACKUP_B2_APPLICATION_KEY": "key",
+            "MAIL_AWS_BACKUP_RESTIC_PASSWORD": "password",
+        }
+        for generation, suffix in ((None, ""), (2, "/v2")):
+            if generation:
+                bundle["RESTIC_REPOSITORY_GENERATION"] = generation
+            with patch.object(ops, "secret", return_value=json.dumps(bundle)):
+                self.assertEqual(ops.backup_environment()["RESTIC_REPOSITORY"],
+                                 ops.REPOSITORY + suffix)
+        bundle["RESTIC_REPOSITORY_GENERATION"] = "unknown"
+        with patch.object(ops, "secret", return_value=json.dumps(bundle)):
+            with self.assertRaises(ops.OperationError):
+                ops.backup_environment()
+
     def test_backup_failure_does_not_advance_last_success(self):
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(ops, "STATE", Path(directory)), \
