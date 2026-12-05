@@ -22,7 +22,7 @@ Cloud Billing alerts at 50%, 80% and 100% of a project-specific monthly budget b
 
 ## Access and monitoring
 
-Use OS Login through IAP for shell or CLI administration.
+Use OS Login through IAP for shell or CLI administration. The guest requires an ML-KEM/X25519 or sntrup761/X25519 exchange and a 256-bit AEAD cipher. The Debian guest and Google OS Login still authenticate with classical SSH signatures. Use the pinned host key associated with the GCE instance ID.
 
 ```sh
 gcloud compute ssh stalwart --project=fahrican-mail --zone=europe-west1-b --tunnel-through-iap

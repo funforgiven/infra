@@ -10,6 +10,26 @@ instance=$(metadata mail-sql)
 db_user=$(metadata mail-db-user)
 bucket=$(metadata mail-bucket)
 
+# Debian reads sshd_config.d in lexical order. Set transport before Google's
+# compatibility defaults and retain OS Login's AuthorizedKeysCommand.
+ssh_transport=/etc/ssh/sshd_config.d/10-hybrid-transport.conf
+ssh_policy=$(mktemp)
+cat >"$ssh_policy" <<'SSHD'
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com
+SSHD
+if ! cmp -s "$ssh_policy" "$ssh_transport"; then
+  install -d -m 0755 /run/sshd
+  /usr/sbin/sshd -t -f "$ssh_policy"
+  install -m 0644 "$ssh_policy" "$ssh_transport.new"
+  mv -f "$ssh_transport.new" "$ssh_transport"
+  /usr/sbin/sshd -t
+  if systemctl is-active --quiet ssh.service; then
+    systemctl reload ssh.service
+  fi
+fi
+rm -f "$ssh_policy"
+
 export DEBIAN_FRONTEND=noninteractive
 if [[ ! -e /swapfile ]]; then
   install -m 600 /dev/null /swapfile
