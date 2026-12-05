@@ -162,6 +162,24 @@ Transfer the key privately between devices. A phone using the active key
 completed authenticated handshakes with Taleggio and Asiago and opened
 Home Assistant over cellular data.
 
+To enroll a replacement phone, run this from the repository root on the
+recovery workstation. The command writes only the preshared key to a private
+file in the user's runtime directory.
+
+```sh
+umask 077
+handoff_dir=$(mktemp -d "${XDG_RUNTIME_DIR:?}/netbird-enrollment.XXXXXX")
+SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/recovery-pq.txt" \
+  nix run .#sops --accept-flake-config -- decrypt \
+    --extract '["stringData"]["preshared-key"]' \
+    deployments/homelab/cluster/apps/netbird/access/router-psk.sops.yaml \
+    > "$handoff_dir/android-preshared-key.txt"
+```
+
+Transfer the value directly to the phone. An offline QR encoder can read
+the private file for a device-to-device scan. After confirming a private
+service over cellular data, remove the temporary file and any QR image.
+
 For a rotation, create a new versioned Secret and change one healthy router
 behind a timed rollback. Confirm a fresh phone handshake in that router’s
 WireGuard kernel interface. Synchronize the second router and open a private
