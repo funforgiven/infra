@@ -223,3 +223,75 @@ its matching password under `restic_rotation_2026_12.etcd`. Earlier Restic
 snapshots can contain the previous loose files. Randomized age
 encryption reduces deduplication between new exports. Continue monitoring the
 existing Restic retention and storage usage.
+
+### Recovering individual Kubernetes Secrets
+
+Use this procedure for values held only in Kubernetes, such as the Legion
+publisher's service-account token or the Matrix database CA. Use an isolated
+recovery VM or a private network namespace with only loopback, a private
+memory-backed directory, and the already downloaded `recovery.tar.age`.
+The drill used `bwrap --unshare-all`, etcd 3.7.3 and kube-apiserver 1.37.2
+for the K3s 1.36.4 snapshot. It required only `snapshot.db` and the encryption
+configuration from the same export. The example starts a disposable API server
+with a fresh local identity. It does not require the production CA private key
+or the production admin kubeconfig.
+
+Set `archive`, `identity` and `restore` to absolute paths. Create `restore` as
+an empty owner-only directory on the private memory volume. Run the following
+inside the isolated environment, with `age`, `etcdutl`, `etcd`,
+`kube-apiserver`, `openssl` and `curl` available.
+
+```sh
+set -euo pipefail
+umask 077
+cd "$restore"
+age -d -i "$identity" "$archive" |
+  tar -xf - snapshot.db cred/encryption-config.json
+
+peer=http://127.0.0.1:12380
+client=http://127.0.0.1:12379
+etcdutl snapshot restore snapshot.db --data-dir=data --name=recovery \
+  --initial-advertise-peer-urls="$peer" --initial-cluster="recovery=$peer" \
+  --initial-cluster-token=isolated-recovery
+etcd --name=recovery --data-dir=data --listen-peer-urls="$peer" \
+  --initial-advertise-peer-urls="$peer" --initial-cluster="recovery=$peer" \
+  --listen-client-urls="$client" --advertise-client-urls="$client" >etcd.log 2>&1 &
+etcd_pid=$!
+api_pid=
+trap 'if [ -n "$api_pid" ]; then kill "$api_pid" 2>/dev/null || true; fi; kill "$etcd_pid" 2>/dev/null || true; wait || true' EXIT
+curl --noproxy '*' -fsS --retry 30 --retry-connrefused "$client/health" >/dev/null
+
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+  -addext subjectAltName=IP:127.0.0.1 -keyout loopback.key -out loopback.crt 2>/dev/null
+token=$(openssl rand -hex 32)
+printf '%s,recovery-admin,recovery-admin,"system:masters"\n' "$token" >auth.csv
+printf 'header = "Authorization: Bearer %s"\n' "$token" >request.conf
+unset token
+kube-apiserver --etcd-servers="$client" --bind-address=127.0.0.1 --secure-port=16443 \
+  --advertise-address=192.0.2.1 --endpoint-reconciler-type=none \
+  --service-cluster-ip-range=172.24.0.0/16 --cert-dir="$PWD" \
+  --tls-cert-file=loopback.crt --tls-private-key-file=loopback.key \
+  --service-account-key-file=loopback.key --service-account-signing-key-file=loopback.key \
+  --service-account-issuer=https://isolated.invalid --authorization-mode=RBAC \
+  --token-auth-file=auth.csv --encryption-provider-config="$PWD/cred/encryption-config.json" \
+  >apiserver.log 2>&1 &
+api_pid=$!
+api=https://127.0.0.1:16443
+request=(curl --noproxy '*' --cacert loopback.crt --config request.conf -fsS)
+"${request[@]}" --retry 30 --retry-all-errors "$api/livez" >/dev/null
+"${request[@]}" "$api/api/v1/namespaces/games/secrets/legion-publisher-token" \
+  --output recovered-secret.json
+```
+
+Open the recovered object only within the recovery environment. Its `data` fields
+are base64-encoded. When recovering a service-account token, check that its
+original service account and signing keys are still valid. If the issuer or
+service account has changed, enroll the external publisher with a new token.
+Remove the private scratch directory after recovery.
+
+On 6 December the Asiago Restic snapshot `b7551f31` restored
+`games/legion-publisher-token`, `games/legion-dashboard-tls` and
+`matrix/matrix-postgres-ca`. The stored records had Kubernetes encryption
+envelopes. The restored UIDs, types and all data bytes matched the corresponding
+live objects in a private comparison. The drill read the live objects over the
+pinned SSH management connection and never wrote to the running cluster.
