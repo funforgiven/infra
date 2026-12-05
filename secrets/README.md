@@ -50,6 +50,13 @@ Backblaze restore readers, backup decryption identities, and the ZITADEL
 break-glass credential are administrator recovery material. They are not
 deployed by sops-nix or injected into the cluster.
 
+The `zitadel_client_encrypted_restore` entry in `backblaze.yaml` holds the
+separate Backblaze reader for `undercloud/zitadel/client-encrypted-v2/`.
+The provider's read-only preset includes scoped download sharing. The reader
+recovered a matching encrypted object and was denied both a write and a list
+of the older sibling archive. Restoring database contents also requires the
+matching client-side encryption credentials.
+
 The archived Hermes and Home Assistant Restic repositories have a separate
 read-only B2 credential per host. The `archived_hosts.hermes` and
 `archived_hosts.home_assistant` entries in `backblaze.yaml` contain the
