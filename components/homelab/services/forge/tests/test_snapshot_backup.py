@@ -18,7 +18,7 @@ spec.loader.exec_module(backup)
 
 
 class FakeAPI:
-    def __init__(self, offsite=False, fail_post=False):
+    def __init__(self, offsite=None, fail_post=False):
         self.offsite, self.fail_post = offsite, fail_post
         self.deleted = []
         self.objects = {
@@ -30,8 +30,9 @@ class FakeAPI:
         }
 
     def request(self, method, path, body=None, missing=False):
-        if path.endswith('/velero/backups'):
-            return {'items': [{'spec': {'includedNamespaces': ['forge']}, 'status': {'phase': 'InProgress'}}] if self.offsite else []}
+        if path.endswith('/backups'):
+            namespace = path.split('/')[-2]
+            return {'items': [{'spec': {'includedNamespaces': ['forge']}, 'status': {'phase': 'InProgress'}}] if self.offsite == namespace else []}
         if method == 'GET':
             return copy.deepcopy(self.objects.get(path))
         if method == 'DELETE':
@@ -84,11 +85,13 @@ class SnapshotControllerTests(unittest.TestCase):
         self.assertIn('/volumesnapshots/', api.deleted[0])
 
     def test_active_offsite_preserves_files_and_creates_nothing(self):
-        api = FakeAPI(offsite=True)
-        with self.assertRaisesRegex(RuntimeError, 'Offsite'):
-            backup.run(api, 'forge-snapshot-backup-test', self.template)
-        self.assertEqual(len(api.objects), 2)
-        self.assertFalse(api.deleted)
+        for namespace in ('velero', 'velero-v2'):
+            with self.subTest(namespace=namespace):
+                api = FakeAPI(offsite=namespace)
+                with self.assertRaisesRegex(RuntimeError, 'Offsite'):
+                    backup.run(api, 'forge-snapshot-backup-test', self.template)
+                self.assertEqual(len(api.objects), 2)
+                self.assertFalse(api.deleted)
 
     def test_cleanup_rejects_foreign_resources_even_with_matching_name(self):
         api = FakeAPI()

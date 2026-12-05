@@ -21,7 +21,8 @@ LABEL = 'app.kubernetes.io/managed-by'
 
 
 def active_offsite(api):
-    backups = api.request('GET', '/apis/velero.io/v1/namespaces/velero/backups')['items']
+    backups = (item for namespace in ('velero-v2', 'velero')
+               for item in api.request('GET', f'/apis/velero.io/v1/namespaces/{namespace}/backups')['items'])
     finished = {'Completed', 'PartiallyFailed', 'Failed', 'FailedValidation', 'Deleting'}
     return any(b.get('status', {}).get('phase', 'New') not in finished and
                (not b['spec'].get('includedNamespaces') or
