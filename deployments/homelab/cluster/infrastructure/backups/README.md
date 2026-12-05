@@ -22,6 +22,13 @@ They snapshot through `ceph-block-snapshot`, the RBD class Velero selects by its
 
 The Velero controller runs the backup schedules in UTC.
 
+The SOPS-encrypted Kubernetes Secrets in the scheduled namespaces carry
+`velero.io/exclude-from-backup=true`. Flux can reconstruct their values from
+Git using its hybrid age identity. During production recovery, reconcile
+these Secrets before starting workloads. The monthly game restore
+omits Secrets even from older backups and runs its save checks with empty
+credential volumes. Runtime-created Secrets retain their existing backup policy.
+
 For an isolated PVC-only CSI restore into a `WaitForFirstConsumer` scratch
 storage class, create an inert consumer after the restored PVCs appear. Velero
 1.18 waits for the scheduler's selected-node annotation before provisioning

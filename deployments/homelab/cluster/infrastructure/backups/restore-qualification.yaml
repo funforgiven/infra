@@ -100,17 +100,68 @@ metadata:
   name: restore-qualification-modifiers
   namespace: velero
 data:
-  resource-modifiers.yaml: "version: v1\nresourceModifierRules:\n  - conditions:\n      groupResource:\
-    \ persistentvolumeclaims\n      namespaces:\n        - backup-qualification\n        - games\n   \
-    \ patches:\n      - operation: remove\n        path: /spec/volumeName\n  - conditions:\n      groupResource:\
-    \ deployments.apps\n      resourceNameRegex: ^backup-canary$\n      namespaces:\n        - backup-qualification\n\
-    \    patches:\n      - operation: replace\n        path: /spec/template/spec/containers/0/resources/requests/cpu\n\
-    \        value: 10m\n      - operation: replace\n        path: /spec/template/spec/containers/0/resources/requests/memory\n\
-    \        value: 16Mi\n  - conditions:\n      groupResource: statefulsets.apps\n      resourceNameRegex:\
-    \ ^(factorio|valheim)$\n      namespaces:\n        - games\n    patches:\n      - operation: replace\n\
-    \        path: /spec/template/spec/containers/0/resources/requests/cpu\n        value: 10m\n     \
-    \ - operation: replace\n        path: /spec/template/spec/containers/0/resources/requests/memory\n\
-    \        value: 64Mi\n"
+  resource-modifiers.yaml: |
+    version: v1
+    resourceModifierRules:
+    - conditions:
+        groupResource: persistentvolumeclaims
+        namespaces: [backup-qualification, games]
+      patches:
+      - operation: remove
+        path: /spec/volumeName
+    - conditions:
+        groupResource: deployments.apps
+        resourceNameRegex: ^backup-canary$
+        namespaces: [backup-qualification]
+      patches:
+      - operation: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 10m
+      - operation: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 16Mi
+    - conditions:
+        groupResource: statefulsets.apps
+        resourceNameRegex: ^(factorio|valheim)$
+        namespaces: [games]
+      strategicPatches:
+      - patchData: |
+          spec:
+            template:
+              spec:
+                initContainers:
+                - name: render-config
+                  $patch: delete
+                volumes:
+                - name: credentials
+                  secret: null
+                  emptyDir: {}
+    - conditions:
+        groupResource: statefulsets.apps
+        resourceNameRegex: ^(factorio|valheim)$
+        namespaces: [games]
+      patches:
+      - operation: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 10m
+      - operation: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 64Mi
+    # Velero restores the backed-up Pods to receive the Kopia volumes as well.
+    - conditions:
+        groupResource: pods
+        resourceNameRegex: ^(factorio|valheim)-[0-9]+$
+        namespaces: [games]
+      strategicPatches:
+      - patchData: |
+          spec:
+            initContainers:
+            - name: render-config
+              $patch: delete
+            volumes:
+            - name: credentials
+              secret: null
+              emptyDir: {}
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -222,7 +273,7 @@ data:
     \ = 64Mi\necho \"Restore qualification completed for application data in backup $backup.\"\n"
   restore.yaml: "apiVersion: velero.io/v1\nkind: Restore\nmetadata:\n  name: RESTORE_NAME\n  namespace:\
     \ velero\n  labels:\n    backup.fahrican.com/qualification: \"true\"\nspec:\n  backupName: BACKUP_NAME\n\
-    \  includedNamespaces:\n    - backup-qualification\n    - games\n  excludedResources:\n    - cronjobs.batch\n\
+    \  includedNamespaces:\n    - backup-qualification\n    - games\n  excludedResources:\n    - secrets\n    - cronjobs.batch\n\
     \    - jobs.batch\n    - rolebindings.rbac.authorization.k8s.io\n    - roles.rbac.authorization.k8s.io\n\
     \    - serviceaccounts\n    - services\n    - servicemonitors.monitoring.coreos.com\n    - prometheusrules.monitoring.coreos.com\n\
     \  includeClusterResources: false\n  namespaceMapping:\n    backup-qualification: backup-qualification-restore\n\
