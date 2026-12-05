@@ -148,6 +148,32 @@ Use the normal service URLs: `https://mail-admin.fahrican.com`,
 hosts above. NetBird supplies the private DNS and routes. Keep the native
 MikroTik WireGuard profile separately for infrastructure recovery.
 
+### Service-router preshared key
+
+The existing Android service profile and its NetBird routing peers can use a
+shared random WireGuard preshared key. It protects recorded payloads while it
+remains secret. NetBird 0.80 applies this key to all peers in the profile.
+The service ACL and private DNS still apply. The native MikroTik administrator
+profile has a separate key and different privileges.
+
+The encrypted candidate is in `access/router-psk.sops.yaml` under
+`stringData.preshared-key`. It has a versioned, immutable Kubernetes Secret
+name. Stage the candidate before the router rollout. Keep one healthy router
+on the previous profile while the other is checked with the replacement key.
+On the Android device, disconnect NetBird, open **Settings → Advanced →
+Pre-shared key**, enter the key, save and reconnect. Use a private device-to-device
+handoff; keep the value out of Git, chat and shell arguments.
+
+From cellular data, open an authorized private HTTPS service and verify a
+WireGuard handshake and increasing traffic counters on the router running the
+replacement. Inspect that peer's kernel preshared key locally on the router,
+comparing its fingerprint privately against the expected key. The NetBird
+quantum-resistance indicator specifically tracks Rosenpass. Once the phone has
+passed, wire the immutable Secret into the `netbird` container's
+`NB_PRESHARED_KEY` variable in `access/routing.yaml` and verify both routers.
+To roll back during the transition, reset the changed router to the previous
+profile and restore the matching setting on the phone.
+
 ## Recovery
 
 ### Infrastructure access
