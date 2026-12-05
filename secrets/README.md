@@ -217,7 +217,7 @@ sops-nix decrypts only values declared by the active NixOS configuration. Files
 are owned by their consumer account and use mode `0400` unless the service
 requires a different mode.
 
-RouterOS automation currently receives five files:
+RouterOS automation receives the following files.
 
 | Runtime path | Use |
 | --- | --- |
@@ -225,7 +225,6 @@ RouterOS automation currently receives five files:
 | `/run/secrets/homelab-routeros-crs510-login-password` | CRS510 login |
 | `/run/secrets/homelab-routeros-ccr2004-wireguard-private-key` | Administration WireGuard interface |
 | `/run/secrets/homelab-routeros-ccr2004-wireguard-parmigiano-preshared-key` | Workstation WireGuard peer |
-| `/run/secrets/homelab-routeros-ccr2004-mullvad-private-key` | Destination-scoped Mullvad tunnel |
 
 The workstation also installs its dedicated cluster administrator SSH key.
 The runtime declarations live in

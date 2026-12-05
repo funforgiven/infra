@@ -8,8 +8,7 @@ There are two inputs:
 
 - `../network/network-inventory.yaml` is the RouterOS inventory: device
   identity, server bonds/VLANs, link policy, provider routing, declared
-  static DHCP leases, cluster DNS forward, WireGuard administration
-  routes, and destination-scoped Mullvad egress.
+  static DHCP leases, cluster DNS forward, and WireGuard administration routes.
 - `components/homelab/network-automation/reconcile-routeros.yaml` applies it
   until a RouterOS Terraform provider replaces the Ansible playbook.
 
@@ -102,98 +101,6 @@ Valheim uses the same forwarding model at `10.21.40.124`, with UDP ports
 rule lets local players use the public endpoint. Joining requires the Valheim
 game password; no administration ports are forwarded.
 
-## OTOTOY Mullvad egress
-
-The CCR2004 terminates a separate Mullvad WireGuard client interface named
-`wg-mullvad-jp`. Only traffic entering from `vlan10-trusted` with destination
-`210.135.96.195/32`, the declared address of `ototoy.jp`, uses the
-`mullvad-ototoy` routing table and the Osaka `jp-osa-wg-102` exit. DNS and all
-other traffic continue through TurkNet. The routing rule uses
-`lookup-only-in-table`, so loss of the Mullvad route fails closed instead of
-falling back to the direct ISP path.
-
-The Mullvad client private key is a user-owned `0400` sops-nix runtime secret;
-only its path, assigned tunnel address, server public key, and public endpoint
-are declared in inventory. If OTOTOY's public address changes, update the
-inventory destination and recheck DNS, the WireGuard handshake, HTTPS, and
-the observed Japanese exit before applying the new `/32`.
-
-## Wowhead Mullvad egress
-
-`wg-mullvad-us` uses the New York `us-nyc-wg-301` exit and the
-`mullvad-wowhead` routing table for IPv4 Wowhead traffic from TRUSTED VLAN 10
-(`10.21.10.0/24`) and HOUSEMATE VLAN 70 (`10.21.70.0/24`). It reuses the
-registered Mullvad device key and tunnel address with a separate local UDP
-port and server peer. The Japan tunnel continues to serve OTOTOY independently.
-
-Wowhead uses changing CDN addresses. RouterOS DNS `FWD` records for
-`wowhead.com` and `wow.zamimg.com`, including subdomains, populate the
-`infra-wowhead` address list from DNS answers. FQDN address-list entries also
-refresh the apex, `www`, `nether`, and asset host without waiting for client
-queries. Clients should use their VLAN gateway for DNS; encrypted or external
-DNS can return different CDN addresses that the router has not learned.
-The rules match destination IP addresses, so another hostname sharing an address
-in the list also uses the US exit from these two VLANs.
-
-Each VLAN's classifier checks both its ingress interface and source subnet.
-Connection marks keep active sessions on the US route across DNS expiry;
-outbound NAT and TCP MSS clamping apply to those marked connections. A backup
-blackhole default route and an early forward guard prevent marked connections
-from falling back to the ISP if the tunnel route disappears. Other VLANs and
-destinations keep their normal routing. Existing browser connections must
-reconnect to pick up the new policy.
-
-Inspect with the default read-only run and apply only this egress with
-`--limit core_router --tags wowhead`. Verify the US peer's handshake, the
-resolved address list, HTTPS to both the site and asset host, and the two VLANs'
-classifier/routing counters. The preflight refuses active FastTrack rules,
-which would bypass this policy.
-
-## Testing the replacement Mullvad gateways
-
-The node role defines an opt-in `mullvad-gateway.service` on Taleggio for
-`jp-osa-wg-102` and Asiago for `us-nyc-wg-301`. Each node receives its own
-registered WireGuard profile from its node-specific SOPS file. The pinned
-Mullvad v1.0.6 utility negotiates Classic McEliece and ML-KEM-1024 with the
-relay and installs an ephemeral WireGuard identity and PSK. Its release
-signature was checked against the Mullvad RSW key
-`10241484929EEC4248D6F68035332B90D3936CAE`. The package pins the archive
-and extracted executable by SHA-256. [Mullvad's guide](https://mullvad.net/en/help/quantum-resistant-tunnels-with-wireguard)
-
-On a node running this configuration, start the test explicitly. Startup
-succeeds after a client in a second namespace reaches the expected Mullvad
-exit over both IPv4 and IPv6. The gateway permits forwarding from that client's
-veth through the upgraded tunnel. WireGuard's UDP socket uses the existing
-host network. The service has private routes, nftables rules and namespace
-mounts, and stops both namespaces together. The service checks the PSK, ephemeral public key and handshake age every
-minute and retests both authenticated exits every five minutes. Loss of the
-PSK, return of the registered key, a handshake older than five minutes, or a
-failed exit check ends the service and tears down forwarding. Systemd retries
-30 seconds later with a new negotiation using the registered identity.
-
-```sh
-sudo systemctl start mullvad-gateway
-sudo systemctl is-active mullvad-gateway
-sudo journalctl -u mullvad-gateway --no-pager -n 10
-sudo systemctl stop mullvad-gateway
-```
-
-On 5 December 2026 a one-shot test on each node verified both IP families,
-then lowered its own WireGuard link and confirmed that neither family could
-reach the public endpoint. Both tests removed their private namespaces and
-profiles. Each node also passed a fresh service startup through systemd's
-credential directory, readiness notification and explicit stop. Host routes
-and K3s invocation IDs matched the pre-test state.
-
-The current router policy still directs production traffic to its existing
-peers. Attaching a server-VLAN ingress and selecting it for routed traffic
-are separate changes. Validate addresses against live DHCP leases, MetalLB
-and static reservations, then run duplicate-address detection. Test the
-alternative next hop with one source and a specific destination before moving
-either policy table. Preserve the existing location-specific selectors,
-return routes and fail-closed filters. Keep the previous tables and a
-verified router management session available during that switch.
-
 ## Remote administration
 
 Native MikroTik WireGuard is the infrastructure recovery path. Keep its client
@@ -255,10 +162,6 @@ ansible-playbook reconcile-routeros.yaml --limit core_switch --tags apply
 ansible-playbook reconcile-routeros.yaml --limit core_router --tags apply
 ```
 
-Use `--limit core_router --tags mullvad` to select only the destination-scoped
-Mullvad objects while keeping the standard read-only CCR preflight. Use
-`--limit core_router --tags wowhead` to select just the US Wowhead egress for
-TRUSTED and HOUSEMATE.
 Use `--limit core_router --tags lan-ports` to reconcile the CCR bridge VLANs,
 the Omada trunks (ports 15 and 2), direct AP ports, and the housemate network and access
 ports after the read-only preflight. This tag enables writes; omit it for
