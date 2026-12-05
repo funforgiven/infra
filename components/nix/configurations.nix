@@ -395,7 +395,7 @@ in
 
                 sshPublicKey = lib.mkOption {
                   type = lib.types.addCheck lib.types.singleLineStr (value: lib.hasPrefix "ssh-ed25519 " value);
-                  description = "Ed25519 public key used for GitHub SSH and commit signing.";
+                  description = "Ed25519 public key used for GitHub SSH account authentication.";
                 };
               };
             };
