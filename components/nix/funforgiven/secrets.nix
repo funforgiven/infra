@@ -16,7 +16,7 @@ let
     "github-login"
     "git-signing"
     "pikvm-login"
-    "unifi-login"
+    "unifi-login-pq"
   ];
   githubSshKeyFile = ../../../secrets/github-ssh-key.sops;
   routerosSecretsFile = ../../../secrets/routeros.yaml;
@@ -184,10 +184,10 @@ let
               username = "ubuntu";
             })
             // {
-              IdentityFile = secretPaths.unifi-login;
-              KexAlgorithms = "sntrup761x25519-sha512@openssh.com";
-              HostKeyAlgorithms = "ssh-ed25519";
-              PubkeyAcceptedAlgorithms = "ssh-ed25519";
+              IdentityFile = secretPaths.unifi-login-pq;
+              KexAlgorithms = "mlkem768x25519-sha256";
+              HostKeyAlgorithms = "ssh-mldsa44-ed25519";
+              PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519";
             };
         };
       context7McpLauncher = mkSecretMcpLauncher {

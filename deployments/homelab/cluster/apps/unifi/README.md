@@ -116,6 +116,35 @@ rules permit those recovery ports and AP SSH at `.6` and `.7`; the Omada HTTPS
 VPN rule allows only the switch at `.5`. No UDP discovery broadcast is routed:
 adopt over layer 3.
 
+The Ubuntu guest uses a separate OpenSSH 10.6p1 installation under
+`/opt/infra-openssh`. The `unifi` workstation profile and the port 22 server
+require ML-KEM-768/X25519 key exchange and ML-DSA-44/Ed25519 signatures for
+the host and administrator. The encrypted operator identity is
+`unifi-login-pq` in `secrets/operator-ssh.yaml`. The guest's host private
+key stays in `/etc/infra-sshd-pq/host_key`. A restored disk retains it.
+
+Fresh cloud-init installs build OpenSSH from the pinned upstream source after
+verifying its SHA-256 digest and OpenSSH Portable release signature. Keep the
+source pin current when applying SSH security updates. The scripts in
+`components/homelab/services/unifi/` are the source for the matching cloud-init
+entries. To prepare an update off-guest, run `build-admin-ssh.sh SOURCE OUTPUT_DIR`
+in the repository shell with rootless Podman. Transfer the archive, its SHA-256
+digest, the enrolled `admin-ssh.pub` and `install-admin-ssh.sh` over a pinned
+management channel. Running the installer as root starts the loopback test
+listener at `127.0.0.1:22222` and preserves the host key.
+
+Use the independent KubeVirt guest-agent channel to read the new public
+host key on a fresh disk and verify its fingerprint before updating
+`deployments/homelab/ssh-host-keys.json`. The agent can also run `systemctl`
+as root with SSH offline. Confirm the `unifi` VMI UID, its launcher pod UID
+and the guest boot ID before recovery operations. The public listener is
+`infra-sshd-pq@0.0.0.0:22.service`; the Ubuntu `ssh.socket` and `ssh.service`
+are masked. Repair or restart the managed listener through the agent. During
+a live update, hold a working authenticated session, test the loopback instance
+with the pinned host key and use a timed rollback before switching port 22.
+Confirm a fresh `ssh unifi` login, `sudo -n true`, origin CA enrollment and
+the UniFi service state before cancelling rollback.
+
 ## Bootstrap and adoption
 
 1. Keep the `unifi` Flux stage held and restore `disk.img` into `unifi-root`

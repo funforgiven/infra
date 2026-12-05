@@ -20,7 +20,9 @@ def main():
     identity = ["-i", args.identity_file] if args.identity_file else []
     result = subprocess.run(
         ["ssh", *identity, "-o", "IdentitiesOnly=yes",
-         "-o", "KexAlgorithms=sntrup761x25519-sha512@openssh.com",
+         "-o", "KexAlgorithms=mlkem768x25519-sha256",
+         "-o", "HostKeyAlgorithms=ssh-mldsa44-ed25519",
+         "-o", "PubkeyAcceptedAlgorithms=ssh-mldsa44-ed25519",
          "-o", "IdentityAgent=none", "-o", "StrictHostKeyChecking=yes",
          "-o", "BatchMode=yes", *known_hosts, "ubuntu@10.21.40.127",
          "sudo -n cat /var/lib/unifi-proxy/tls/ca.crt"],
