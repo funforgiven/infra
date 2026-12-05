@@ -163,6 +163,49 @@ session to a pinned cluster host through the replacement profile. Keep the
 rescue session and old profile until the new session works. Then revoke the
 old key and confirm a fresh attempt using it fails.
 
+### Workstation SSH tunnels awaiting local enrollment
+
+The [encrypted enrollment](../credentials/routeros-management.sops.yaml) holds
+independent WireGuard keys for the workstation and each router, with a unique
+32-byte PSK for each link. The profiles are staged. Neither router currently
+has the corresponding interface, peer or firewall rules. The existing CCR
+recovery peer keeps its own address and keys.
+
+| Device | Direct enrollment cable | Workstation transport endpoint | Router tunnel address | Workstation tunnel address |
+| --- | --- | --- | --- | --- |
+| CCR2004 | spare workstation Ethernet adapter to CCR `ether8`, workstation `192.168.88.2/24`, router `192.168.88.1` | `10.21.10.1:51826` | `10.21.94.1/30` | `10.21.94.2/32` |
+| CRS510 | same adapter to CRS `ether1`, workstation `192.168.89.3/24`, switch `192.168.89.2` | `10.21.90.2:51826` | `10.21.94.5/30` | `10.21.94.6/32` |
+
+Keep the workstation’s normal network cable attached. Plug a spare Ethernet
+adapter into its USB port and connect the first rescue cable. Provision and
+verify the CCR, then move only the spare cable to the CRS. Configure the
+adapter with its direct enrollment address and no gateway or DNS. A separate
+laptop with an Ethernet port can provide the same rescue connection while the
+workstation stays online. On the laptop use an independently authenticated
+encrypted channel or an offline medium for that device’s enrollment values. Verify
+each device against its [existing SSH host key](../ssh-host-keys.json) before
+transferring its keys across that direct link.
+
+On each router create a separate, initially disabled `wg-mgmt-local` interface
+and a single workstation peer. Import only that router’s private key, the
+workstation public key for that link and its unique PSK. Use the tunnel
+addresses in the table and only the workstation’s tunnel `/32` as the peer’s
+allowed address. Before enabling the interface, restrict inbound UDP 51826 to
+the workstation `10.21.10.20/32` on `vlan10-trusted` (CCR) or `vlan90-mgmt`
+(CRS) and the device’s transport address. Drop other IPv4 and IPv6 input to
+that port. From the new tunnel allow only TCP 22 from the assigned workstation
+address to the router’s own tunnel address, then drop remaining tunnel input
+and forwarding in both directions. Put these controls ahead of general
+accept rules. Keep the new interface outside the existing interface lists.
+
+The workstation routes only the corresponding router tunnel `/32` through
+each profile. Verify the kernel reports a fresh handshake, nonzero traffic in
+both directions, and the expected PSK without printing it. Open a new SSH
+session to the tunnel address using the original device host-key pin. Check
+that the ordinary workstation route and original CCR recovery peer are still
+available before moving the rescue cable. If enrollment fails, disable only
+the new interface on the affected device from the direct session.
+
 ## Reconciliation
 
 Enter the repository shell and validate the standard Ansible/YAML/Python
