@@ -57,12 +57,6 @@ spec:
         image: docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4
         command: [python3, -B, /app/server.py]
         env:
-        - name: PHBOT_STATS_KEY
-          valueFrom:
-            secretKeyRef:
-              name: legion-publisher-token
-              key: token
-              optional: true
         - name: PHBOT_STATS_PROOF_KEY
           valueFrom:
             secretKeyRef:

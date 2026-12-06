@@ -33,17 +33,6 @@ roleRef:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: legion-publisher-token
-  namespace: games
-  labels:
-    velero.io/exclude-from-backup: 'true'
-  annotations:
-    kubernetes.io/service-account.name: legion-publisher
-type: kubernetes.io/service-account-token
----
-apiVersion: v1
-kind: Secret
-metadata:
   name: legion-publisher-token-v2
   namespace: games
   labels:
