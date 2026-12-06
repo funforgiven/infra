@@ -32,7 +32,10 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app: legion-dashboard
@@ -58,6 +61,12 @@ spec:
           valueFrom:
             secretKeyRef:
               name: legion-publisher-token
+              key: token
+              optional: true
+        - name: PHBOT_STATS_PROOF_KEY
+          valueFrom:
+            secretKeyRef:
+              name: legion-publisher-token-v2
               key: token
         ports:
         - name: web

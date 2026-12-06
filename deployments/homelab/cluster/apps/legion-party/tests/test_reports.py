@@ -1,8 +1,10 @@
 """Regressions for XP rollovers, stale clients and the read-only boundary."""
 
+import hmac
 import json
 import sys
 import threading
+import time
 import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
@@ -56,6 +58,65 @@ class ReportsTest(unittest.TestCase):
         self.assertNotIn("account", rows[0])
         self.assertNotIn("private_setting", rows[0])
         self.assertEqual(server.snapshot(1000 + server.RETENTION + 1)["members"], [])
+
+    def test_staged_proof_and_legacy_retirement(self):
+        old = b"legacy" * 8
+        new = b"replacement" * 6
+        body = json.dumps({**self.report, "at": int(time.time())}).encode()
+
+        def proof(key, payload):
+            return (
+                "v1="
+                + hmac.new(
+                    key, b"legion-party/v1 POST /v1/report\n" + payload, "sha256"
+                ).hexdigest()
+            )
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), server.Publisher) as listener:
+            listener.ingest_key, listener.proof_key = old, new
+            worker = threading.Thread(target=listener.serve_forever)
+            worker.start()
+            try:
+                for status, headers in [
+                    (204, {"X-Stats-Key": old.decode()}),
+                    (204, {"X-Stats-Proof": proof(new, body)}),
+                    (401, {"X-Stats-Key": new.decode()}),
+                    (401, {"X-Stats-Proof": proof(old, body)}),
+                    (401, {"X-Stats-Proof": proof(new, body + b" ")}),
+                    (
+                        401,
+                        {
+                            "X-Stats-Proof": proof(new, body),
+                            "X-Stats-Key": old.decode(),
+                        },
+                    ),
+                    (
+                        401,
+                        {
+                            "X-Stats-Proof": proof(new, body),
+                            "Authorization": "Bearer synthetic",
+                        },
+                    ),
+                ]:
+                    with self.subTest(status=status, headers=list(headers)):
+                        conn = HTTPConnection(*listener.server_address, timeout=3)
+                        try:
+                            conn.request("POST", "/v1/report", body, headers)
+                            self.assertEqual(conn.getresponse().status, status)
+                        finally:
+                            conn.close()
+                listener.ingest_key = b""
+                conn = HTTPConnection(*listener.server_address, timeout=3)
+                try:
+                    conn.request(
+                        "POST", "/v1/report", body, {"X-Stats-Key": old.decode()}
+                    )
+                    self.assertEqual(conn.getresponse().status, 401)
+                finally:
+                    conn.close()
+            finally:
+                listener.shutdown()
+                worker.join(timeout=3)
 
     def test_viewer_and_publisher_are_separate(self):
         for handler, method, path, expected in [

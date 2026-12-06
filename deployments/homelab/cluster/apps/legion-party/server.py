@@ -182,14 +182,42 @@ class Publisher(HTTP):
     def do_POST(self):
         if self.path != "/v1/report":
             return self.answer(404)
-        supplied = self.headers.get("X-Stats-Key", "").encode()
-        if not hmac.compare_digest(supplied, self.server.ingest_key):
+        proofs = self.headers.get_all("X-Stats-Proof", [])
+        legacy = self.headers.get_all("X-Stats-Key", [])
+        if proofs:
+            # The authenticated Kubernetes service proxy strips its bearer upstream.
+            if (
+                len(proofs) != 1
+                or legacy
+                or "Authorization" in self.headers
+                or not self.server.proof_key
+                or len(proofs[0]) != 67
+            ):
+                return self.answer(401)
+        elif (
+            len(legacy) != 1
+            or not self.server.ingest_key
+            or not hmac.compare_digest(legacy[0].encode(), self.server.ingest_key)
+        ):
             return self.answer(401)
         try:
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= 65536:
                 return self.answer(413)
-            data = report(json.loads(self.rfile.read(size)), time.time())
+            body = self.rfile.read(size)
+            if len(body) != size:
+                return self.answer(400)
+            if proofs:
+                mac = hmac.new(
+                    self.server.proof_key,
+                    b"legion-party/v1 POST /v1/report\n" + body,
+                    "sha256",
+                )
+                if not hmac.compare_digest(
+                    proofs[0].encode(), b"v1=" + mac.hexdigest().encode()
+                ):
+                    return self.answer(401)
+            data = report(json.loads(body), time.time())
         except (ValueError, UnicodeError, TypeError, OverflowError):
             return self.answer(400)
         self.answer(record(data))
@@ -197,8 +225,14 @@ class Publisher(HTTP):
 
 if __name__ == "__main__":
     ingest = ThreadingHTTPServer(("", 8081), Publisher)
-    ingest.ingest_key = os.environ["PHBOT_STATS_KEY"].strip().encode()
-    if len(ingest.ingest_key) < 32:
-        raise ValueError("PHBOT_STATS_KEY must contain at least 32 characters")
+    ingest.ingest_key = os.environ.get("PHBOT_STATS_KEY", "").strip().encode()
+    ingest.proof_key = os.environ.get("PHBOT_STATS_PROOF_KEY", "").strip().encode()
+    enabled_keys = [key for key in (ingest.ingest_key, ingest.proof_key) if key]
+    if not enabled_keys or any(len(key) < 32 for key in enabled_keys):
+        raise ValueError(
+            "Each configured publisher credential must contain at least 32 characters"
+        )
+    if len(enabled_keys) != len(set(enabled_keys)):
+        raise ValueError("Legacy and replacement publisher keys must be distinct")
     threading.Thread(target=ingest.serve_forever, daemon=True).start()
     ThreadingHTTPServer(("", 8080), Reader).serve_forever()
