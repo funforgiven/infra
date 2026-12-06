@@ -18,10 +18,37 @@ A standalone, read-only web app. Each phBot process reports its own character to
 
 ## Web service
 
-The browser’s `GET /api/party` returns the current roster. The web listener serves only that read API, static files and a health check. A separate ingestion listener accepts `POST /v1/report` with an `X-Stats-Key` header matching `PHBOT_STATS_KEY`. Terminate HTTPS at your reverse proxy. Route viewer traffic to port 8080 and publisher traffic to port 8081. Only give viewer access to trusted users through a private network or authenticated reverse proxy.
+The browser’s `GET /api/party` returns the current roster. The web listener serves only that read API, static files and a health check. A separate ingestion listener accepts `POST /v1/report`. The portable legacy client sends `X-Stats-Key` matching `PHBOT_STATS_KEY`. The managed Windows client signs the exact request bytes with HMAC-SHA-256 using `PHBOT_STATS_PROOF_KEY`. The private roster returns the server-assigned `publisher_auth` value with each character, so operators can track the rotation. Terminate HTTPS at your reverse proxy. Route viewer traffic to port 8080 and publisher traffic to port 8081. Only give viewer access to trusted users through a private network or authenticated reverse proxy.
 
 The readout includes HP, MP, level progress, XP/min, equipment, masteries, buffs, nearby monsters and supplies. XP rate appears after a minute of reports and covers up to the last five and a half minutes. One-level rollovers use phBot’s own XP threshold. Longer gaps restart the measurement. A character is marked stale after 90 seconds. The process holds the last report for up to 24 hours in memory. A service restart repopulates the view from active clients.
 
 ## Homelab deployment
 
-Open https://phbot.fahrican.com on the workstation LAN or from an authorized NetBird device. Both shared gateways terminate HTTPS and route to the same viewer Service. The application and plugin use standard HTTP interfaces and also work behind other reverse proxies. Gorgonzola posts through the private Kubernetes API, using a service account with `create` on the single named ingestion proxy. The dashboard pod has no Kubernetes service-account mount. The enrollment helper derives the ingestion endpoint from the current Kubernetes context and takes the phBot install directory and SSH host from its arguments. It reads the scoped publisher token privately from Kubernetes and restricts the Windows credential directory to the enrolling user and SYSTEM. Enrollment opens a fresh SSH connection, requires a pinned host key, a hybrid key exchange and a 256-bit AEAD cipher. The Windows OpenSSH 9.5 listener on Gorgonzola offered only classical exchanges on 6 December. Before re-enrollment, install a supported hybrid SSH server or enable a supported hybrid exchange on the host, verify its host key from a trusted console, and place that pin in the supplied SSH configuration. Verify the first real report with the new publisher identity before revoking the previous one.
+Open https://phbot.fahrican.com on the workstation LAN or from an authorized NetBird device. Both shared gateways terminate HTTPS and route to the same viewer Service. The application and plugin use standard HTTP interfaces and also work behind other reverse proxies. Gorgonzola posts through the private Kubernetes API, using a service account with `create` on the single named ingestion proxy. The dashboard pod has no Kubernetes service-account mount.
+
+### Enroll a managed Windows publisher
+
+The signed-in phBot user owns the installation. Obtain upstream curl-for-Windows x64 8.23.0_11 and verify the archive SHA-256 `95e9a72971c5e84ddf601884abdcc05e7eb6c2507100133283aa79e83c8cb610`. Extract `bin/curl.exe` (SHA-256 `b1766b4450ea20037b35a0fdd9e3e004d13c533227a7c5f7cf9c85ff46cecc85`). Qualification on Windows embedded Python 3.8.10 under Wine exchanged a synthetic report with a TLS 1.3 server restricted to X25519MLKEM768. A server offering only X25519 and a receiver with an untrusted certificate both received zero HTTP requests. Requalify newer curl binaries against both groups and update their pins before distribution. [Upstream Windows releases](https://curl.se/windows/)
+
+For console enrollment, generate a temporary hybrid age identity as the target Windows user (`age-keygen -pq -o publisher-enroll.agekey`) in an ACL-protected directory. Take only its public recipient to the operator workstation. On the workstation run the helper against the intended Kubernetes context.
+
+```sh
+python install-publisher.py --age-recipient "$PUBLIC_PQ_RECIPIENT" \
+  --output publisher-enroll.age --curl-exe /path/to/curl.exe --phbot-dir 'C:\phBot'
+```
+
+Deliver the encrypted envelope and the signed repository copy of `install-publisher.ps1` on read-only media. Independently compare the printed envelope digest and the installer digest from the trusted checkout at the physical console. In cmd.exe, decrypt directly into the installer under the same Windows user. Use the actual identity and media paths. After acceptance, delete the temporary recipient identity and its envelope.
+
+```bat
+age.exe -d -i "%LOCALAPPDATA%\phBotPartyStats\publisher-enroll.agekey" E:\publisher-enroll.age | powershell.exe -NoProfile -NonInteractive -File E:\install-publisher.ps1
+```
+
+For a Windows SSH listener with a pinned composite host key and a provisioned composite user key, substitute `--ssh-config /path/to/pinned-config --host host-alias` for the age and output options. The December 6 Gorgonzola Windows OpenSSH 9.5 listener offered classical exchanges. Console enrollment preserves the existing Windows account and running phBot sessions. Both enrollment paths keep the new token out of process arguments and restrict its local directory to the enrolling SID and SYSTEM.
+
+Each new plugin instance prefers `Config/PartyStats.pq.json`. The installer uses separate v2 credential and CA files and an absolute, hash-pinned curl executable. The plugin requires TLS 1.3 with X25519MLKEM768, authenticates the API using the supplied private CA, disables redirects and proxies, and fails closed if the strict configuration or transport fails. Existing loaded plugin code continues reading `Config/PartyStats.json`. Reload one instance at a time and check its next report before reloading another.
+
+### Rotate the scoped token
+
+The two Kubernetes service-account-token Secrets belong to `legion-publisher` and have identical single-Service proxy permissions. Each is revocable separately and has no automatic expiration. For the v2 path, only the API request’s `Authorization` field contains the bearer. The authenticated API filter removes this field before forwarding to the Service. Ingestion checks for its absence and authenticates `X-Stats-Proof` over the domain-separated raw body. The last API-to-pod HTTP hop still carries the report and its short-lived body proof in plaintext. The existing report timestamp and duplicate handling limit replays. The six older clients send their original key in `X-Stats-Key` until reloaded. [Kubernetes authentication filter](https://github.com/kubernetes/kubernetes/blob/v1.36.4/staging/src/k8s.io/apiserver/pkg/endpoints/filters/authentication.go#L79-L83)
+
+Verify that all expected reporters are online with fresh `publisher_auth=proof-v1` values across several 20-second intervals. Then remove the `PHBOT_STATS_KEY` environment entry and old `legion-publisher-token` Secret from Git, allow Flux to reconcile, and verify the old API token receives 401 while the v2 reports keep arriving. Remove legacy credential/config files on the host after rollout. A new token generation should always get its own Secret name and credential path.

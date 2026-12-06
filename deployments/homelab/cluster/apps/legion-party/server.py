@@ -220,6 +220,7 @@ class Publisher(HTTP):
             data = report(json.loads(body), time.time())
         except (ValueError, UnicodeError, TypeError, OverflowError):
             return self.answer(400)
+        data["publisher_auth"] = "proof-v1" if proofs else "legacy"
         self.answer(record(data))
 
 

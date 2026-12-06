@@ -62,7 +62,9 @@ class ReportsTest(unittest.TestCase):
     def test_staged_proof_and_legacy_retirement(self):
         old = b"legacy" * 8
         new = b"replacement" * 6
-        body = json.dumps({**self.report, "at": int(time.time())}).encode()
+        body = json.dumps(
+            {**self.report, "at": int(time.time()), "publisher_auth": "spoofed"}
+        ).encode()
 
         def proof(key, payload):
             return (
@@ -105,6 +107,28 @@ class ReportsTest(unittest.TestCase):
                             self.assertEqual(conn.getresponse().status, status)
                         finally:
                             conn.close()
+                self.assertEqual(
+                    server.snapshot(time.time())["members"][0]["publisher_auth"],
+                    "legacy",
+                )
+                next_body = json.dumps(
+                    {**self.report, "at": int(time.time()) + 1}
+                ).encode()
+                conn = HTTPConnection(*listener.server_address, timeout=3)
+                try:
+                    conn.request(
+                        "POST",
+                        "/v1/report",
+                        next_body,
+                        {"X-Stats-Proof": proof(new, next_body)},
+                    )
+                    self.assertEqual(conn.getresponse().status, 204)
+                    self.assertEqual(
+                        server.snapshot(time.time())["members"][0]["publisher_auth"],
+                        "proof-v1",
+                    )
+                finally:
+                    conn.close()
                 listener.ingest_key = b""
                 conn = HTTPConnection(*listener.server_address, timeout=3)
                 try:

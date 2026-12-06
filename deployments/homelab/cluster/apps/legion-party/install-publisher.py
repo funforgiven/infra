@@ -1,18 +1,44 @@
-"""Install the generic PartyStats plugin on a phBot Windows host via pinned SSH."""
+"""Enroll a phBot Windows host over pinned SSH or a hybrid age console envelope."""
 
 import argparse
 import base64
+import hashlib
 import json
 import subprocess
 from pathlib import Path
 
+CURL_SHA256 = "b1766b4450ea20037b35a0fdd9e3e004d13c533227a7c5f7cf9c85ff46cecc85"
+
+
+def encoded(data):
+    return base64.b64encode(data).decode("ascii")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ssh-config", required=True)
-    parser.add_argument("--host", required=True)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--ssh-config")
+    target.add_argument("--age-recipient")
+    parser.add_argument("--host")
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--phbot-dir", required=True)
+    parser.add_argument(
+        "--curl-exe",
+        required=True,
+        type=Path,
+        help="qualified Windows x64 curl executable",
+    )
     args = parser.parse_args()
+    if args.age_recipient:
+        if not args.age_recipient.startswith("age1pq1") or not args.output or args.host:
+            parser.error(
+                "Console enrollment requires a hybrid age recipient and --output"
+            )
+    elif not args.host or args.output:
+        parser.error("SSH enrollment requires --host and --ssh-config")
+    curl = args.curl_exe.read_bytes()
+    if hashlib.sha256(curl).hexdigest() != CURL_SHA256:
+        parser.error("Unexpected curl.exe SHA-256")
     api = subprocess.check_output(
         [
             "kubectl",
@@ -26,10 +52,6 @@ def main():
     ).strip()
     if not api.startswith("https://"):
         parser.error("The Kubernetes context must use HTTPS")
-    endpoint = (
-        api.rstrip("/")
-        + "/api/v1/namespaces/games/services/legion-ingest:http/proxy/v1/report"
-    )
     secret = json.loads(
         subprocess.check_output(
             [
@@ -38,84 +60,73 @@ def main():
                 "games",
                 "get",
                 "secret",
-                "legion-publisher-token",
+                "legion-publisher-token-v2",
                 "-o",
                 "json",
             ]
         )
     )["data"]
-    plugin = Path(__file__).with_name("PartyStats.py").read_bytes()
     payload = {
-        "plugin": base64.b64encode(plugin).decode(),
-        "endpoint": endpoint,
+        "plugin": encoded(Path(__file__).with_name("PartyStats.py").read_bytes()),
+        "curl": encoded(curl),
+        "endpoint": api.rstrip("/")
+        + "/api/v1/namespaces/games/services/legion-ingest:http/proxy/v1/report",
         "root": args.phbot_dir,
         "token": secret["token"],
         "ca": secret["ca.crt"],
     }
-    encoded = base64.b64encode(json.dumps(payload).encode()).decode()
-    command = r"""
-$ErrorActionPreference = 'Stop'
-$d = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('PAYLOAD')) | ConvertFrom-Json
-$cfg = Join-Path $d.root 'Config'
-$plugins = Join-Path $d.root 'Plugins'
-if (!(Test-Path -LiteralPath $cfg) -or !(Test-Path -LiteralPath $plugins)) { throw 'Invalid phBot directory' }
-$private = Join-Path $env:LOCALAPPDATA 'phBotPartyStats'
-[void][IO.Directory]::CreateDirectory($private)
-$acl = [Security.AccessControl.DirectorySecurity]::new()
-$acl.SetAccessRuleProtection($true,$false)
-foreach ($sid in @([Security.Principal.WindowsIdentity]::GetCurrent().User,[Security.Principal.SecurityIdentifier]::new('S-1-5-18'))) {
-    $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
-}
-Set-Acl -LiteralPath $private -AclObject $acl
-function SaveBytes($path,$bytes) {
-    $tmp = $path + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
-    $backup = $tmp + '.previous'
-    try {
-        [IO.File]::WriteAllBytes($tmp,$bytes)
-        if ([IO.File]::Exists($path)) { [IO.File]::Replace($tmp,$path,$backup) } else { [IO.File]::Move($tmp,$path) }
-    } finally {
-        [IO.File]::Delete($tmp)
-        [IO.File]::Delete($backup)
-    }
-}
-$token = Join-Path $private 'publisher.token'
-$ca = Join-Path $private 'cluster-ca.crt'
-SaveBytes $token ([Convert]::FromBase64String($d.token))
-SaveBytes $ca ([Convert]::FromBase64String($d.ca))
-$config = @{endpoint=$d.endpoint;token_file=$token;ca_file=$ca;kubernetes_proxy=$true}|ConvertTo-Json
-SaveBytes (Join-Path $cfg 'PartyStats.json') ([Text.Encoding]::UTF8.GetBytes($config))
-SaveBytes (Join-Path $plugins 'PartyStats.py') ([Convert]::FromBase64String($d.plugin))
-'Plugin installed'
-""".replace("PAYLOAD", encoded)
-    script = (
-        "& {\ntry {\n"
-        + command
-        + "\n} catch { [Console]::Error.WriteLine('Installation failed at line ' + $_.InvocationInfo.ScriptLineNumber); exit 1 }\n}\n\n"
+    if args.age_recipient:
+        # Only ciphertext reaches the filesystem, and an incomplete envelope is unusable.
+        ciphertext = subprocess.run(
+            ["age", "--encrypt", "--recipient", args.age_recipient],
+            input=json.dumps(payload).encode("ascii"),
+            capture_output=True,
+            check=True,
+        ).stdout
+        with args.output.open("xb") as output:
+            output.write(ciphertext)
+        print("Encrypted enrollment SHA-256", hashlib.sha256(ciphertext).hexdigest())
+        return
+    # Keep credentials in stdin data. PowerShell script-block logs can record source text.
+    payload["installer"] = (
+        Path(__file__).with_suffix(".ps1").read_text(encoding="utf-8")
     )
+    command = "$d = [Console]::In.ReadToEnd() | ConvertFrom-Json; & ([ScriptBlock]::Create($d.installer)) -Enrollment $d"
     result = subprocess.run(
         [
             "ssh",
             "-T",
             "-F",
             args.ssh_config,
-            "-o", "StrictHostKeyChecking=yes",
-            "-o", "ControlPath=none",
-            "-o", "KexAlgorithms=mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com",
-            "-o", "Ciphers=chacha20-poly1305@openssh.com,aes256-gcm@openssh.com",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            "ControlPath=none",
+            "-o",
+            "PreferredAuthentications=publickey",
+            "-o",
+            "HostKeyAlgorithms=ssh-mldsa44-ed25519",
+            "-o",
+            "PubkeyAcceptedAlgorithms=ssh-mldsa44-ed25519",
+            "-o",
+            "KexAlgorithms=mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com",
+            "-o",
+            "Ciphers=chacha20-poly1305@openssh.com,aes256-gcm@openssh.com",
             args.host,
             "powershell.exe",
             "-NoProfile",
             "-NonInteractive",
-            "-Command",
-            "-",
+            "-EncodedCommand",
+            encoded(command.encode("utf-16le")),
         ],
-        input=script,
-        text=True,
+        input=json.dumps(payload).encode("ascii"),
         capture_output=True,
-        timeout=50,
         check=False,
+        timeout=90,
     )
-    if result.returncode or "Plugin installed" not in result.stdout:
+    if result.returncode or b"Plugin installed" not in result.stdout:
         raise SystemExit(
             "Plugin installation failed; diagnostics suppressed to protect enrollment"
         )

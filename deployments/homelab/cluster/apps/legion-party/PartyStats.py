@@ -1,8 +1,12 @@
 """Read-only phBot telemetry. Configure the HTTPS destination in Config/PartyStats.json."""
 
+import hashlib
+import hmac
 import json
+import os
 import re
 import ssl
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -24,6 +28,9 @@ from phBot import (
 )
 
 CONFIG = Path(get_config_dir()) / "PartyStats.json"
+PQ_CONFIG = CONFIG.with_name("PartyStats.pq.json")
+# Official curl-for-Windows 8.23.0_11 x64. Requalify both TLS groups on updates.
+CURL_SHA256 = "b1766b4450ea20037b35a0fdd9e3e004d13c533227a7c5f7cf9c85ff46cecc85"
 next_report = 0
 worker = None
 outcome = None
@@ -149,10 +156,95 @@ class NoRedirect(request.HTTPRedirectHandler):
         return None
 
 
+def send_hybrid(endpoint, body, token, config):
+    curl = Path(config["curl_file"])
+    if (
+        not curl.is_absolute()
+        or hashlib.sha256(curl.read_bytes()).hexdigest() != CURL_SHA256
+    ):
+        raise ValueError("unqualified curl executable")
+    ca = CONFIG.parent / config["ca_file"]
+    if not ca.is_file() or not re.fullmatch(r"[A-Za-z0-9._~-]{32,8192}", token):
+        raise ValueError("invalid publisher credentials")
+    mac = hmac.new(
+        token.encode("ascii"), b"legion-party/v1 POST /v1/report\n" + body, "sha256"
+    )
+    # curl --config - keeps report data, the bearer and the proof out of the process list.
+    settings = [
+        "header = " + json.dumps("X-Stats-Proof: v1=" + mac.hexdigest()),
+        "data-binary = " + json.dumps(body.decode("ascii")),
+    ]
+    if config.get("kubernetes_proxy") is True:
+        if (
+            parse.urlsplit(endpoint).path
+            != "/api/v1/namespaces/games/services/legion-ingest:http/proxy/v1/report"
+        ):
+            raise ValueError("unexpected Kubernetes service proxy path")
+        settings.append("header = " + json.dumps("Authorization: Bearer " + token))
+    # In particular, never inherit proxy settings, a curl config or TLS key logging.
+    env = {
+        k: os.environ[k]
+        for k in ("SystemRoot", "WINDIR", "SystemDrive", "TEMP", "TMP")
+        if k in os.environ
+    }
+    result = subprocess.run(
+        [
+            str(curl),
+            "-q",
+            "--config",
+            "-",
+            "--proto",
+            "=https",
+            "--tlsv1.3",
+            "--tls-max",
+            "1.3",
+            "--curves",
+            "X25519MLKEM768",
+            "--noproxy",
+            "*",
+            "--no-ca-native",
+            "--cacert",
+            str(ca),
+            "--globoff",
+            "--no-location",
+            "--max-time",
+            "8",
+            "--silent",
+            "--output",
+            os.devnull,
+            "--write-out",
+            "%{http_code}",
+            "--header",
+            "Content-Type: application/json",
+            "--url",
+            endpoint,
+        ],
+        input=("\n".join(settings) + "\n").encode("ascii"),
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        timeout=10,
+        env=env,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if result.returncode:
+        return "TLS/transport error " + str(result.returncode)
+    if result.stdout in (b"200", b"202", b"204"):
+        return "sent"
+    return (
+        "HTTP " + result.stdout.decode("ascii")
+        if re.fullmatch(rb"[0-9]{3}", result.stdout)
+        else "rejected"
+    )
+
+
 def send(data):
     global outcome
     try:
-        config = json.loads(CONFIG.read_text(encoding="utf-8-sig"))
+        # Existing loaded plugin versions only read PartyStats.json.
+        # Keep replacement credentials in a separate file throughout staged reloads.
+        config_path = PQ_CONFIG if PQ_CONFIG.is_file() else CONFIG
+        config = json.loads(config_path.read_text(encoding="utf-8-sig"))
         endpoint = config["endpoint"]
         url = parse.urlsplit(endpoint)
         if (
@@ -170,6 +262,14 @@ def send(data):
         token = relative("token_file").read_text(encoding="ascii").strip()
         if len(token) < 32:
             raise ValueError("missing publisher token")
+        body = json.dumps(
+            data, ensure_ascii=True, allow_nan=False, separators=(",", ":")
+        ).encode("ascii")
+        if config_path == PQ_CONFIG or "transport" in config:
+            if config.get("transport") != "curl-mlkem768" or url.query:
+                raise ValueError("invalid hybrid report configuration")
+            outcome = send_hybrid(endpoint, body, token, config)
+            return
         headers = {"Content-Type": "application/json", "X-Stats-Key": token}
         if config.get("kubernetes_proxy") is True:
             headers["Authorization"] = "Bearer " + token
@@ -181,7 +281,7 @@ def send(data):
         )
         req = request.Request(
             endpoint,
-            json.dumps(data, allow_nan=False).encode(),
+            body,
             headers=headers,
             method="POST",
         )
@@ -189,7 +289,14 @@ def send(data):
             outcome = "sent" if response.status in (200, 202, 204) else "rejected"
     except error.HTTPError as exc:
         outcome = f"HTTP {exc.code}"
-    except (KeyError, TypeError, ValueError, OSError, RuntimeError) as exc:
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        OSError,
+        RuntimeError,
+        subprocess.SubprocessError,
+    ) as exc:
         outcome = type(exc).__name__
 
 
@@ -202,7 +309,7 @@ def event_loop():
     if outcome and outcome != "sent" and now - last_message >= 120:
         log("PartyStats: report unavailable (" + outcome + ")")
         last_message = now
-    if not CONFIG.is_file():
+    if not PQ_CONFIG.is_file() and not CONFIG.is_file():
         return
     try:
         me = get_character_data() or {}
