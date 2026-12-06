@@ -133,6 +133,13 @@ def verify(root):
             check_selection(metadata, partial, location)
             if not is_ciphertext(metadata.get("mac")):
                 raise RecipientPolicyError(f"{location}: invalid encrypted MAC")
+            # SOPS encrypts one tree and repeats its metadata in each YAML document.
+            # During decryption it uses document 1's data key and MAC for the whole stream.
+            if index > 1 and metadata != documents[0]["sops"]:
+                raise RecipientPolicyError(
+                    f"{location}: SOPS metadata differs from document 1; "
+                    "encrypt the whole YAML stream together or store separate files"
+                )
             check_values({key: value for key, value in doc.items() if key != "sops"}, not partial, location)
     return len(paths)
 

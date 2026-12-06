@@ -18,12 +18,15 @@ def b64(value):
 # Structurally valid fixtures only. The checker does not use decryption keys.
 CIPHER = f"ENC[AES256_GCM,data:{b64(b'x')},iv:{b64(bytes(32))},tag:{b64(bytes(16))},type:str]"
 RECIPIENT = "age1pq1fixture"
-WRAP = "\n".join((
-    "-----BEGIN AGE ENCRYPTED FILE-----",
-    b64(b"age-encryption.org/v1\n-> mlkem768x25519\nfixture\n--- test\n"),
-    "-----END AGE ENCRYPTED FILE-----",
-))
 CLUSTER = "deployments/homelab/cluster/test.sops.yaml"
+
+
+def wrap(payload):
+    return "\n".join((
+        "-----BEGIN AGE ENCRYPTED FILE-----",
+        b64(b"age-encryption.org/v1\n-> mlkem768x25519\n" + payload + b"\n--- test\n"),
+        "-----END AGE ENCRYPTED FILE-----",
+    ))
 
 
 class SopsPayloadTests(unittest.TestCase):
@@ -46,7 +49,7 @@ class SopsPayloadTests(unittest.TestCase):
         return path
 
     def document(self, payload, **selection):
-        return {**payload, "sops": {"age": [{"recipient": RECIPIENT, "enc": WRAP}], "mac": CIPHER, **selection}}
+        return {**payload, "sops": {"age": [{"recipient": RECIPIENT, "enc": wrap(b"fixture")}], "mac": CIPHER, **selection}}
 
     def test_manifests_allow_public_metadata_and_require_nested_ciphertext(self):
         select = {"encrypted_regex": DATA_REGEX}
@@ -61,6 +64,25 @@ class SopsPayloadTests(unittest.TestCase):
                     verify(self.root)
                 self.assertNotIn("sensitive-marker", str(error.exception))
                 path.unlink()
+
+    def test_yaml_stream_uses_one_encryption_metadata_mapping(self):
+        select = {"encrypted_regex": DATA_REGEX}
+        first = self.document({"metadata": {"name": "first"}, "data": {"first": CIPHER}}, **select)
+        second = self.document({"metadata": {"name": "second"}, "stringData": {"second": CIPHER}}, **select)
+        second["sops"] = dict(reversed(second["sops"].items()))
+        self.write(CLUSTER, [first, second], select)
+        self.assertEqual(verify(self.root), 1)
+
+        other_key = {"age": [{"recipient": RECIPIENT, "enc": wrap(b"other")}]}
+        other_mac = {"mac": CIPHER.replace("data:" + b64(b"x"), "data:" + b64(b"y"))}
+        for change in (other_key, other_mac, {**other_key, **other_mac}):
+            with self.subTest(changed_fields=list(change)):
+                independent = {**second, "sops": {**second["sops"], **change}}
+                self.write(CLUSTER, [independent], select)
+                self.assertEqual(verify(self.root), 1)
+                self.write(CLUSTER, [first, independent], select)
+                with self.assertRaisesRegex(RecipientPolicyError, "document 2: SOPS metadata differs"):
+                    verify(self.root)
 
     def test_whole_payload_and_binary_implicit_default(self):
         for file in ("secrets/fixture.yaml", "secrets/fixture.json", "secrets/fixture.sops"):
