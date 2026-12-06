@@ -17,10 +17,11 @@ data:
     $ORIGIN cloud.fahrican.com.
     $TTL 60
     @ IN SOA ns1.cloud.fahrican.com. hostmaster.cloud.fahrican.com. (
-        2026101701 3600 600 86400 60
+        2026120601 3600 600 86400 60
     )
     @   IN NS ns1.cloud.fahrican.com.
     ns1 IN A  10.21.20.129
+    registry IN A 10.21.40.122
     grafana IN A 10.21.20.131
     auth IN A 10.21.20.131
     pecorino.mgmt IN A 10.21.20.10

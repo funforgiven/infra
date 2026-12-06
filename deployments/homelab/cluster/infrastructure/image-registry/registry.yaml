@@ -1,0 +1,171 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: image-registry
+  labels:
+    gateway.fahrican.com/image-registry: allowed
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: registry
+  namespace: image-registry
+spec:
+  secretName: registry-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-cloudflare
+  dnsNames:
+  - registry.cloud.fahrican.com
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: images
+  namespace: image-registry
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    backup.fahrican.com/volume-snapshot: "true"
+spec:
+  storageClassName: ceph-block
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 16Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registry
+  namespace: image-registry
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: registry
+  template:
+    metadata:
+      labels:
+        app: registry
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: registry
+        image: ghcr.io/project-zot/zot-minimal-linux-amd64:v2.1.23@sha256:63384d37f482ab49e112e006dba47855edcac567db247d2be9b0fe6a05da7b33
+        ports:
+        - name: tls
+          containerPort: 5443
+        readinessProbe:
+          tcpSocket:
+            port: tls
+          periodSeconds: 5
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 512Mi
+        volumeMounts:
+        - name: images
+          mountPath: /var/lib/zot
+        - name: config
+          mountPath: /etc/zot
+          readOnly: true
+        - name: auth
+          mountPath: /auth
+          readOnly: true
+        - name: tls
+          mountPath: /tls
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: images
+        persistentVolumeClaim:
+          claimName: images
+      - name: config
+        configMap:
+          name: registry-config
+      - name: auth
+        secret:
+          secretName: registry-auth
+          defaultMode: 0440
+      - name: tls
+        secret:
+          secretName: registry-tls
+          defaultMode: 0440
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: registry
+  namespace: image-registry
+spec:
+  selector:
+    app: registry
+  ports:
+  - name: tls
+    port: 443
+    targetPort: tls
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata:
+  name: registry
+  namespace: image-registry
+spec:
+  parentRefs:
+  - name: services
+    namespace: services-network
+    sectionName: registry
+  hostnames:
+  - registry.cloud.fahrican.com
+  rules:
+  - backendRefs:
+    - name: registry
+      port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: registry
+  namespace: image-registry
+spec:
+  podSelector:
+    matchLabels:
+      app: registry
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: envoy-gateway-system
+      podSelector:
+        matchLabels:
+          gateway.envoyproxy.io/owning-gateway-name: services
+          gateway.envoyproxy.io/owning-gateway-namespace: services-network
+    ports:
+    - protocol: TCP
+      port: 5443

@@ -1,0 +1,23 @@
+{
+  "distSpecVersion": "1.1.1",
+  "storage": {"rootDirectory": "/var/lib/zot"},
+  "log": {"level": "info"},
+  "http": {
+    "address": "0.0.0.0",
+    "port": "5443",
+    "tls": {"cert": "/tls/tls.crt", "key": "/tls/tls.key"},
+    "auth": {"htpasswd": {"path": "/auth/htpasswd"}},
+    "accessControl": {
+      "repositories": {
+        "runtime/matrix": {"policies": [
+          {"users": ["matrix"], "actions": ["read"]},
+          {"users": ["publisher"], "actions": ["read", "create", "update"]}
+        ]},
+        "runtime/sroster-*": {"policies": [
+          {"users": ["sroster"], "actions": ["read"]},
+          {"users": ["publisher"], "actions": ["read", "create", "update"]}
+        ]}
+      }
+    }
+  }
+}
