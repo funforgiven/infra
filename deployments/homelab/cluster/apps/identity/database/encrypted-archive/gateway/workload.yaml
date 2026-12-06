@@ -1,0 +1,168 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  namespace: identity
+  name: zitadel-archive
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: zitadel-archive
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: zitadel-archive
+        velero.io/exclude-from-backup: 'true'
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - asiago
+                - taleggio
+      containers:
+      - name: crypt
+        image: docker.io/rclone/rclone@sha256:075cf0e4e0f623996646cfb8a434c71cb4fcfe75bbbe27ccbb296ca04a7cd260
+        args:
+        - serve
+        - s3
+        - 'c:'
+        - --addr
+        - 127.0.0.1:8080
+        - --vfs-cache-mode
+        - 'off'
+        - --dir-cache-time
+        - 2s
+        - --poll-interval
+        - '0'
+        - --multipart-streaming-buffer-limit
+        - 32Mi
+        - --multipart-streaming-buffer-total
+        - 64Mi
+        - --multipart-max-uploads
+        - '8'
+        - --s3-chunk-size
+        - 8Mi
+        - --s3-upload-concurrency
+        - '2'
+        env:
+        - name: RCLONE_AUTH_KEY
+          valueFrom:
+            secretKeyRef:
+              name: zitadel-archive-auth-writer-v2
+              key: RCLONE_AUTH_KEY
+        - name: RCLONE_CONFIG_B_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: zitadel-b2-backup
+              key: ACCESS_KEY_ID
+        - name: RCLONE_CONFIG_B_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: zitadel-b2-backup
+              key: ACCESS_SECRET_KEY
+        - name: RCLONE_CONFIG
+          value: /dev/null
+        - name: HOME
+          value: /tmp
+        envFrom:
+        - configMapRef:
+            name: zitadel-archive-backend
+        - secretRef:
+            name: zitadel-archive-crypto-v2
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: '1'
+            memory: 448Mi
+        volumeMounts:
+        - name: scratch
+          mountPath: /tmp
+      - name: strict-tls
+        image: docker.io/envoyproxy/envoy@sha256:574348fada8eb1130b448132287d76626dfb07525b16668075382f8e154a45a8
+        command:
+        - /usr/local/bin/envoy
+        args:
+        - -c
+        - /envoy/bootstrap.yaml
+        - --concurrency
+        - '1'
+        - --log-level
+        - warning
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        ports:
+        - name: https
+          containerPort: 8443
+        readinessProbe:
+          tcpSocket:
+            port: https
+          periodSeconds: 5
+        volumeMounts:
+        - name: tls
+          mountPath: /tls
+          readOnly: true
+        - name: envoy
+          mountPath: /envoy
+          readOnly: true
+      volumes:
+      - name: tls
+        secret:
+          secretName: zitadel-archive-writer-tls
+          defaultMode: 288
+      - name: envoy
+        configMap:
+          name: zitadel-archive-tls-proxy
+      - name: scratch
+        emptyDir:
+          medium: Memory
+          sizeLimit: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: identity
+  name: zitadel-archive
+spec:
+  type: ClusterIP
+  internalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: zitadel-archive
+  ports:
+  - name: https
+    port: 443
+    targetPort: https

@@ -1,0 +1,66 @@
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  namespace: identity
+  name: zitadel-encrypted-reader
+spec:
+  configuration:
+    destinationPath: s3://archive/postgresql
+    endpointURL: https://zitadel-archive-reader.identity.svc
+    endpointCA:
+      name: zitadel-archive-trust
+      key: ca.crt
+    s3Credentials:
+      accessKeyId:
+        name: zitadel-archive-auth-reader-v2
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: zitadel-archive-auth-reader-v2
+        key: ACCESS_SECRET_KEY
+      region:
+        name: zitadel-archive-auth-reader-v2
+        key: AWS_REGION
+    data:
+      compression: gzip
+      jobs: 2
+    wal:
+      compression: gzip
+      maxParallel: 2
+  instanceSidecarConfiguration:
+    env:
+    - name: AWS_REQUEST_CHECKSUM_CALCULATION
+      value: when_required
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  namespace: identity
+  name: zitadel-encrypted-writer
+spec:
+  configuration:
+    destinationPath: s3://archive/postgresql
+    endpointURL: https://zitadel-archive-writer.identity.svc
+    endpointCA:
+      name: zitadel-archive-trust
+      key: ca.crt
+    s3Credentials:
+      accessKeyId:
+        name: zitadel-archive-auth-writer-v2
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: zitadel-archive-auth-writer-v2
+        key: ACCESS_SECRET_KEY
+      region:
+        name: zitadel-archive-auth-writer-v2
+        key: AWS_REGION
+    data:
+      compression: gzip
+      jobs: 2
+    wal:
+      compression: gzip
+      maxParallel: 2
+  instanceSidecarConfiguration:
+    env:
+    - name: AWS_REQUEST_CHECKSUM_CALCULATION
+      value: when_required
+  retentionPolicy: 30d

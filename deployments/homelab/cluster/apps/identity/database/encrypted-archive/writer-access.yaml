@@ -1,0 +1,55 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  namespace: identity
+  name: zitadel-archive-writer-tls
+spec:
+  secretName: zitadel-archive-writer-tls
+  issuerRef:
+    name: zitadel-archive-ca
+    kind: Issuer
+  dnsNames:
+  - zitadel-archive-writer.identity.svc
+  - zitadel-archive-writer.identity.svc.cluster.local
+  duration: 2160h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  namespace: identity
+  name: zitadel-archive-writer
+spec:
+  endpointSelector:
+    matchLabels:
+      backup.fahrican.com/endpoint: writer
+  ingress:
+  - fromEndpoints:
+    - matchLabels:
+        cnpg.io/cluster: zitadel-postgres
+    toPorts:
+    - ports:
+      - port: '8443'
+        protocol: TCP
+  egress:
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: kube-system
+        k8s:k8s-app: kube-dns
+    toPorts:
+    - ports:
+      - port: '53'
+        protocol: ANY
+      rules:
+        dns:
+        - matchPattern: '*'
+  - toFQDNs:
+    - matchName: s3.us-west-004.backblazeb2.com
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP

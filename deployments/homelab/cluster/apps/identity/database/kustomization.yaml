@@ -7,3 +7,4 @@ resources:
 - backup.yaml
 - postgres.yaml
 - restore-test.yaml
+- encrypted-archive
