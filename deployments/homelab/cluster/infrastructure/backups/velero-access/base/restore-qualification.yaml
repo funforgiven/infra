@@ -66,3 +66,45 @@ data:
             - name: credentials
               secret: null
               emptyDir: {}
+    - conditions:
+        groupResource: pods
+        resourceNameRegex: ^factorio-0$
+        namespaces: [games]
+      strategicPatches:
+      - patchData: |
+          spec:
+            volumes:
+            - name: save-verification
+              emptyDir: {}
+            containers:
+            - name: save-integrity
+              command: [sh, -ec, '/bootstrap/verify-saves.sh && touch /verified/complete && while :; do sleep 3600; done']
+              volumeMounts:
+              - name: save-verification
+                mountPath: /verified
+              readinessProbe:
+                exec:
+                  command: [test, -f, /verified/complete]
+                periodSeconds: 5
+    - conditions:
+        groupResource: statefulsets.apps
+        resourceNameRegex: ^factorio$
+        namespaces: [games]
+      strategicPatches:
+      - patchData: |
+          spec:
+            template:
+              spec:
+                volumes:
+                - name: save-verification
+                  emptyDir: {}
+                containers:
+                - name: save-integrity
+                  command: [sh, -ec, '/bootstrap/verify-saves.sh && touch /verified/complete && while :; do sleep 3600; done']
+                  volumeMounts:
+                  - name: save-verification
+                    mountPath: /verified
+                  readinessProbe:
+                    exec:
+                      command: [test, -f, /verified/complete]
+                    periodSeconds: 5

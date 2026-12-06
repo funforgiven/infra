@@ -171,37 +171,90 @@ metadata:
   name: restore-qualification
   namespace: backup-qualification
 data:
-  qualify.sh: "#!/bin/sh\nset -eu\n\nkubectl=/tmp/kubectl\ncurl --retry 3 -fsSL -o \"$kubectl\" \\\n \
-    \ https://dl.k8s.io/release/v1.36.2/bin/linux/amd64/kubectl\nprintf '%s  %s\\n' \\\n  1e9045ec32bea85da43de85f0065358529ea7c7a152eca78154fba5b58c27d82\
-    \ \\\n  \"$kubectl\" | sha256sum -c -\nchmod 0500 \"$kubectl\"\n\nbackup=\"$($kubectl -n velero-v2 get\
-    \ backups.velero.io \\\n  -l velero.io/schedule-name=services-daily \\\n  -o json | python3 -c '\n\
-    import datetime, json, sys\nnow = datetime.datetime.now(datetime.UTC)\neligible = [b for b in json.load(sys.stdin)[\"\
-    items\"]\n            if b.get(\"status\", {}).get(\"phase\") == \"Completed\"\n            and 0\
-    \ <= (now - datetime.datetime.fromisoformat(\n                b[\"status\"][\"completionTimestamp\"\
-    ])).total_seconds() < 93600]\nif eligible:\n    print(max(eligible, key=lambda b: b[\"metadata\"][\"\
-    creationTimestamp\"])[\"metadata\"][\"name\"])\n')\"\ncase \"$backup\" in\n  services-daily-[a-z0-9-]*)\
-    \ ;;\n  *)\n    echo \"No valid completed services-daily backup was found.\" >&2\n    exit 1\n   \
-    \ ;;\nesac\ntest \"$($kubectl -n velero-v2 get backups.velero.io \"$backup\" \\\n  -o jsonpath='{.status.phase}')\"\
-    \ = Completed\n\nfor target in backup-qualification-restore games-restore; do\n  \"$kubectl\" delete\
-    \ namespace \"$target\" --ignore-not-found --wait=false\ndone\nfor target in backup-qualification-restore\
-    \ games-restore; do\n  while \"$kubectl\" get namespace \"$target\" >/dev/null 2>&1; do\n    sleep\
-    \ 5\n  done\ndone\n\nsuffix=\"${backup#services-daily-}\"\nrestore=\"qualification-$suffix-$(date\
-    \ -u +%Y%m%d%H%M%S)\"\nsed \"s/BACKUP_NAME/$backup/; s/RESTORE_NAME/$restore/\" \\\n  /config/restore.yaml\
-    \ | \"$kubectl\" create -f -\n\nattempt=0\nwhile [ \"$attempt\" -lt 360 ]; do\n  phase=\"$($kubectl\
-    \ -n velero-v2 get restores.velero.io \"$restore\" \\\n    -o jsonpath='{.status.phase}' 2>/dev/null || true)\"\n\
-    \  case \"$phase\" in\n    Completed) break ;;\n    Failed|PartiallyFailed|FailedValidation)\n   \
-    \   echo \"Restore qualification entered phase $phase.\" >&2\n      exit 1\n      ;;\n  esac\n  attempt=$((attempt\
-    \ + 1))\n  sleep 10\ndone\ntest \"$phase\" = Completed\n\"$kubectl\" -n backup-qualification-restore\
-    \ \\\n  rollout status deployment/backup-canary \\\n  --timeout=10m\n\"$kubectl\" -n games-restore\
-    \ rollout status statefulset/factorio \\\n  --timeout=10m\n\"$kubectl\" -n games-restore rollout status\
-    \ statefulset/valheim \\\n  --timeout=10m\ntest \"$($kubectl -n backup-qualification-restore get deployment\
-    \ backup-canary \\\n  -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}')\"\
-    \ = 10m\ntest \"$($kubectl -n backup-qualification-restore get deployment backup-canary \\\n  -o jsonpath='{.spec.template.spec.containers[0].resources.requests.memory}')\"\
-    \ = 16Mi\ntest \"$($kubectl -n games-restore get statefulset factorio \\\n  -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}')\"\
-    \ = 10m\ntest \"$($kubectl -n games-restore get statefulset factorio \\\n  -o jsonpath='{.spec.template.spec.containers[0].resources.requests.memory}')\"\
-    \ = 64Mi\ntest \"$($kubectl -n games-restore get statefulset valheim \\\n  -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}')\"\
-    \ = 10m\ntest \"$($kubectl -n games-restore get statefulset valheim \\\n  -o jsonpath='{.spec.template.spec.containers[0].resources.requests.memory}')\"\
-    \ = 64Mi\necho \"Restore qualification completed for application data in backup $backup.\"\n"
+  qualify.sh: |
+    #!/bin/sh
+    set -eu
+
+    kubectl=/tmp/kubectl
+    curl --retry 3 -fsSL -o "$kubectl" \
+      https://dl.k8s.io/release/v1.36.2/bin/linux/amd64/kubectl
+    printf '%s  %s\n' \
+      1e9045ec32bea85da43de85f0065358529ea7c7a152eca78154fba5b58c27d82 \
+      "$kubectl" | sha256sum -c -
+    chmod 0500 "$kubectl"
+
+    backup="$($kubectl -n velero-v2 get backups.velero.io \
+      -l velero.io/schedule-name=services-daily \
+      -o json | python3 -c '
+    import datetime, json, sys
+    now = datetime.datetime.now(datetime.UTC)
+    eligible = [b for b in json.load(sys.stdin)["items"]
+                if b.get("status", {}).get("phase") == "Completed"
+                and 0 <= (now - datetime.datetime.fromisoformat(
+                    b["status"]["completionTimestamp"])).total_seconds() < 93600]
+    if eligible:
+        print(max(eligible, key=lambda b: b["metadata"]["creationTimestamp"])["metadata"]["name"])
+    ')"
+    case "$backup" in
+      services-daily-[a-z0-9-]*) ;;
+      *)
+        echo "No valid completed services-daily backup was found." >&2
+        exit 1
+        ;;
+    esac
+    test "$($kubectl -n velero-v2 get backups.velero.io "$backup" \
+      -o jsonpath='{.status.phase}')" = Completed
+
+    for target in backup-qualification-restore games-restore; do
+      "$kubectl" delete namespace "$target" --ignore-not-found --wait=false
+    done
+    for target in backup-qualification-restore games-restore; do
+      while "$kubectl" get namespace "$target" >/dev/null 2>&1; do
+        sleep 5
+      done
+    done
+
+    suffix="${backup#services-daily-}"
+    restore="qualification-$suffix-$(date -u +%Y%m%d%H%M%S)"
+    sed "s/BACKUP_NAME/$backup/; s/RESTORE_NAME/$restore/" \
+      /config/restore.yaml | "$kubectl" create -f -
+
+    attempt=0
+    while [ "$attempt" -lt 360 ]; do
+      phase="$($kubectl -n velero-v2 get restores.velero.io "$restore" \
+        -o jsonpath='{.status.phase}' 2>/dev/null || true)"
+      case "$phase" in
+        Completed) break ;;
+        Failed|PartiallyFailed|FailedValidation)
+          echo "Restore qualification entered phase $phase." >&2
+          exit 1
+          ;;
+      esac
+      attempt=$((attempt + 1))
+      sleep 10
+    done
+    test "$phase" = Completed
+    "$kubectl" -n backup-qualification-restore \
+      rollout status deployment/backup-canary \
+      --timeout=10m
+    # Restored Pods retain the backup's revision hash when recovery modifiers
+    # change the StatefulSet template. Wait for the application checks instead.
+    for game in factorio valheim; do
+      "$kubectl" -n games-restore wait "--for=jsonpath={.status.readyReplicas}=1" "statefulset/$game" --timeout=10m
+    done
+    test "$($kubectl -n backup-qualification-restore get deployment backup-canary \
+      -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}')" = 10m
+    test "$($kubectl -n backup-qualification-restore get deployment backup-canary \
+      -o jsonpath='{.spec.template.spec.containers[0].resources.requests.memory}')" = 16Mi
+    test "$($kubectl -n games-restore get statefulset factorio \
+      -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}')" = 10m
+    test "$($kubectl -n games-restore get statefulset factorio \
+      -o jsonpath='{.spec.template.spec.containers[0].resources.requests.memory}')" = 64Mi
+    test "$($kubectl -n games-restore get statefulset valheim \
+      -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}')" = 10m
+    test "$($kubectl -n games-restore get statefulset valheim \
+      -o jsonpath='{.spec.template.spec.containers[0].resources.requests.memory}')" = 64Mi
+    echo "Restore qualification completed for application data in backup $backup."
   restore.yaml: |
     apiVersion: velero.io/v1
     kind: Restore
