@@ -1,7 +1,12 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-- credentials.sops.yaml
+- credentials/zitadel-archive-auth-reader-v2.sops.yaml
+- credentials/zitadel-archive-auth-writer-v2.sops.yaml
+- credentials/zitadel-archive-b2-reader-v2.sops.yaml
+- credentials/zitadel-archive-ca.sops.yaml
+- credentials/zitadel-archive-crypto-v2.sops.yaml
+- credentials/zitadel-archive-trust.sops.yaml
 - storage.yaml
 - writer-access.yaml
 - reader-access.yaml
