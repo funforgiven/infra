@@ -1,6 +1,8 @@
 # Gorgonzola
 
 GMKtec K8 Plus on Burrata port `1.1`; wired Omada port 3, trusted VLAN 10.
+The Windows OpenSSH host key for `10.21.10.106` was verified from the local Windows public key on Burrata port `1.1`. Its Ed25519 fingerprint is `SHA256:K0h3BWluGLlWovDXu8kGH87LEN5LI0GgDUFh1TC+QKQ`. The installed Windows OpenSSH 9.5 listener offered classical key exchange. Use the trusted console for sensitive enrollment until a protected transport passes a live test. [Host-key inventory](../ssh-host-keys.json)
+
 Run `configure-gorgonzola.ps1` as the local `funforgiven` administrator to apply
 always-on balanced power and privacy settings; `-VerifyOnly` checks them.
 Previous values and verification records go to `C:\ProgramData\infra\gorgonzola`.

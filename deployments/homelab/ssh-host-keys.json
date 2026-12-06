@@ -26,6 +26,13 @@
     ],
     "publicKey": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC9p5NSzw5ZDgnT22vaFWA3wnmGVRbQtpJqDy4unKdt7CQsXJ0eldwsrp8eZ+fHTeHjxagp4m0WdsC7ZwXQtXYX/VX6qrrxp4TkLNBho87fNm9+M2P/KmrJ7DGzcsd/NnA8AhMEpaYRUPpBOXaWI+gXUMjOPTmdrKwxxkIeJ4Iy6D75Vl/To/MdFnpBAsJS6C7jbBd5uA1KK4SbMegHbZ6CQth/qs1nLxMftELOy4QYDmxzccUPRouvMslO+GrPPBDOACyuvPzOwHFw74hriudMNDDPmYAjcMZnJhch3/p7i03pHNXSZtJROoPshXsYq4uoGMdxTjmE+WXfFX5aAx3z"
   },
+  "gorgonzola": {
+    "hostNames": [
+      "10.21.10.106",
+      "gorgonzola"
+    ],
+    "publicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIX5t8WNOcMk66qLEKc23oq6S6mgOc4XcEl93Qls6M0m"
+  },
   "home-assistant": {
     "hostNames": [
       "10.21.40.120",
