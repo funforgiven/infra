@@ -14,9 +14,7 @@ Kube-proxy is disabled. Its official OCI chart is pinned by manifest digest;
 the matching upstream CRDs are vendored and hash checked. Flux owns the Helm
 release after the identical configuration is installed during CNI bootstrap.
 Standard Kubernetes NetworkPolicies enforce Matrix and NetBird allowlists.
-Forge and backup jobs use Cilium policies; deny rules isolate restore and
-export helpers. The general Forge policy excludes its API-only backup and
-offline export pods so additive policy evaluation cannot broaden their access.
+Backup jobs use Cilium policies to isolate restore helpers.
 
 MetalLB announces IPv4 VIPs on the management and services VLANs. It keeps
 the `externalTrafficPolicy: Local` client-address behavior. Cilium L2
@@ -59,9 +57,7 @@ OpenTofu operator.
 
 UniFi OS Server requires its supported Ubuntu environment. A single small
 KubeVirt VM runs it with a fixed IP, controlled through Kubernetes; the three
-physical machines are NixOS. There are no native Windows/macOS CI runners.
-Linux CI, Nix package cache, Forgejo packages, signing and recovery run in the
-cluster.
+physical machines are NixOS.
 
 K3s v1.36.4+k3s1 `pkg/executor/embed/embed.go` sets embedded CNI paths only
 when flannel is enabled. With flannel disabled, Cilium, Multus and the pinned
@@ -76,8 +72,7 @@ gateway/monitoring access. LAN access is restricted to the trusted VLAN and the
 workstation's administrative WireGuard address; the IoT attachment keeps its
 separate static macvlan address and firewall.
 
-Pod CIDR is `10.244.0.0/16`; app reverse-proxy trust and Forge gateway client
-authorization use that range. UniFi probes use its `.127` services NIC.
+Pod CIDR is `10.244.0.0/16`; application reverse proxies trust that range. UniFi probes use its `.127` services NIC.
 
 Envoy's mail-admin connection leaves through a cluster node's management
 address. RouterOS and the AWS mail host's WireGuard/nginx allowlists therefore
