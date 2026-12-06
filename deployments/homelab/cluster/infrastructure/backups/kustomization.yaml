@@ -6,6 +6,7 @@ resources:
 - schedules.yaml
 - data-movement.yaml
 - restore-qualification.yaml
+- qualification-isolation.yaml
 - home-automation-restore.yaml
 configMapGenerator:
 - name: automation-restore-controller

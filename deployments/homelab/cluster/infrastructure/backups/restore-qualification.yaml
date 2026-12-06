@@ -202,14 +202,42 @@ data:
     \ = 64Mi\ntest \"$($kubectl -n games-restore get statefulset valheim \\\n  -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}')\"\
     \ = 10m\ntest \"$($kubectl -n games-restore get statefulset valheim \\\n  -o jsonpath='{.spec.template.spec.containers[0].resources.requests.memory}')\"\
     \ = 64Mi\necho \"Restore qualification completed for application data in backup $backup.\"\n"
-  restore.yaml: "apiVersion: velero.io/v1\nkind: Restore\nmetadata:\n  name: RESTORE_NAME\n  namespace:\
-    \ velero-v2\n  labels:\n    backup.fahrican.com/qualification: \"true\"\nspec:\n  backupName: BACKUP_NAME\n\
-    \  includedNamespaces:\n    - backup-qualification\n    - games\n  excludedResources:\n    - secrets\n    - cronjobs.batch\n\
-    \    - jobs.batch\n    - rolebindings.rbac.authorization.k8s.io\n    - roles.rbac.authorization.k8s.io\n\
-    \    - serviceaccounts\n    - services\n    - servicemonitors.monitoring.coreos.com\n    - prometheusrules.monitoring.coreos.com\n\
-    \  includeClusterResources: false\n  namespaceMapping:\n    backup-qualification: backup-qualification-restore\n\
-    \    games: games-restore\n  restorePVs: true\n  resourceModifier:\n    kind: ConfigMap\n    name:\
-    \ restore-qualification-modifiers\n"
+  restore.yaml: |
+    apiVersion: velero.io/v1
+    kind: Restore
+    metadata:
+      name: RESTORE_NAME
+      namespace: velero-v2
+      labels:
+        backup.fahrican.com/qualification: "true"
+    spec:
+      backupName: BACKUP_NAME
+      includedNamespaces: [backup-qualification, games]
+      includedResources:
+      - configmaps
+      - pods
+      - persistentvolumeclaims
+      - persistentvolumes
+      - deployments.apps
+      - replicasets.apps
+      - statefulsets.apps
+      orLabelSelectors:
+      - matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: In
+          values: [backups, factorio, valheim]
+      - matchExpressions:
+        - key: app.kubernetes.io/name
+          operator: In
+          values: [backup-canary, factorio, valheim]
+      includeClusterResources: false
+      namespaceMapping:
+        backup-qualification: backup-qualification-restore
+        games: games-restore
+      restorePVs: true
+      resourceModifier:
+        kind: ConfigMap
+        name: restore-qualification-modifiers
 ---
 apiVersion: batch/v1
 kind: CronJob
