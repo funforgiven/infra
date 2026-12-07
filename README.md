@@ -18,7 +18,7 @@ NetBird) are managed by separate OpenTofu roots run from the workstation.
 - `secrets/`: SOPS ciphertext and secret recovery instructions.
 
 `outputs.nix` loads every Nix module below `components/nix/`. Edit generated
-`flake.nix`, `.gitignore`, `README.md`, `LICENSE` and `THIRD_PARTY_NOTICES.md`
+`AGENTS.md`, `flake.nix`, `.gitignore`, `README.md`, `LICENSE` and `THIRD_PARTY_NOTICES.md`
 through their Nix sources, then run:
 
 ```sh
