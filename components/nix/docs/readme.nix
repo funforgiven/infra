@@ -73,11 +73,10 @@ in
 
     ## Secrets
 
-    The personal age identity at
-    `${user.homeDirectory}/.config/sops/age/keys.txt` decrypts operator inputs.
-    Keep its offline recovery copy. Cluster hosts use a dedicated age identity
-    seeded during installation, and Flux has a separate age recipient. Host SSH
-    identities are encrypted in `deployments/homelab/hosts/secrets.sops.yaml`.
+    The personal hybrid age key is in `~/.config/sops/age/recovery-pq.txt`.
+    It can recover every SOPS file. The workstation, each cluster host and Flux
+    have separate hybrid identities backed up in `secrets/age-bootstrap.yaml`.
+    Each node’s SSH keys are in its own `deployments/homelab/hosts/<host>.sops.yaml`.
 
     `render-cluster-credentials` refreshes encrypted application Secrets from
     local enrollment inputs; `provider-state` exports a provider's OpenTofu
