@@ -12,10 +12,14 @@
 /.direnv/
 /.envrc
 /.pre-commit-config.yaml
-/deployments/homelab/**/*.agekey
-/deployments/homelab/**/admin.conf
-/deployments/homelab/**/kubeconfig
+/cluster/**/*.agekey
+/cluster/**/admin.conf
+/cluster/**/kubeconfig
 /hardware-configuration.nix
+/nix/hosts/**/*.agekey
+/ops/**/*.agekey
+/ops/**/admin.conf
+/ops/**/kubeconfig
 /result
 /result-*
 /secrets/*.hash

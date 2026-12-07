@@ -1,0 +1,16 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: isolate-game-backup-qualification
+spec:
+  endpointSelector:
+    matchExpressions:
+    - key: k8s:io.kubernetes.pod.namespace
+      operator: In
+      values:
+      - backup-qualification-restore
+      - games-restore
+  ingressDeny:
+  - fromEntities: [all]
+  egressDeny:
+  - toEntities: [all]

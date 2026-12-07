@@ -63,7 +63,7 @@ K3s v1.36.4+k3s1 `pkg/executor/embed/embed.go` sets embedded CNI paths only
 when flannel is enabled. With flannel disabled, Cilium, Multus and the pinned
 static secondary plugins use the standard containerd CNI paths `/opt/cni/bin`
 and `/etc/cni/net.d`. Recheck this when upgrading K3s. Router/switch VLAN
-tables live in `deployments/homelab/network`. NixOS hosts create VLANs 20, 30,
+tables live in `network/inventory`. NixOS hosts create VLANs 20, 30,
 40 and 50.
 
 Home Assistant uses `10.0.40.120`, a dedicated HTTP-only MetalLB Service on
@@ -76,4 +76,4 @@ Pod CIDR is `10.244.0.0/16`; application reverse proxies trust that range. UniFi
 
 The GCP mail VM binds its administration listener to loopback. Administrators
 reach it through an IAP SSH tunnel with OS Login. The core-router disables the
-retired AWS mail peer's public key. [GCP mail administration](../components/homelab/services/mail-gcp/README.md)
+retired AWS mail peer's public key. [GCP mail administration](../ops/mail-gcp/README.md)

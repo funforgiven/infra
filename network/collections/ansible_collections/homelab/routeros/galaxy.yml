@@ -1,0 +1,16 @@
+---
+namespace: homelab
+name: routeros
+version: 0.1.0
+readme: README.md
+authors:
+  - homelab infrastructure maintainers
+description: Repository-owned RouterOS transport compatibility for the homelab.
+license:
+  - GPL-3.0-or-later
+tags:
+  - networking
+  - routeros
+dependencies:
+  ansible.netcommon: "8.7.1"
+  community.routeros: "3.23.0"

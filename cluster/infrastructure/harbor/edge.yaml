@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-edge
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 1, maxSurge: 1}
+  selector:
+    matchLabels: {app: harbor-edge}
+  template:
+    metadata:
+      labels: {app: harbor-edge}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchLabels: {app: harbor-edge}
+      containers:
+      - name: envoy
+        image: docker.io/envoyproxy/envoy@sha256:574348fada8eb1130b448132287d76626dfb07525b16668075382f8e154a45a8
+        command: [/usr/local/bin/envoy]
+        args: [-c, /envoy/bootstrap.yaml, --concurrency, '2', --log-level, warning]
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        resources:
+          requests: {cpu: 25m, memory: 32Mi}
+          limits: {cpu: 500m, memory: 128Mi}
+        ports:
+        - {name: tls, containerPort: 5443}
+        readinessProbe:
+          tcpSocket: {port: tls}
+          periodSeconds: 5
+        volumeMounts:
+        - {name: envoy, mountPath: /envoy, readOnly: true}
+        - {name: tls, mountPath: /tls, readOnly: true}
+        - {name: internal-ca, mountPath: /upstream, readOnly: true}
+      volumes:
+      - name: envoy
+        configMap:
+          name: harbor-edge
+      - name: tls
+        secret:
+          secretName: harbor-edge-tls
+          defaultMode: 0440
+      - name: internal-ca
+        secret:
+          secretName: harbor-core-tls
+          items: [{key: ca.crt, path: ca.crt}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: harbor-edge
+spec:
+  selector: {app: harbor-edge}
+  ports: [{name: tls, port: 443, targetPort: tls}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata:
+  name: harbor
+spec:
+  parentRefs:
+  - name: services
+    namespace: services-network
+    sectionName: harbor
+  hostnames: [harbor.cloud.example.invalid]
+  rules:
+  - backendRefs:
+    - name: harbor-edge
+      port: 443
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: harbor-core-hybrid
+spec:
+  selector: {app: harbor, release: harbor, component: core}
+  ports: [{name: https, port: 443, targetPort: 9443}]

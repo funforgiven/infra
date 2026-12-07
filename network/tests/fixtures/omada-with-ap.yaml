@@ -1,0 +1,83 @@
+version: 1
+
+site: Homelab
+
+switch:
+  name: 02-00-00-00-02-01
+  mac: 02-00-00-00-02-01
+  model: access-switch-model
+  profileTemplate: All
+
+  # The controller UI owns this because the public OpenAPI does not expose it.
+  management:
+    vlan: 90
+    addressMode: dhcp
+    dhcpReservation: 10.0.90.5/24
+    fallbackAddress: 203.0.113.5/24
+    previousInterface: disabled
+
+  networks:
+    CLOUD-EXTERNAL: 40
+
+  profiles:
+    infra-ccr-trunk:
+      nativeVlan: 1
+      taggedVlans: [10, 20, 40, 50, 60, 90]
+    infra-crs-trunk:
+      nativeVlan: 1
+      taggedVlans: [10, 20, 40, 50, 90]
+    infra-trusted-access:
+      nativeVlan: 10
+      taggedVlans: []
+      # Disable STP only for workstation port 2 to avoid its observed 33-second
+      # link-up delay. Switch links retain STP.
+      spanningTree:
+        enabled: false
+        # Omada clears these settings when spanning tree is disabled.
+        edgePort: false
+        bpduProtect: false
+        bpduFilter: false
+    infra-iot-access:
+      nativeVlan: 50
+      taggedVlans: []
+    infra-management-access:
+      nativeVlan: 90
+      taggedVlans: []
+    infra-ap-trunk:
+      nativeVlan: 90
+      taggedVlans: [10, 50]
+
+  ports:
+    1: infra-ccr-trunk
+    2: infra-trusted-access
+    3: infra-management-access
+    4: infra-iot-access # zigbee-thread-dongle Zigbee coordinator
+    5: infra-iot-access # zigbee-thread-dongle Thread RCP
+    6: infra-ap-trunk
+    8: infra-iot-access
+    9: infra-crs-trunk
+
+accessPoint:
+  name: 02-00-00-00-02-02
+  mac: 02-00-00-00-02-02
+  model: legacy-ap-model
+  address: 10.0.90.4/24
+  gateway: 10.0.90.1
+  dns: 10.0.90.1
+  managementVlan: 90
+  switchPort: 6
+  managementVlanMode: default
+
+wireless:
+  group: Default
+  policy: standard
+
+  ssids:
+    - name: HomelabWiFi
+      band: dual
+      vlan: 10
+      pskSecretRef: wireless.psks.personal
+    - name: Homelab_IoT
+      band: 2.4GHz
+      vlan: 50
+      pskSecretRef: wireless.psks.iot

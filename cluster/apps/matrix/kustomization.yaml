@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- velero-access/base
+- velero-access/protected
+- scripts
+- storage.yaml
+- config.yaml
+- workloads.yaml
+- routes.yaml
+- network-policy.yaml
+- restore-policy.yaml
+- monitoring.yaml
+- runtime.sops.yaml
+- database.sops.yaml
+- database.yaml
+- email.sops.yaml
+- restore.yaml
+- registry.sops.yaml
+- registry-restore.sops.yaml
+patches:
+- path: runtime-rollouts.yaml
+images:
+- name: harbor.cloud.example.invalid/matrix/runtime
+  newName: harbor.cloud.example.invalid/matrix/runtime
+  digest: sha256:9a2085fccc6c24252b545f0a1899542cf315d02c91d78171d389594753e8ddcc
+- name: matrix-backup-runtime
+  newName: harbor.cloud.example.invalid/matrix/runtime
+  digest: sha256:642484d579c41b2f19740b35d854022a7a9799cc408e85dee802f106ad44ced7

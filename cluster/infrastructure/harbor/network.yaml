@@ -1,0 +1,87 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: harbor-components
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: harbor
+      app.kubernetes.io/name: harbor
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: harbor
+          app.kubernetes.io/name: harbor
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: harbor-portal-frontend
+spec:
+  podSelector:
+    matchExpressions:
+    - {key: app.kubernetes.io/component, operator: In, values: [portal]}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: harbor-edge
+    ports:
+    - {port: 8443, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: harbor-core-frontend
+spec:
+  podSelector:
+    matchExpressions:
+    - {key: app.kubernetes.io/component, operator: In, values: [core]}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: harbor-edge
+    ports:
+    - {port: 9443, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: harbor-edge
+spec:
+  podSelector:
+    matchLabels:
+      app: harbor-edge
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: envoy-gateway-system
+      podSelector:
+        matchLabels:
+          gateway.envoyproxy.io/owning-gateway-name: services
+          gateway.envoyproxy.io/owning-gateway-namespace: services-network
+    ports:
+    - {port: 5443, protocol: TCP}
+  egress:
+  - to:
+    - podSelector:
+        matchExpressions:
+        - {key: app.kubernetes.io/component, operator: In, values: [core, portal]}
+    ports:
+    - {port: 8443, protocol: TCP}
+    - {port: 9443, protocol: TCP}
+  - to:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: kube-system}
+      podSelector:
+        matchLabels: {k8s-app: kube-dns}
+    ports:
+    - {port: 53, protocol: UDP}
+    - {port: 53, protocol: TCP}

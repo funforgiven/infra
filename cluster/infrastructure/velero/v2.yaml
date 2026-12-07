@@ -1,0 +1,57 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: velero-v2
+  namespace: velero
+spec:
+  interval: 30m
+  timeout: 15m
+  releaseName: velero-v2
+  targetNamespace: velero-v2
+  storageNamespace: velero-v2
+  dependsOn:
+  - name: velero
+  chartRef:
+    kind: HelmChart
+    name: velero-velero
+  install:
+    crds: Skip
+    remediation:
+      retries: 3
+  upgrade:
+    crds: Skip
+    remediation:
+      retries: 3
+  driftDetection:
+    mode: enabled
+  valuesFrom:
+  - kind: ConfigMap
+    name: velero-controller-values
+    valuesKey: values.yaml
+  - kind: ConfigMap
+    name: velero-runtime-values
+    valuesKey: protected.yaml
+  values:
+    # Kubelet must find the reviewed password before Velero can start.
+    # A server started without this Secret creates the factory password.
+    extraVolumes:
+    - name: repository-credential
+      secret:
+        secretName: velero-repo-credentials
+        items:
+        - key: repository-password
+          path: repository-password
+    extraVolumeMounts:
+    - name: repository-credential
+      mountPath: /var/run/velero/repository-credential
+      readOnly: true
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+        additionalLabels:
+          release: kube-prometheus-stack
+      nodeAgentPodMonitor:
+        enabled: true
+        additionalLabels:
+          release: kube-prometheus-stack

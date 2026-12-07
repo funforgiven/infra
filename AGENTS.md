@@ -3,12 +3,12 @@
 ## Docs and validation
 
 - Read `README.md`, `docs/ARCHITECTURE.md`, `secrets/README.md`, and the nearest local `README.md` before changing a subsystem.
-- Run `nix fmt` and the matching validation checks from `README.md` (plus any relevant subsystem check under `components/nix/repository/`) for touched areas.
+- Run `nix fmt` and the matching validation checks from `README.md` (plus any relevant subsystem check under `nix/repo/`) for touched areas.
 
 ## Nix and generated files
 
-- Never hand-edit generated files (`AGENTS.md`, `flake.nix`, `.gitignore`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `.pre-commit-config.yaml`); edit their Nix sources under `components/nix/` and regenerate via `write-flake`, `write-files`, or `nix develop`.
-- `outputs.nix` auto-imports every `.nix` file under `components/nix/` as a flake-parts module via `import-tree`.
+- Never hand-edit generated files (`AGENTS.md`, `flake.nix`, `.gitignore`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `.pre-commit-config.yaml`); edit their Nix sources under `nix/` and regenerate via `write-flake`, `write-files`, or `nix develop`.
+- `outputs.nix` auto-imports every `.nix` file under `nix/` (except files prefixed with `_`) as a flake-parts module via `import-tree`.
 - Nix flakes ignore untracked files; use `git add -N <path>` so new files evaluate without staging them.
 - Pass `--accept-flake-config` to `nix` commands; `abort-on-warn = true` treats Nix evaluation warnings as errors.
 

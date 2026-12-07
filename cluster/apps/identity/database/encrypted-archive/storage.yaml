@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: identity
+  name: zitadel-archive-backend
+data:
+  RCLONE_CONFIG_B_TYPE: s3
+  RCLONE_CONFIG_B_PROVIDER: Other
+  RCLONE_CONFIG_B_REGION: us-west-004
+  RCLONE_CONFIG_B_ENDPOINT: https://s3.us-west-004.backblazeb2.com
+  RCLONE_CONFIG_B_FORCE_PATH_STYLE: 'true'
+  RCLONE_CONFIG_B_NO_CHECK_BUCKET: 'true'
+  RCLONE_CONFIG_B_SERVER_SIDE_ENCRYPTION: AES256
+  RCLONE_CONFIG_C_TYPE: crypt
+  RCLONE_CONFIG_C_REMOTE: b:homelab-recovery-example/undercloud/zitadel/client-encrypted-v2/
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  namespace: identity
+  name: zitadel-archive-ca
+spec:
+  ca:
+    secretName: zitadel-archive-ca

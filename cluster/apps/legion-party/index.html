@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#17252c" />
+    <title>Party monitor · phBot</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark" aria-hidden="true">✦</span><b>phBot</b
+        ><span class="division">/</span><span>Party monitor</span>
+      </div>
+      <div id="connection" role="status">Connecting…</div>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <div class="kicker">Training area</div>
+          <h1 id="camp">Waiting for characters</h1>
+          <p id="phase"></p>
+        </div>
+        <div class="metrics">
+          <div><small>Reporting</small><strong id="count">—</strong></div>
+          <div><small>Mean XP/min</small><strong id="rate">—</strong></div>
+        </div>
+      </section>
+      <nav aria-label="Party views">
+        <button type="button" data-tab="roster" aria-pressed="true">
+          Roster</button
+        ><button type="button" data-tab="skills" aria-pressed="false">
+          Skills &amp; buffs</button
+        ><button type="button" data-tab="supplies" aria-pressed="false">
+          Supplies
+        </button>
+      </nav>
+      <div class="section-title">
+        <h2 id="viewtitle">Party roster</h2>
+        <span id="updated"></span>
+      </div>
+      <div id="cards" class="cards"></div>
+      <footer>
+        <p id="range"></p>
+        <a href="/plugin/PartyStats.py" download="PartyStats.py"
+          >Download phBot plugin</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

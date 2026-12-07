@@ -1,0 +1,208 @@
+{
+  "files": [
+    {
+      "file": "cluster/infrastructure/metallb/vendor/install.yaml",
+      "url": "https://raw.githubusercontent.com/metallb/metallb/v0.16.1/config/manifests/metallb-native.yaml",
+      "sourceSHA256": "bf25feebb7582ca7df845efd52ffbc2960d6cbf4cfc972f47fded9f788b67f0b",
+      "localSHA256": "bf25feebb7582ca7df845efd52ffbc2960d6cbf4cfc972f47fded9f788b67f0b"
+    },
+    {
+      "file": "cluster/infrastructure/multus/vendor/multus.yaml",
+      "url": "https://raw.githubusercontent.com/k8snetworkplumbingwg/multus-cni/v4.3.1/deployments/multus-daemonset-thick.yml",
+      "sourceSHA256": "24fb29530b760d28126bba76bd91fac8fd74100b53d9fc65943c223e3a82be30",
+      "localSHA256": "24fb29530b760d28126bba76bd91fac8fd74100b53d9fc65943c223e3a82be30"
+    },
+    {
+      "file": "cluster/infrastructure/kubevirt/vendor/operator.yaml",
+      "url": "https://github.com/kubevirt/kubevirt/releases/download/v1.9.0/kubevirt-operator.yaml",
+      "sourceSHA256": "f11307caafc3c23ffedf9887d8beb5a4419e2694da242fa68f63d1ec820de2e0",
+      "localSHA256": "f11307caafc3c23ffedf9887d8beb5a4419e2694da242fa68f63d1ec820de2e0"
+    },
+    {
+      "file": "cluster/infrastructure/kubevirt/kubevirt.yaml",
+      "url": "https://github.com/kubevirt/kubevirt/releases/download/v1.9.0/kubevirt-cr.yaml",
+      "sourceSHA256": "43106136dbce3312bdbfdeae612aacafc6c12da518d233f90645b4685d84a2af",
+      "localSHA256": "c47d09494887ac735dc95ba164a459b6408df855201ecc48c331adc9f9d4f22d",
+      "customized": "Enable hardware virtualization, LiveMigration and bounded migration concurrency using the pinned versioned API."
+    },
+    {
+      "file": "cluster/infrastructure/rook/snapshots/vendor/snapshot.storage.k8s.io_volumesnapshotclasses.yaml",
+      "url": "https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/v8.5.0/client/config/crd/snapshot.storage.k8s.io_volumesnapshotclasses.yaml",
+      "sourceSHA256": "75e6565aac2c0f2949ed13ea884bbaa388cb7be576b558b709cf1168e011828d",
+      "localSHA256": "75e6565aac2c0f2949ed13ea884bbaa388cb7be576b558b709cf1168e011828d"
+    },
+    {
+      "file": "cluster/infrastructure/rook/snapshots/vendor/snapshot.storage.k8s.io_volumesnapshotcontents.yaml",
+      "url": "https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/v8.5.0/client/config/crd/snapshot.storage.k8s.io_volumesnapshotcontents.yaml",
+      "sourceSHA256": "895a3c1e73b60f06a0deb566dd123d01bdf1b2efc5d5ff5231ff8bbcf42dafc7",
+      "localSHA256": "895a3c1e73b60f06a0deb566dd123d01bdf1b2efc5d5ff5231ff8bbcf42dafc7"
+    },
+    {
+      "file": "cluster/infrastructure/rook/snapshots/vendor/snapshot.storage.k8s.io_volumesnapshots.yaml",
+      "url": "https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/v8.5.0/client/config/crd/snapshot.storage.k8s.io_volumesnapshots.yaml",
+      "sourceSHA256": "b032116e987fb1d7d93cec7d942833adeb9d95c9bdc7e00c10b280c2fe4a6c33",
+      "localSHA256": "b032116e987fb1d7d93cec7d942833adeb9d95c9bdc7e00c10b280c2fe4a6c33"
+    },
+    {
+      "file": "cluster/infrastructure/rook/snapshots/vendor/rbac-snapshot-controller.yaml",
+      "url": "https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/v8.5.0/deploy/kubernetes/snapshot-controller/rbac-snapshot-controller.yaml",
+      "sourceSHA256": "99c4ac480b6c9563be0d85599e29cc7b68b25a82d250b0e789726727551e8d38",
+      "localSHA256": "99c4ac480b6c9563be0d85599e29cc7b68b25a82d250b0e789726727551e8d38"
+    },
+    {
+      "file": "cluster/infrastructure/rook/snapshots/vendor/setup-snapshot-controller.yaml",
+      "url": "https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/v8.5.0/deploy/kubernetes/snapshot-controller/setup-snapshot-controller.yaml",
+      "sourceSHA256": "bab025e1fed9199c5d827f64febb572dd8b746928e48d656312a215bede74d92",
+      "localSHA256": "bab025e1fed9199c5d827f64febb572dd8b746928e48d656312a215bede74d92"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumbgpadvertisements.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumbgpadvertisements.yaml",
+      "sourceSHA256": "44f04798cdfcfece42128630836086ee8c160ece8a4801dcb02eb03b1eadc5f7",
+      "localSHA256": "44f04798cdfcfece42128630836086ee8c160ece8a4801dcb02eb03b1eadc5f7"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumbgpclusterconfigs.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumbgpclusterconfigs.yaml",
+      "sourceSHA256": "51206558786549a8962fa7c6e178583409a655a480f9fc5e5c277fb48969908c",
+      "localSHA256": "51206558786549a8962fa7c6e178583409a655a480f9fc5e5c277fb48969908c"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumbgpnodeconfigoverrides.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumbgpnodeconfigoverrides.yaml",
+      "sourceSHA256": "8032d71df06d36600de9e6d7c6808e719537118feb5ffa528d692adbb4552238",
+      "localSHA256": "8032d71df06d36600de9e6d7c6808e719537118feb5ffa528d692adbb4552238"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumbgpnodeconfigs.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumbgpnodeconfigs.yaml",
+      "sourceSHA256": "fcc8689b3e2985935e4badf23b545e5c4343e878e78c567fde28b035c56272b8",
+      "localSHA256": "fcc8689b3e2985935e4badf23b545e5c4343e878e78c567fde28b035c56272b8"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumbgppeerconfigs.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumbgppeerconfigs.yaml",
+      "sourceSHA256": "91ab4563c9b4a6fd4314e9fe0b128fcd77f15b50f3a5be6a32a7703dede70f60",
+      "localSHA256": "91ab4563c9b4a6fd4314e9fe0b128fcd77f15b50f3a5be6a32a7703dede70f60"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumcidrgroups.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumcidrgroups.yaml",
+      "sourceSHA256": "8060269a3ef63271578a090bbe5be135d0dad2932f7ccc7204b37820c990e535",
+      "localSHA256": "8060269a3ef63271578a090bbe5be135d0dad2932f7ccc7204b37820c990e535"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumclusterwideenvoyconfigs.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumclusterwideenvoyconfigs.yaml",
+      "sourceSHA256": "99fb35a331563f37031b9f8aabc42aee2e371eb28f98fa1b25af810417eff614",
+      "localSHA256": "99fb35a331563f37031b9f8aabc42aee2e371eb28f98fa1b25af810417eff614"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumclusterwidenetworkpolicies.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumclusterwidenetworkpolicies.yaml",
+      "sourceSHA256": "ae65e44fdee9da399cb7257a8464f197bea5270fdc213f6343700309c39abad6",
+      "localSHA256": "ae65e44fdee9da399cb7257a8464f197bea5270fdc213f6343700309c39abad6"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumegressgatewaypolicies.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumegressgatewaypolicies.yaml",
+      "sourceSHA256": "c92dc81014168aff5d8d2f730c28c992f97ee85e5483f473555f1e5bc4a90298",
+      "localSHA256": "c92dc81014168aff5d8d2f730c28c992f97ee85e5483f473555f1e5bc4a90298"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumendpoints.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumendpoints.yaml",
+      "sourceSHA256": "fecfbb3886d3683e93b6adce98553db7c6f52cbc4442de253db488df0ad44a7e",
+      "localSHA256": "fecfbb3886d3683e93b6adce98553db7c6f52cbc4442de253db488df0ad44a7e"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumenvoyconfigs.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumenvoyconfigs.yaml",
+      "sourceSHA256": "7fc86c57011374cc3447839eea290c6c4bbb5f1c9d613c4be76893f9cb51e484",
+      "localSHA256": "7fc86c57011374cc3447839eea290c6c4bbb5f1c9d613c4be76893f9cb51e484"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumidentities.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumidentities.yaml",
+      "sourceSHA256": "6584bb0e5bd3cb41d6f1e1ff80b866407d21a44cba00d35b1c39abab0a2d0d57",
+      "localSHA256": "6584bb0e5bd3cb41d6f1e1ff80b866407d21a44cba00d35b1c39abab0a2d0d57"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumloadbalancerippools.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumloadbalancerippools.yaml",
+      "sourceSHA256": "31dd3d26d987e46bc04d66ec2f9bdcf2aa2b13b7b368e515ca324961b55d65b1",
+      "localSHA256": "31dd3d26d987e46bc04d66ec2f9bdcf2aa2b13b7b368e515ca324961b55d65b1"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumlocalredirectpolicies.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumlocalredirectpolicies.yaml",
+      "sourceSHA256": "e4673421422e46bb43e16d4e214c57fef6f07a3f95b0aaca92a4044a7e59ae91",
+      "localSHA256": "e4673421422e46bb43e16d4e214c57fef6f07a3f95b0aaca92a4044a7e59ae91"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumnetworkpolicies.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumnetworkpolicies.yaml",
+      "sourceSHA256": "62c6de8f358da125b94468d39187edb1cea157d79503fdc50ccec8a6aaa79a76",
+      "localSHA256": "62c6de8f358da125b94468d39187edb1cea157d79503fdc50ccec8a6aaa79a76"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumnodeconfigs.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumnodeconfigs.yaml",
+      "sourceSHA256": "89aae253c84e12785034a4a06ead94c8a61ee0954e6d60816e79fcd584aa6d59",
+      "localSHA256": "89aae253c84e12785034a4a06ead94c8a61ee0954e6d60816e79fcd584aa6d59"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumnodes.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumnodes.yaml",
+      "sourceSHA256": "cc3e57ace385353b237b04f466fb99fd9c75c96682044063daae3e0150d2247f",
+      "localSHA256": "cc3e57ace385353b237b04f466fb99fd9c75c96682044063daae3e0150d2247f"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumdatapathplugins.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2alpha1/ciliumdatapathplugins.yaml",
+      "sourceSHA256": "c235378e12ae3e8108dac90188068de92e8e4ff54df3720cc4d394ec7a1973ed",
+      "localSHA256": "c235378e12ae3e8108dac90188068de92e8e4ff54df3720cc4d394ec7a1973ed"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumendpointslices.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2alpha1/ciliumendpointslices.yaml",
+      "sourceSHA256": "bb6626fd03bc2d70ef39ae182420da42fecbc41cbca40c484082a7ce6a7fb705",
+      "localSHA256": "bb6626fd03bc2d70ef39ae182420da42fecbc41cbca40c484082a7ce6a7fb705"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumgatewayclassconfigs.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2alpha1/ciliumgatewayclassconfigs.yaml",
+      "sourceSHA256": "8e06be025a6bd04dab073ba4396e382278ff19059c7d1183aaa11fed4f530946",
+      "localSHA256": "8e06be025a6bd04dab073ba4396e382278ff19059c7d1183aaa11fed4f530946"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliuml2announcementpolicies.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2alpha1/ciliuml2announcementpolicies.yaml",
+      "sourceSHA256": "5a5ada1455e5169d1f95d4814302677ebff4bf477b5298483e9b827a70feee7a",
+      "localSHA256": "5a5ada1455e5169d1f95d4814302677ebff4bf477b5298483e9b827a70feee7a"
+    },
+    {
+      "file": "cluster/infrastructure/cilium/vendor/ciliumpodippools.yaml",
+      "url": "https://raw.githubusercontent.com/cilium/cilium/v1.20.2/pkg/k8s/apis/cilium.io/client/crds/v2alpha1/ciliumpodippools.yaml",
+      "sourceSHA256": "34dd4b4a6a6f588b1936e1b01acb72fb9cb2c9cf7c3fefead7b5b253a356a9e8",
+      "localSHA256": "34dd4b4a6a6f588b1936e1b01acb72fb9cb2c9cf7c3fefead7b5b253a356a9e8"
+    }
+  ],
+  "images": [
+    {
+      "image": "quay.io/metallb/controller",
+      "tag": "v0.16.1",
+      "digest": "sha256:f51ab515de9ccd20dc3dccb093e48df8adddac019326c456f449e55ba91b6420"
+    },
+    {
+      "image": "quay.io/metallb/speaker",
+      "tag": "v0.16.1",
+      "digest": "sha256:16561e96531e1852d5c229ad7fae6e994dcfa983ff7f4de6b6208b34a4e2ddbc"
+    },
+    {
+      "image": "registry.k8s.io/sig-storage/snapshot-controller",
+      "tag": "v8.5.0",
+      "digest": "sha256:74ca61ab13e978f03cf0f336a607281d15f04cda0a38a881306365473b28a3d8"
+    }
+  ]
+}

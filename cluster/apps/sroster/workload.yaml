@@ -1,0 +1,225 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sroster
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    gateway.example.invalid/sroster: allowed
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sroster-data
+  namespace: sroster
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    backup.example.invalid/volume-snapshot: "true"
+spec:
+  storageClassName: ceph-block
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sroster-api
+  namespace: sroster
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sroster-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sroster-api
+      annotations:
+        sroster.example.invalid/oidc-config: production-project-v2
+        sroster.example.invalid/telegram-config: production-v1
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+      - name: sroster-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: api
+        image: harbor.cloud.example.invalid/sroster/api:9b4180c@sha256:28e4b63f9649b5cf3776611433ecedcdc60e87dbc0e68ccbf5e74904e86349b6
+        env:
+        - name: SROSTER_ORIGIN
+          value: https://sroster.example.invalid
+        - name: MALLOC_ARENA_MAX
+          value: "4"
+        - name: SROSTER_MAP_ASSETS
+          value: /var/lib/sroster-assets/legion-20261201/terrain
+        - name: SROSTER_ITEM_ART
+          value: /var/lib/sroster-assets/legion-20261201/item-art
+        - name: SROSTER_DISCOVERED_ASSETS
+          value: /var/lib/sroster-discovery/assets.sqlite3
+        - name: SROSTER_3D_DISCOVERED_ASSETS
+          value: /var/lib/sroster-discovery/world3d.sqlite3
+        envFrom:
+        - secretRef:
+            name: sroster-runtime
+        - secretRef:
+            name: sroster-telegram
+        ports:
+        - name: http
+          containerPort: 8001
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 2
+          failureThreshold: 90
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        resources:
+          requests:
+            cpu: 100m
+            memory: 768Mi
+          limits:
+            memory: 2Gi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/sroster
+        - name: native-assets
+          mountPath: /var/lib/sroster-assets
+          readOnly: true
+        - name: discovered-assets
+          mountPath: /var/lib/sroster-discovery
+        - name: scratch
+          mountPath: /tmp
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: sroster-data
+      - name: native-assets
+        persistentVolumeClaim:
+          claimName: sroster-native-assets
+      - name: discovered-assets
+        persistentVolumeClaim:
+          claimName: sroster-discovered-assets
+      - name: scratch
+        emptyDir:
+          sizeLimit: 128Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sroster-web
+  namespace: sroster
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sroster-web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sroster-web
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+      - name: sroster-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: web
+        image: harbor.cloud.example.invalid/sroster/web:f72edfc@sha256:4d6af7411ea67bc39aeb01e2867b300ba630bfb313d8ab18695cad6c4811ee12
+        ports:
+        - name: http
+          containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: scratch
+          mountPath: /tmp
+      volumes:
+      - name: scratch
+        emptyDir:
+          sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sroster-api
+  namespace: sroster
+spec:
+  selector:
+    app.kubernetes.io/name: sroster-api
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sroster-web
+  namespace: sroster
+spec:
+  selector:
+    app.kubernetes.io/name: sroster-web
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sroster-ingress
+  namespace: sroster
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: envoy-gateway-system
+    ports:
+    - protocol: TCP
+      port: 8001
+    - protocol: TCP
+      port: 8080

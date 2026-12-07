@@ -1,0 +1,346 @@
+---
+- name: Validate the WireGuard admin inventory
+  ansible.builtin.assert:
+    that:
+      - routeros_wireguard.name | length > 0
+      - routeros_wireguard.address | length > 0
+      - routeros_wireguard.network | length > 0
+      - routeros_wireguard.listen_port | int > 0
+      - routeros_wireguard.mtu | int >= 1280
+      - routeros_wireguard.private_key_file | length > 0
+      - routeros_wireguard.public_key | length == 44
+      - >-
+        routeros_wireguard.peers | map(attribute='public_key') |
+        intersect(routeros_wireguard.retired_public_keys | default([])) | length == 0
+      - >-
+        routeros_wireguard.retired_mail_admin.grants | map(attribute='comment') |
+        intersect(routeros_access_rules | map(attribute='comment') | list) | length == 0
+      - routeros_wireguard.wan_interface_list | length > 0
+      - routeros_wireguard.input_chain | length > 0
+      - routeros_wireguard.input_final_drop_comment | length > 0
+      - routeros_wireguard.forward_chain | length > 0
+      - routeros_wireguard.forward_final_drop_comment | length > 0
+      - >-
+        routeros_wireguard.peers | map(attribute='public_key') | list | unique |
+        length == routeros_wireguard.peers | length
+      - >-
+        routeros_wireguard.peers | map(attribute='preshared_key_file') | list | unique |
+        length == routeros_wireguard.peers | length
+      - >-
+        routeros_wireguard.peers | map(attribute='allowed_address') | list |
+        unique | length == routeros_wireguard.peers | length
+    fail_msg: "The WireGuard interface, firewall, and peers must be complete and unique."
+  tags: [always, inventory-contract]
+
+- name: Validate WireGuard admin peers
+  ansible.builtin.assert:
+    that:
+      - item.name | length > 0
+      - item.public_key | length == 44
+      - item.allowed_address | length > 0
+      - item.preshared_key_file | length > 0
+  loop: "{{ routeros_wireguard.peers }}"
+  loop_control:
+    label: "{{ item.name | default('unnamed') }}"
+  tags: [always, inventory-contract]
+
+- name: Read current WireGuard admin state
+  community.routeros.command:
+    commands:
+      - /interface wireguard print detail without-paging proplist=name,comment,disabled,mtu,listen-port,public-key
+      - /interface wireguard peers print detail without-paging proplist=interface,comment,disabled,public-key,allowed-address,persistent-keepalive
+      - /ip address print detail without-paging where comment~"WireGuard"
+      - /ip firewall filter print detail without-paging where comment~"WireGuard"
+      - >-
+        :local peers 0; :local grants 0;
+        {% for key in routeros_wireguard.retired_public_keys | default([]) %}
+        :set peers ($peers + [:len [/interface wireguard peers find where
+        interface="{{ routeros_wireguard.name }}" and public-key="{{ key }}" and disabled=no]]);
+        {% endfor %}
+        {% for grant in routeros_wireguard.retired_mail_admin.grants %}
+        :set grants ($grants + [:len [/ip firewall filter find where comment="{{ grant.comment }}" and disabled=no]]);
+        {% endfor %}
+        :put ("Enabled retired peers=" . $peers . ", historical mail grants=" . $grants)
+  register: routeros_wireguard_preflight
+  changed_when: false
+  no_log: true
+  tags: [always]
+
+- name: Show the WireGuard preflight without credentials
+  ansible.builtin.debug:
+    msg: "{{ routeros_wireguard_preflight.stdout[4] }}"
+  tags: [always]
+
+- name: Revoke retired public keys on the admin interface
+  community.routeros.command:
+    commands:
+      - >-
+        :local rows [/interface wireguard peers find where
+        interface="{{ routeros_wireguard.name }}" and public-key="{{ item }}" and disabled=no];
+        :foreach row in=$rows do={ /interface wireguard peers disable $row };
+        :if ([:len [/interface wireguard peers find where
+        interface="{{ routeros_wireguard.name }}" and public-key="{{ item }}" and disabled=no]] > 0)
+        do={ :error "retired WireGuard peer is still enabled" };
+        :put ("__infra_" . "retired_peers=" . [:len $rows])
+    wait_for:
+      - result[0] contains __infra_retired_peers=
+    retries: 1
+  loop: "{{ routeros_wireguard.retired_public_keys | default([]) }}"
+  register: routeros_wireguard_revocation
+  changed_when: "'__infra_retired_peers=0' not in routeros_wireguard_revocation.stdout[0]"
+  tags: [never, apply]
+
+- name: Disable the historical AWS mail grants if a backup restored them
+  vars:
+    retired_grant_fields:
+      action: accept
+      chain: "{{ routeros_wireguard.forward_chain }}"
+      in-interface: "{{ item.source_interface }}"
+      out-interface: "{{ item.out_interface | default('') }}"
+      src-address: "{{ item.source }}"
+      dst-address: "{{ routeros_wireguard.retired_mail_admin.destination }}"
+      protocol: tcp
+      dst-port: "{{ routeros_wireguard.retired_mail_admin.destination_port }}"
+      connection-state: "{{ item.connection_state | default('') }}"
+  community.routeros.command:
+    commands:
+      - >-
+        :local rows [/ip firewall filter find where comment="{{ item.comment }}"];
+        :if ([:len $rows] > 1) do={ :error "duplicate historical mail grant" };
+        :local changed 0;
+        :foreach row in=$rows do={
+        {% for property, expected in retired_grant_fields.items() %}
+        :if ([:tostr [/ip firewall filter get $row {{ property }}]] != "{{ expected }}")
+        do={ :error "historical mail grant has another scope" };
+        {% endfor %}
+        :if (![/ip firewall filter get $row disabled]) do={
+        /ip firewall filter disable $row; :set changed 1 };
+        :if (![/ip firewall filter get $row disabled]) do={ :error "mail grant is still enabled" } };
+        :put ("__infra_" . "retired_grants=" . $changed)
+    wait_for:
+      - result[0] contains __infra_retired_grants=
+    retries: 1
+  loop: "{{ routeros_wireguard.retired_mail_admin.grants }}"
+  loop_control:
+    label: "{{ item.comment }}"
+  register: routeros_wireguard_retired_grant
+  changed_when: "'__infra_retired_grants=0' not in routeros_wireguard_retired_grant.stdout[0]"
+  tags: [never, apply]
+
+- name: Validate WireGuard admin peer preshared keys
+  vars:
+    peer_psk: "{{ lookup('ansible.builtin.file', item.preshared_key_file) | trim }}"
+  ansible.builtin.assert:
+    that:
+      - peer_psk is match('^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$')
+      - peer_psk != ('A' * 43 ~ '=')
+  loop: "{{ routeros_wireguard.peers }}"
+  no_log: true
+  tags: [never, apply]
+
+- name: Verify console-enrolled WireGuard peers and preshared keys
+  community.routeros.command:
+    commands:
+      - >-
+        :local row [/interface wireguard peers find where interface="{{ routeros_wireguard.name }}"
+        and public-key="{{ item.public_key }}" and comment="infra: WireGuard peer {{ item.name }}"];
+        :if ([:len $row] != 1) do={ :error "provision the declared peer at the console" };
+        :local fingerprint [:convert [/interface wireguard peers get $row preshared-key]
+        from=raw to=hex transform=sha512];
+        :if ($fingerprint != "{{ lookup('ansible.builtin.file', item.preshared_key_file) | trim | hash('sha512') }}")
+        do={ :error "enroll the matching preshared key at the console" };
+        :put ("__infra_" . "peer_enrolled__")
+    wait_for:
+      - result[0] contains __infra_peer_enrolled__
+    retries: 1
+  loop: "{{ routeros_wireguard.peers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  no_log: true
+  tags: [never, apply]
+
+- name: Reconcile the WireGuard admin interface
+  community.routeros.command:
+    commands:
+      - >-
+        :local row [/interface wireguard find where name="{{ routeros_wireguard.name }}"
+        and public-key="{{ routeros_wireguard.public_key }}" and comment="infra: WireGuard admin"];
+        :if ([:len $row] != 1) do={ :error "enroll the admin interface key at the console" };
+        /interface wireguard set $row listen-port={{ routeros_wireguard.listen_port }}
+        mtu={{ routeros_wireguard.mtu }} disabled=no;
+        :put ("__infra_" . "interface_ready__")
+    wait_for:
+      - result[0] contains __infra_interface_ready__
+    retries: 1
+  changed_when: false
+  tags: [never, apply]
+
+- name: Create the WireGuard admin address when absent
+  community.routeros.command:
+    commands:
+      - >-
+        /ip address add address={{ routeros_wireguard.address }}
+        interface="{{ routeros_wireguard.name }}"
+        comment="infra: WireGuard admin address" disabled=no
+  when: "'infra: WireGuard admin address' not in routeros_wireguard_preflight.stdout[2]"
+  tags: [never, apply]
+
+- name: Reconcile the WireGuard admin address
+  community.routeros.command:
+    commands:
+      - >-
+        /ip address set [find where comment="infra: WireGuard admin address"]
+        address={{ routeros_wireguard.address }} interface="{{ routeros_wireguard.name }}"
+        disabled=no
+  changed_when: false
+  tags: [never, apply]
+
+- name: Create the WireGuard WAN endpoint rule when absent
+  community.routeros.command:
+    commands:
+      - >-
+        /ip firewall filter add action=accept chain={{ routeros_wireguard.input_chain }}
+        protocol=udp dst-port={{ routeros_wireguard.listen_port }}
+        in-interface-list={{ routeros_wireguard.wan_interface_list }}
+        comment="infra: WireGuard admin endpoint" disabled=no
+        place-before=[find where comment="{{ routeros_wireguard.input_final_drop_comment }}"]
+  when: "'infra: WireGuard admin endpoint' not in routeros_wireguard_preflight.stdout[3]"
+  tags: [never, apply]
+
+- name: Reconcile the WireGuard WAN endpoint rule
+  community.routeros.command:
+    commands:
+      - >-
+        /ip firewall filter set [find where comment="infra: WireGuard admin endpoint"]
+        action=accept chain={{ routeros_wireguard.input_chain }} protocol=udp
+        dst-port={{ routeros_wireguard.listen_port }}
+        in-interface-list={{ routeros_wireguard.wan_interface_list }} disabled=no
+      - >-
+        /ip firewall filter move [find where comment="infra: WireGuard admin endpoint"]
+        destination=[find where comment="{{ routeros_wireguard.input_final_drop_comment }}"]
+  changed_when: false
+  tags: [never, apply]
+
+- name: Reconcile WireGuard admin peers
+  community.routeros.command:
+    commands:
+      - >-
+        /interface wireguard peers set
+        [find where interface="{{ routeros_wireguard.name }}" and public-key="{{ item.public_key }}"
+        and comment="infra: WireGuard peer {{ item.name }}"]
+        allowed-address={{ item.allowed_address }}
+        persistent-keepalive={{ item.persistent_keepalive | default('25s') }} disabled=no
+  loop: "{{ routeros_wireguard.peers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  no_log: true
+  tags: [never, apply]
+
+- name: Isolate backend peers from initiating router or homelab connections
+  community.routeros.command:
+    commands:
+      - >-
+        :foreach chain in={"{{ routeros_wireguard.input_chain }}";"{{ routeros_wireguard.forward_chain }}"} do={
+        :local comment ("infra: isolate WireGuard {{ item.name }} " . $chain);
+        :local row [/ip firewall filter find where comment=$comment];
+        :if ([:len $row] > 1) do={ :error "duplicate WireGuard isolation rule" };
+        :if ([:len $row] = 0) do={
+        /ip firewall filter add chain=$chain action=drop
+        in-interface="{{ routeros_wireguard.name }}" src-address={{ item.allowed_address }}
+        connection-state=new comment=$comment disabled=no place-before=0
+        } else={
+        /ip firewall filter set $row chain=$chain action=drop
+        in-interface="{{ routeros_wireguard.name }}" src-address={{ item.allowed_address }}
+        connection-state=new disabled=no;
+        /ip firewall filter move $row destination=0 } }
+  loop: "{{ routeros_wireguard.peers | selectattr('isolated_backend', 'defined') | selectattr('isolated_backend') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  tags: [never, apply]
+
+- name: Prove backend peers cannot initiate router or homelab connections
+  community.routeros.command:
+    commands:
+      - >-
+        :foreach chain in={"{{ routeros_wireguard.input_chain }}";"{{ routeros_wireguard.forward_chain }}"} do={
+        :local comment ("infra: isolate WireGuard {{ item.name }} " . $chain);
+        :if ([:len [/ip firewall filter find where comment=$comment and
+        chain=$chain and action=drop and disabled=no and
+        in-interface="{{ routeros_wireguard.name }}" and
+        src-address={{ item.allowed_address }} and connection-state=new]] != 1) do={
+        :error "WireGuard backend isolation failed" } }
+  loop: "{{ routeros_wireguard.peers | selectattr('isolated_backend', 'defined') | selectattr('isolated_backend') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  tags: [never, apply]
+
+- name: Read reconciled WireGuard admin state
+  community.routeros.command:
+    commands:
+      - /interface wireguard print detail without-paging proplist=name,comment,disabled,mtu,listen-port,public-key
+      - /interface wireguard peers print detail without-paging proplist=interface,comment,disabled,public-key,allowed-address,persistent-keepalive
+      - /ip address print detail without-paging where comment~"WireGuard"
+      - /ip firewall filter print detail without-paging where comment~"WireGuard"
+  register: routeros_wireguard_postflight
+  changed_when: false
+  no_log: true
+  tags: [never, apply]
+
+- name: Prove the WireGuard admin interface, address, and WAN endpoint
+  ansible.builtin.assert:
+    that:
+      - >-
+        routeros_wireguard_postflight.stdout[0].count('infra: WireGuard admin') == 1
+      - >-
+        ('name="' ~ routeros_wireguard.name ~ '"') in
+        (routeros_wireguard_postflight.stdout[0] | regex_replace('\\s+', ' '))
+      - >-
+        ('mtu=' ~ routeros_wireguard.mtu) in
+        (routeros_wireguard_postflight.stdout[0] | regex_replace('\\s+', ' '))
+      - >-
+        ('listen-port=' ~ routeros_wireguard.listen_port) in
+        (routeros_wireguard_postflight.stdout[0] | regex_replace('\\s+', ' '))
+      - >-
+        ('public-key="' ~ routeros_wireguard.public_key ~ '"') in
+        (routeros_wireguard_postflight.stdout[0] | regex_replace('\\s+', ' '))
+      - >-
+        routeros_wireguard_postflight.stdout[2].count('infra: WireGuard admin address') == 1
+      - routeros_wireguard.address in routeros_wireguard_postflight.stdout[2]
+      - >-
+        ('interface=' ~ routeros_wireguard.name) in routeros_wireguard_postflight.stdout[2]
+      - >-
+        routeros_wireguard_postflight.stdout[3].count('infra: WireGuard admin endpoint') == 1
+      - >-
+        ('chain=' ~ routeros_wireguard.input_chain) in routeros_wireguard_postflight.stdout[3]
+      - >-
+        ('dst-port=' ~ routeros_wireguard.listen_port) in routeros_wireguard_postflight.stdout[3]
+      - >-
+        ('in-interface-list=' ~ routeros_wireguard.wan_interface_list) in
+        routeros_wireguard_postflight.stdout[3]
+    fail_msg: "The WireGuard interface, address, or WAN endpoint did not reconcile."
+  tags: [never, apply]
+
+- name: Prove each enabled admin peer matches its enrolled identity and routing
+  community.routeros.command:
+    commands:
+      - >-
+        :local row [/interface wireguard peers find where
+        interface="{{ routeros_wireguard.name }}" and public-key="{{ item.public_key }}"
+        and comment="infra: WireGuard peer {{ item.name }}" and disabled=no];
+        :if ([:len $row] != 1) do={ :error "enabled admin peer missing" };
+        :if ([:tostr [/interface wireguard peers get $row allowed-address]] != "{{ item.allowed_address }}")
+        do={ :error "admin peer allowed address differs" };
+        :if ([/interface wireguard peers get $row persistent-keepalive] != [:totime "{{ item.persistent_keepalive | default('25s') }}"])
+        do={ :error "admin peer keepalive differs" };
+        :put ("__infra_" . "peer_ready__")
+    wait_for:
+      - result[0] contains __infra_peer_ready__
+    retries: 1
+  loop: "{{ routeros_wireguard.peers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  tags: [never, apply]

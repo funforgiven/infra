@@ -1,0 +1,82 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: velero
+  namespace: velero
+spec:
+  interval: 24h
+  url: https://vmware-tanzu.github.io/helm-charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: velero
+  namespace: velero
+spec:
+  interval: 30m
+  timeout: 15m
+  releaseName: velero
+  chart:
+    spec:
+      chart: velero
+      version: 12.1.0
+      sourceRef:
+        kind: HelmRepository
+        name: velero
+  valuesFrom:
+  - kind: ConfigMap
+    name: velero-controller-values
+    valuesKey: values.yaml
+  - kind: ConfigMap
+    name: velero-runtime-values
+    valuesKey: values.yaml
+  driftDetection:
+    mode: enabled
+  install:
+    crds: Create
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  values:
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+        additionalLabels:
+          release: kube-prometheus-stack
+      nodeAgentPodMonitor:
+        enabled: true
+        additionalLabels:
+          release: kube-prometheus-stack
+      prometheusRule:
+        enabled: true
+        additionalLabels:
+          release: kube-prometheus-stack
+        spec:
+        - alert: VeleroBackupFailed
+          annotations:
+            summary: A services-cluster backup has failed.
+          expr: velero_backup_last_status{schedule!=""} != 1
+          for: 15m
+          labels:
+            severity: critical
+        # Every schedule is daily except *-weekly ones; both get a two-hour
+        # grace. A schedule that never succeeded since Velero started has
+        # attempt counters but no success timestamp. Velero removes attempt
+        # counters when a schedule is deleted, but old success timestamps can
+        # remain exported; only consider schedules with an attempt counter.
+        - alert: VeleroScheduleBackupStale
+          annotations:
+            summary: Velero schedule {{ $labels.schedule }} has no successful backup within its interval.
+          expr: >-
+            (
+              (time() - velero_backup_last_successful_timestamp{schedule!="", schedule!~".+-weekly"} > 26 * 3600)
+              or (time() - velero_backup_last_successful_timestamp{schedule=~".+-weekly"} > (7 * 24 + 2) * 3600)
+              or (velero_backup_attempt_total{schedule!=""} unless on (namespace, schedule) velero_backup_last_successful_timestamp)
+            ) and on (namespace, schedule) velero_backup_attempt_total{schedule!=""}
+          for: 1h
+          labels:
+            severity: critical

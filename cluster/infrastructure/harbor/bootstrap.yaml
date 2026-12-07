@@ -1,0 +1,103 @@
+node: {id: harbor-edge, cluster: harbor-edge}
+static_resources:
+  listeners:
+  - name: strict
+    address:
+      socket_address: {address: 0.0.0.0, port_value: 5443}
+    filter_chains:
+    - transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          common_tls_context:
+            tls_params:
+              tls_minimum_protocol_version: TLSv1_3
+              tls_maximum_protocol_version: TLSv1_3
+              ecdh_curves: [X25519MLKEM768]
+            alpn_protocols: [h2, http/1.1]
+            tls_certificate_sds_secret_configs:
+            - name: harbor-edge-tls
+              sds_config:
+                resource_api_version: V3
+                path_config_source: {path: /envoy/certificate.yaml}
+      filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: harbor
+          use_remote_address: true
+          route_config:
+            name: harbor
+            virtual_hosts:
+            - name: harbor
+              domains: [harbor.cloud.example.invalid, 'harbor.cloud.example.invalid:443']
+              routes:
+              - match: {path_separated_prefix: /service/notifications}
+                direct_response: {status: 404}
+              - match: {path_separated_prefix: /v1}
+                direct_response: {status: 404}
+              - match: {path_separated_prefix: /v2}
+                route: {cluster: core, timeout: 0s}
+              - match: {path_separated_prefix: /service}
+                route: {cluster: core, timeout: 60s}
+              - match: {path_separated_prefix: /api}
+                route: {cluster: core, timeout: 120s}
+              - match: {path_separated_prefix: /c}
+                route: {cluster: core, timeout: 120s}
+              - match: {prefix: /}
+                route: {cluster: portal, timeout: 30s}
+          http_filters:
+          - name: envoy.filters.http.router
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+  - name: core
+    type: STRICT_DNS
+    connect_timeout: 5s
+    load_assignment:
+      cluster_name: core
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address: {address: harbor-core-hybrid.harbor.svc.cluster.local, port_value: 443}
+    transport_socket:
+      name: envoy.transport_sockets.tls
+      typed_config:
+        '@type': type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+        sni: harbor-core
+        common_tls_context:
+          tls_params:
+            tls_minimum_protocol_version: TLSv1_3
+            tls_maximum_protocol_version: TLSv1_3
+            ecdh_curves: [X25519MLKEM768]
+          validation_context:
+            trusted_ca: {filename: /upstream/ca.crt}
+            match_typed_subject_alt_names:
+            - san_type: DNS
+              matcher: {exact: harbor-core}
+  - name: portal
+    type: STRICT_DNS
+    connect_timeout: 5s
+    load_assignment:
+      cluster_name: portal
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address: {address: harbor-portal.harbor.svc.cluster.local, port_value: 443}
+    transport_socket:
+      name: envoy.transport_sockets.tls
+      typed_config:
+        '@type': type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+        sni: harbor-portal
+        common_tls_context:
+          tls_params:
+            tls_minimum_protocol_version: TLSv1_3
+            tls_maximum_protocol_version: TLSv1_3
+            ecdh_curves: [X25519MLKEM768]
+          validation_context:
+            trusted_ca: {filename: /upstream/ca.crt}
+            match_typed_subject_alt_names:
+            - san_type: DNS
+              matcher: {exact: harbor-portal}

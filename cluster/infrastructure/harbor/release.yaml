@@ -1,0 +1,184 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: harbor
+spec:
+  interval: 24h
+  url: https://helm.goharbor.io
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: harbor
+spec:
+  interval: 30m
+  timeout: 15m
+  releaseName: harbor
+  chart:
+    spec:
+      chart: harbor
+      version: 1.19.5
+      sourceRef:
+        kind: HelmRepository
+        name: harbor
+  valuesFrom:
+  - kind: Secret
+    name: harbor-credentials
+    valuesKey: database-values.yaml
+  install:
+    remediation:
+      retries: 2
+  upgrade:
+    remediation:
+      retries: 2
+  driftDetection:
+    mode: enabled
+  postRenderers:
+  - kustomize:
+      patches:
+      - patch: |
+          apiVersion: networking.k8s.io/v1
+          kind: Ingress
+          metadata:
+            name: harbor-ingress
+            namespace: harbor
+          $patch: delete
+      - patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: harbor-core
+            namespace: harbor
+          spec:
+            template:
+              spec:
+                containers:
+                - name: hybrid-tls
+                  image: docker.io/envoyproxy/envoy@sha256:574348fada8eb1130b448132287d76626dfb07525b16668075382f8e154a45a8
+                  command: [/usr/local/bin/envoy]
+                  args: [-c, /envoy/core-proxy.yaml, --concurrency, '1', --log-level, warning]
+                  securityContext:
+                    runAsNonRoot: true
+                    seccompProfile: {type: RuntimeDefault}
+                    allowPrivilegeEscalation: false
+                    readOnlyRootFilesystem: true
+                    capabilities: {drop: [ALL]}
+                  resources:
+                    requests: {cpu: 25m, memory: 32Mi}
+                    limits: {cpu: 500m, memory: 128Mi}
+                  ports: [{name: hybrid, containerPort: 9443}]
+                  readinessProbe:
+                    tcpSocket: {port: hybrid}
+                    periodSeconds: 5
+                  volumeMounts:
+                  - {name: hybrid-config, mountPath: /envoy, readOnly: true}
+                  - {name: hybrid-cert, mountPath: /tls, readOnly: true}
+                volumes:
+                - name: hybrid-config
+                  configMap: {name: harbor-core-proxy-v2}
+                - name: hybrid-cert
+                  secret: {secretName: harbor-core-tls, defaultMode: 0440}
+  values:
+    externalURL: https://harbor.cloud.example.invalid
+    expose:
+      # Only the separate TLS passthrough edge accepts clients.
+      type: ingress
+      tls:
+        enabled: false
+      ingress:
+        className: harbor-private
+        hosts:
+          core: harbor.cloud.example.invalid
+    internalTLS:
+      enabled: true
+      strong_ssl_ciphers: true
+      certSource: secret
+      core: {secretName: harbor-core-tls}
+      jobservice: {secretName: harbor-jobservice-tls}
+      registry: {secretName: harbor-registry-tls}
+      portal: {secretName: harbor-portal-tls}
+      trivy: {secretName: harbor-trivy-tls}
+    persistence:
+      persistentVolumeClaim:
+        registry: {existingClaim: harbor-registry}
+        database: {existingClaim: harbor-database}
+        redis: {existingClaim: harbor-redis}
+        trivy: {existingClaim: harbor-trivy}
+      imageChartStorage:
+        disableredirect: true
+    updateStrategy:
+      type: Recreate
+    existingSecretAdminPassword: harbor-credentials
+    existingSecretSecretKey: harbor-credentials
+    core:
+      existingSecret: harbor-credentials
+      existingXsrfSecret: harbor-credentials
+      secretName: harbor-token-signing
+      # Kubernetes subPath mounts pick up a signing-key change on pod creation.
+      podAnnotations:
+        harbor.example.invalid/token-key-encoding: pkcs1
+      configureUserSettings: '{"self_registration":false,"project_creation_restriction":"adminonly"}'
+      image: {tag: 'v2.15.5@sha256:f7c0ad9b8bae40d4a6460e80be88b6c7d624eebdfbb5690b5b7ae13b4c1bd862'}
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {memory: 768Mi}
+      # The chart's PostgreSQL and Valkey transports are local to one node.
+      # Self-affinity lets the entire group start on either healthy node.
+      affinity: &same_node
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/instance: harbor
+                app.kubernetes.io/name: harbor
+    portal:
+      image: {tag: 'v2.15.5@sha256:2c05137a69a8f1cd51ce238b81f70d774396ff3a92494351857ced142d03253d'}
+      affinity: *same_node
+      resources:
+        requests: {cpu: 25m, memory: 32Mi}
+        limits: {memory: 192Mi}
+    jobservice:
+      existingSecret: harbor-credentials
+      jobLoggers: [database]
+      image: {tag: 'v2.15.5@sha256:aafa49237fef5ce8be2990caf7dcd4c9ff8d921d77c129bd36e4a5c510868a7c'}
+      affinity: *same_node
+      resources:
+        requests: {cpu: 50m, memory: 128Mi}
+        limits: {memory: 512Mi}
+    registry:
+      existingSecret: harbor-credentials
+      relativeurls: true
+      credentials: {existingSecret: harbor-credentials}
+      affinity: *same_node
+      registry:
+        image: {tag: 'v2.15.5@sha256:6f9670a13d7f0ba2f896c571543343c1fcd9a36f585e30fe0f8c4edc9a0f8aa9'}
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {memory: 512Mi}
+      controller:
+        image: {tag: 'v2.15.5@sha256:e3c64071cf72f47566f27a16d8a57c6a71ec710e72ba9190168d24103eb57925'}
+        resources:
+          requests: {cpu: 25m, memory: 64Mi}
+          limits: {memory: 256Mi}
+    database:
+      internal:
+        image: {tag: 'v2.15.5@sha256:2d53a7f581b9fce06971d2ba10d84a3a76bd92e7f60bb5323a96064963cf236d'}
+        affinity: *same_node
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {memory: 1Gi}
+    redis:
+      internal:
+        image: {tag: 'v2.15.5@sha256:74998e252a21893fb87a1c2d49cb33fa3eb41d9088b1a0c59fb4af33466a0ee8'}
+        affinity: *same_node
+        resources:
+          requests: {cpu: 50m, memory: 64Mi}
+          limits: {memory: 256Mi}
+    trivy:
+      enabled: true
+      image: {tag: 'v2.15.5@sha256:953e84bc8aa5f4b60eaccde48d258b7e726a604b65a4d9bda75ee4766cef6be3'}
+      affinity: *same_node
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {cpu: '2', memory: 2Gi}

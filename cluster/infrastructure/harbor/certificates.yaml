@@ -1,0 +1,153 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: harbor-edge
+spec:
+  secretName: harbor-edge-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-cloudflare
+  dnsNames: [harbor.cloud.example.invalid]
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: harbor-selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: harbor-ca
+spec:
+  isCA: true
+  commonName: Harbor internal CA
+  secretName: harbor-internal-ca
+  duration: 87600h
+  renewBefore: 8760h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  issuerRef:
+    name: harbor-selfsigned
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: harbor-internal
+spec:
+  ca:
+    secretName: harbor-internal-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: harbor-core
+spec:
+  secretName: harbor-core-tls
+  issuerRef:
+    name: harbor-internal
+    kind: Issuer
+  duration: 8760h
+  renewBefore: 1440h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages: [digital signature, server auth, client auth]
+  dnsNames:
+  - harbor-core
+  - harbor-core.harbor.svc
+  - localhost
+  ipAddresses: [127.0.0.1]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: harbor-portal
+spec:
+  secretName: harbor-portal-tls
+  issuerRef:
+    name: harbor-internal
+    kind: Issuer
+  duration: 8760h
+  renewBefore: 1440h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages: [digital signature, server auth, client auth]
+  dnsNames:
+  - harbor-portal
+  - harbor-portal.harbor.svc
+  - localhost
+  ipAddresses: [127.0.0.1]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: harbor-registry
+spec:
+  secretName: harbor-registry-tls
+  issuerRef:
+    name: harbor-internal
+    kind: Issuer
+  duration: 8760h
+  renewBefore: 1440h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages: [digital signature, server auth, client auth]
+  dnsNames:
+  - harbor-registry
+  - harbor-registry.harbor.svc
+  - localhost
+  ipAddresses: [127.0.0.1]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: harbor-jobservice
+spec:
+  secretName: harbor-jobservice-tls
+  issuerRef:
+    name: harbor-internal
+    kind: Issuer
+  duration: 8760h
+  renewBefore: 1440h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages: [digital signature, server auth, client auth]
+  dnsNames:
+  - harbor-jobservice
+  - harbor-jobservice.harbor.svc
+  - localhost
+  ipAddresses: [127.0.0.1]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: harbor-trivy
+spec:
+  secretName: harbor-trivy-tls
+  issuerRef:
+    name: harbor-internal
+    kind: Issuer
+  duration: 8760h
+  renewBefore: 1440h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages: [digital signature, server auth, client auth]
+  dnsNames:
+  - harbor-trivy
+  - harbor-trivy.harbor.svc
+  - localhost
+  ipAddresses: [127.0.0.1]

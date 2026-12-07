@@ -1,0 +1,55 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  namespace: identity
+  name: zitadel-archive-reader-tls
+spec:
+  secretName: zitadel-archive-reader-tls
+  issuerRef:
+    name: zitadel-archive-ca
+    kind: Issuer
+  dnsNames:
+  - zitadel-archive-reader.identity.svc
+  - zitadel-archive-reader.identity.svc.cluster.local
+  duration: 2160h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  namespace: identity
+  name: zitadel-archive-reader
+spec:
+  endpointSelector:
+    matchLabels:
+      backup.example.invalid/endpoint: reader
+  ingress:
+  - fromEndpoints:
+    - matchLabels:
+        backup.example.invalid/archive: zitadel-restore
+    toPorts:
+    - ports:
+      - port: '8443'
+        protocol: TCP
+  egress:
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: kube-system
+        k8s:k8s-app: kube-dns
+    toPorts:
+    - ports:
+      - port: '53'
+        protocol: ANY
+      rules:
+        dns:
+        - matchPattern: '*'
+  - toFQDNs:
+    - matchName: s3.us-west-004.backblazeb2.com
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP

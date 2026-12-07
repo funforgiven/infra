@@ -1,0 +1,120 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: koito-sync-state
+  namespace: media
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: ceph-block
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: koito-sync-ingress
+  namespace: media
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: koito
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: koito-sync
+    ports:
+    - protocol: TCP
+      port: 4110
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: koito-sync
+  namespace: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: koito-sync
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: koito-sync
+        app.kubernetes.io/part-of: media
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 65532
+        runAsGroup: 65532
+        runAsNonRoot: true
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: multi-scrobbler
+        image: docker.io/foxxmd/multi-scrobbler:0.21.4@sha256:24a3047e6e34788e64bee652ee3a44dd17b13a2786c13e0a9cede96f54b3ac6d
+        env:
+        - name: SOURCE_LZ_ID
+          value: listenbrainz-history
+        - name: SOURCE_LZ_USER
+          valueFrom:
+            secretKeyRef:
+              name: koito-sync
+              key: listenbrainz-user
+        - name: SOURCE_LZ_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: koito-sync
+              key: listenbrainz-token
+        - name: KOITO_ID
+          value: private-koito
+        - name: KOITO_URL
+          value: http://koito.media.svc.cluster.local:4110
+        - name: KOITO_USER
+          value: admin
+        - name: KOITO_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: koito-sync
+              key: koito-token
+        ports:
+        - name: health
+          containerPort: 9078
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: health
+          periodSeconds: 15
+          timeoutSeconds: 5
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: state
+          mountPath: /config
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: state
+        persistentVolumeClaim:
+          claimName: koito-sync-state
+      - name: tmp
+        emptyDir: {}

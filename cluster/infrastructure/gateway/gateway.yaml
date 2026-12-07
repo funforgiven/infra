@@ -1,0 +1,181 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: services-https
+  namespace: services-network
+spec:
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: services
+    sectionName: https
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: services
+    sectionName: https-sroster-publisher
+  tls:
+    ecdhCurves:
+    - X25519MLKEM768
+    - X25519
+    - P-256
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: services
+  namespace: envoy-gateway-system
+spec:
+  telemetry:
+    accessLog:
+      settings:
+      - format:
+          type: JSON
+          json:
+            time: '%START_TIME%'
+            method: '%REQ(:METHOD)%'
+            host: '%REQ(:AUTHORITY)%'
+            route: '%ROUTE_NAME%'
+            status: '%RESPONSE_CODE%'
+            flags: '%RESPONSE_FLAGS%'
+            bytes_received: '%BYTES_RECEIVED%'
+            bytes_sent: '%BYTES_SENT%'
+            duration_ms: '%DURATION%'
+            client: '%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%'
+        sinks:
+        - type: File
+          file:
+            path: /dev/stdout
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: 2
+        container:
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      envoyService:
+        type: LoadBalancer
+        externalTrafficPolicy: Local
+        allocateLoadBalancerNodePorts: false
+        annotations:
+          metallb.io/address-pool: services
+          metallb.io/loadBalancerIPs: 10.0.40.122
+      envoyPDB:
+        minAvailable: 1
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: services-envoy
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: services
+    namespace: envoy-gateway-system
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: services
+  namespace: services-network
+spec:
+  secretName: services-tls
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-cloudflare
+  dnsNames:
+  - audiomuse.example.invalid
+  - music.example.invalid
+  - phbot.example.invalid
+  - upload.example.invalid
+  - home.example.invalid
+  - unifi.example.invalid
+  - netbird-api.example.invalid
+  - matrix-alerts.example.invalid
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: services
+  namespace: services-network
+spec:
+  gatewayClassName: services-envoy
+  listeners:
+  - name: harbor
+    hostname: harbor.cloud.example.invalid
+    protocol: TLS
+    port: 443
+    tls:
+      mode: Passthrough
+    allowedRoutes:
+      namespaces:
+        from: Selector
+        selector:
+          matchLabels:
+            gateway.example.invalid/harbor: allowed
+  - name: http
+    protocol: HTTP
+    port: 80
+    allowedRoutes:
+      namespaces:
+        from: Selector
+        selector:
+          matchLabels:
+            gateway.example.invalid/services: allowed
+  - name: https-sroster-publisher
+    hostname: sroster-publisher.example.invalid
+    protocol: HTTPS
+    port: 443
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - kind: Secret
+        name: sroster-publisher-tls
+    allowedRoutes:
+      namespaces:
+        from: Selector
+        selector:
+          matchLabels:
+            gateway.example.invalid/sroster: allowed
+  - name: https
+    protocol: HTTPS
+    port: 443
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - kind: Secret
+        name: services-tls
+    allowedRoutes:
+      namespaces:
+        from: Selector
+        selector:
+          matchLabels:
+            gateway.example.invalid/services: allowed
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: services-https-redirect
+  namespace: services-network
+spec:
+  parentRefs:
+  - name: services
+    sectionName: http
+  hostnames:
+  - music.example.invalid
+  - phbot.example.invalid
+  - upload.example.invalid
+  - home.example.invalid
+  rules:
+  - filters:
+    - type: RequestRedirect
+      requestRedirect:
+        scheme: https
+        statusCode: 301

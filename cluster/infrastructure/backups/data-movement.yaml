@@ -1,0 +1,77 @@
+# Daily CSI snapshots exported to B2 by Velero's data mover. Velero picks the
+# labelled ceph-block-snapshot class; the generic VeleroScheduleBackupStale rule
+# in ../velero/velero.yaml watches every schedule.
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: observability-history
+  namespace: velero-v2
+spec:
+  paused: false
+  schedule: 45 3 * * *
+  useOwnerReferencesInBackup: false
+  template:
+    storageLocation: default
+    ttl: 720h
+    excludedResources:
+    - secrets
+    includedNamespaces:
+    - services-observability
+    snapshotVolumes: true
+    snapshotMoveData: true
+    defaultVolumesToFsBackup: false
+    itemOperationTimeout: 4h
+---
+# Volumes opt in with backup.example.invalid/volume-snapshot=true.
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: volume-snapshots
+  namespace: velero-v2
+spec:
+  paused: false
+  schedule: 15 4 * * *
+  useOwnerReferencesInBackup: false
+  template:
+    storageLocation: default
+    ttl: 720h
+    includedNamespaces:
+    - home-automation
+    - media
+    - sroster
+    includedResources:
+    - persistentvolumeclaims
+    - persistentvolumes
+    labelSelector:
+      matchLabels:
+        backup.example.invalid/volume-snapshot: "true"
+    snapshotVolumes: true
+    snapshotMoveData: true
+    defaultVolumesToFsBackup: false
+    itemOperationTimeout: 4h
+---
+# Dedicated to Harbor so PostgreSQL and Distribution use the same backup ID.
+# See README.md for the application-level write lock and qualification steps.
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: harbor-state
+  namespace: velero-v2
+spec:
+  schedule: 35 4 * * *
+  useOwnerReferencesInBackup: false
+  template:
+    storageLocation: default
+    ttl: 720h
+    includedNamespaces:
+    - harbor
+    includedResources:
+    - persistentvolumeclaims
+    - persistentvolumes
+    labelSelector:
+      matchLabels:
+        backup.example.invalid/harbor-state: "true"
+    snapshotVolumes: true
+    snapshotMoveData: true
+    defaultVolumesToFsBackup: false
+    itemOperationTimeout: 4h

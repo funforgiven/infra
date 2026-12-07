@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: harbor-restore-modifiers
+  namespace: velero-v2
+data:
+  resource-modifiers.yaml: |
+    version: v1
+    resourceModifierRules:
+    - conditions:
+        groupResource: persistentvolumeclaims
+        namespaces: [harbor]
+      patches:
+      - operation: add
+        path: /spec/volumeName
+        value: ''
+      - operation: remove
+        path: /spec/volumeName
+      - operation: add
+        path: /spec/storageClassName
+        value: automation-restore

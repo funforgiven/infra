@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../gateway
+nameSuffix: -writer
+labels:
+- pairs:
+    backup.example.invalid/endpoint: writer
+  includeSelectors: true
+patches:
+- target:
+    kind: DaemonSet
+    name: zitadel-archive
+  patch: |-
+    - op: test
+      path: /spec/template/spec/containers/0/args/7
+      value: --dir-cache-time
+    - op: test
+      path: /spec/template/spec/containers/0/args/8
+      value: 2s
+    - op: replace
+      path: /spec/template/spec/containers/0/args/8
+      value: 60s

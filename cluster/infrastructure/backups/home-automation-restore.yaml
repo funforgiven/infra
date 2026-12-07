@@ -1,0 +1,192 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: automation-restore
+provisioner: rook-ceph.rbd.csi.ceph.com
+parameters:
+  clusterID: rook-ceph
+  pool: services
+  imageFormat: '2'
+  imageFeatures: layering
+  csi.storage.k8s.io/provisioner-secret-name: rook-csi-rbd-provisioner
+  csi.storage.k8s.io/provisioner-secret-namespace: rook-ceph
+  csi.storage.k8s.io/controller-expand-secret-name: rook-csi-rbd-provisioner
+  csi.storage.k8s.io/controller-expand-secret-namespace: rook-ceph
+  csi.storage.k8s.io/node-stage-secret-name: rook-csi-rbd-node
+  csi.storage.k8s.io/node-stage-secret-namespace: rook-ceph
+  csi.storage.k8s.io/fstype: ext4
+allowVolumeExpansion: false
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all
+  namespace: home-automation-restore
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: home-automation-restore
+  namespace: backup-qualification
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: home-automation-restore
+  namespace: home-automation-restore
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  resourceNames:
+  - home-assistant-0
+  - openthread-border-router-0
+  verbs:
+  - get
+  - delete
+- apiGroups:
+  - ''
+  resources:
+  - persistentvolumeclaims
+  resourceNames:
+  - automation-backups
+  - automation-state
+  - thread-backups
+  - thread-state
+  verbs:
+  - get
+  - delete
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: home-automation-restore
+  namespace: home-automation-restore
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: home-automation-restore
+subjects:
+- kind: ServiceAccount
+  name: home-automation-restore
+  namespace: backup-qualification
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: home-automation-restore
+  namespace: backup-qualification
+  labels:
+    monitoring.example.invalid/dedicated-job-alerts: "true"
+spec:
+  schedule: 30 5 2 * *
+  timeZone: UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 4500
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: home-automation-restore
+        spec:
+          serviceAccountName: home-automation-restore
+          automountServiceAccountToken: true
+          restartPolicy: Never
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+          - name: qualify
+            image: docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4
+            command:
+            - python
+            - /bootstrap/qualify-home-automation.py
+            env:
+            - name: JOB_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['batch.kubernetes.io/job-name']
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1000
+              runAsGroup: 1000
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                - ALL
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 250m
+                memory: 128Mi
+            volumeMounts:
+            - name: bootstrap
+              mountPath: /bootstrap
+              readOnly: true
+          volumes:
+          - name: bootstrap
+            configMap:
+              name: automation-restore-controller
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: home-automation-restore
+  namespace: backup-qualification
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: home-automation-restore
+  ingressDeny:
+  - {}
+  egress:
+  - toEntities:
+    - kube-apiserver
+    toPorts:
+    - ports:
+      - port: '6443'
+        protocol: TCP
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: home-automation-restore
+  namespace: backup-qualification
+spec:
+  groups:
+  - name: home-automation-restore
+    rules:
+    - alert: HomeAutomationRestoreStale
+      expr: time() - kube_cronjob_status_last_successful_time{namespace="backup-qualification",cronjob="home-automation-restore"}
+        > 3456000 or absent(kube_cronjob_status_last_successful_time{namespace="backup-qualification",cronjob="home-automation-restore"})
+      for: 1h
+      labels:
+        severity: critical
+      annotations:
+        summary: No isolated home automation restore has succeeded within 40 days.
+    - alert: HomeAutomationRestoreFailed
+      expr: kube_job_status_failed{namespace="backup-qualification",job_name=~"home-automation-restore-.*"}
+        > 0
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: The automation restore qualification failed.
