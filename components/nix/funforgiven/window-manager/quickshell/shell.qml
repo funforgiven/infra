@@ -6,6 +6,7 @@ import Quickshell.Io
 import "."
 import "bar" as Bar
 import "camera" as Camera
+import "clipboard" as Clipboard
 import "dock" as Dock
 import "idle" as Idle
 import "launcher" as Launcher
@@ -24,6 +25,37 @@ ShellRoot {
     readonly property var audioActions: Services.AudioActions
     readonly property var launcherController: Launcher.Launcher
     readonly property var polkitOverlay: Polkit.PolkitOverlay
+
+    IpcHandler {
+        target: "clipboard"
+
+        function open(): void {
+            if (!clipboard.opened)
+                clipboard.openAt(null, null, 56);
+        }
+
+        function close(): void {
+            if (clipboard.opened)
+                clipboard.dismiss();
+        }
+
+        function toggle(): void {
+            clipboard.toggleAt(null, null, 56);
+        }
+
+        function isVisible(): bool {
+            return clipboard.visible;
+        }
+
+        function snapshot(): string {
+            return JSON.stringify({
+                count: Services.ClipboardService.items.length,
+                loading: Services.ClipboardService.loading,
+                busy: Services.ClipboardService.busy,
+                error: Services.ClipboardService.error
+            });
+        }
+    }
 
     IpcHandler {
         target: "camera"
@@ -143,6 +175,7 @@ ShellRoot {
                     playbackStreams: playbackStreams,
                     channels: channels
                 },
+                clipboardVisible: clipboard.visible,
                 mixerVisible: mixer.visible,
                 launcher: {
                     opened: root.launcherController.opened,
@@ -163,11 +196,16 @@ ShellRoot {
     }
 
     Bar.Bar {
+        onClipboardRequested: (anchorItem, screen, topInset) => clipboard.toggleAt(anchorItem, screen, topInset)
         onMixerRequested: (anchorItem, screen, topInset) => mixer.toggleAt(anchorItem, screen, topInset)
         onCameraRequested: (anchorItem, screen, topInset) => camera.toggleAt(anchorItem, screen, topInset)
     }
 
     Dock.Dock {}
+
+    Clipboard.ClipboardPopup {
+        id: clipboard
+    }
 
     Mixer.MixerPopup {
         id: mixer

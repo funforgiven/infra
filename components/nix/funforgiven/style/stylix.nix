@@ -232,6 +232,8 @@
       };
 
     home.gui.stylix.targets = {
+      bat.enable = true;
+      btop.enable = true;
       fish.enable = true;
       firefox = {
         enable = true;
@@ -239,6 +241,7 @@
         colorTheme.enable = true;
       };
       foot.enable = true;
+      fzf.enable = true;
       gtk.enable = true;
       lazygit.enable = true;
       niri.enable = true;

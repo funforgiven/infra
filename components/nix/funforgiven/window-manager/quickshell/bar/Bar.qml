@@ -10,6 +10,7 @@ import "../services" as Services
 Scope {
     id: root
 
+    signal clipboardRequested(var anchorItem, var screen, real topInset)
     signal mixerRequested(var anchorItem, var screen, real topInset)
     signal cameraRequested(var anchorItem, var screen, real topInset)
 
@@ -93,12 +94,23 @@ Scope {
                         height: parent.height
                         spacing: 2
 
+                        ClipboardButton {
+                            id: clipboardButton
+
+                            height: parent.height
+                            width: implicitWidth
+                            groupPosition: "start"
+                            checked: Services.PopupCoordinator.activeKind === "clipboard" && Services.PopupCoordinator.activeScreen === barWindow.screen
+                            tooltipSuppressed: checked
+                            onRequested: root.clipboardRequested(clipboardButton, barWindow.screen, barWindow.height)
+                        }
+
                         MixerButton {
                             id: mixerButton
 
                             height: parent.height
                             width: implicitWidth
-                            groupPosition: "start"
+                            groupPosition: "middle"
                             checked: Services.PopupCoordinator.activeKind === "mixer" && Services.PopupCoordinator.activeScreen === barWindow.screen
                             tooltipSuppressed: checked
                             onRequested: {

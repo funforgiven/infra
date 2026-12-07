@@ -34,6 +34,29 @@
     in
     {
       checks = lib.mkIf (system == hostModel.system) {
+        clipboard-controller =
+          pkgs.runCommandLocal "clipboard-controller-tests"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+            }
+            ''
+              export PYTHONDONTWRITEBYTECODE=1
+              python -m unittest discover -s ${../funforgiven/window-manager/clipboard} -v
+              touch "$out"
+            '';
+        qt-theme-contract =
+          pkgs.runCommandLocal "qt-theme-contract"
+            {
+              nativeBuildInputs = [ pkgs.nodejs ];
+            }
+            ''
+              set -euo pipefail
+              node ${../funforgiven/style/QtThemeContract.mjs} \
+                ${materialPalette} \
+                ${homeConfig.xdg.configFile."qt6ct/colors/MaterialYou.conf".source} \
+                ${homeConfig.xdg.dataFile."color-schemes/MaterialYou.colors".source}
+              touch "$out"
+            '';
         obsbot-controller =
           pkgs.runCommandLocal "obsbot-controller-tests"
             {

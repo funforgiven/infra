@@ -224,6 +224,21 @@
               fi
 
               qs ipc --pid "$qs_pid" call launcher open >/dev/null
+              qs ipc --pid "$qs_pid" call clipboard open >/dev/null
+              clipboard_state="$(qs ipc --pid "$qs_pid" call clipboard isVisible)"
+              launcher_state="$(qs ipc --pid "$qs_pid" call launcher isVisible)"
+              if [[ "$clipboard_state" != true ]] || [[ "$launcher_state" != false ]]; then
+                echo "Clipboard popup did not take ownership; clipboard=$clipboard_state launcher=$launcher_state" >&2
+                exit 1
+              fi
+              qs ipc --pid "$qs_pid" call clipboard snapshot >/dev/null
+              qs ipc --pid "$qs_pid" call clipboard close >/dev/null
+              if [[ "$(qs ipc --pid "$qs_pid" call clipboard isVisible)" != false ]]; then
+                echo "Clipboard popup failed to close through IPC" >&2
+                exit 1
+              fi
+
+              qs ipc --pid "$qs_pid" call launcher open >/dev/null
               qs ipc --pid "$qs_pid" call camera open >/dev/null
               camera_state="$(qs ipc --pid "$qs_pid" call camera isVisible)"
               launcher_state="$(qs ipc --pid "$qs_pid" call launcher isVisible)"

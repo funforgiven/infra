@@ -1,8 +1,9 @@
 # Quickshell desktop shell
 
 This directory contains the repository-owned Niri shell: per-output bars,
-workspace and window controls, tray menus, a dock and launcher, the audio mixer,
-the OBSBOT camera popup, session actions, and the black idle overlay.
+workspace and window controls, tray menus, a dock and launcher, the clipboard
+history popup, the audio mixer, the OBSBOT camera popup, session actions, and
+the black idle overlay.
 
 Quickshell runs as a UWSM graphical-session service. Application launches go
 through `uwsm-app`, and Niri remains the source of workspace, window, focus, and
@@ -28,6 +29,8 @@ Build the shell checks and the complete desktop before activation:
 
 ```sh
 nix build \
+  .#checks.x86_64-linux.clipboard-controller \
+  .#checks.x86_64-linux.qt-theme-contract \
   .#checks.x86_64-linux.funforgiven-shell-qml \
   .#checks.x86_64-linux.quickshell-qml-interactions \
   .#checks.x86_64-linux.quickshell-niri-state \

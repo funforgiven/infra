@@ -247,6 +247,7 @@ in
             readonly property int dockHeight: 72
             readonly property string audioController: ${qmlString (lib.getExe' audioControllerPackage "funforgiven-audioctl")}
             readonly property string cameraController: ${qmlString (lib.getExe config.dendritic.cameraControllerPackage)}
+            readonly property string clipboardController: ${qmlString (lib.getExe config.dendritic.clipboardControllerPackage)}
             readonly property string appLauncher: ${qmlString (lib.getExe' pkgs.uwsm "uwsm-app")}
             readonly property var wineIconCommand: ${builtins.toJSON wineIconCommand}
             readonly property string uwsm: ${qmlString (lib.getExe pkgs.uwsm)}

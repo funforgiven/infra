@@ -9,8 +9,21 @@ _: {
     let
       kdePortalPluginPath = lib.makeSearchPath "lib/qt-6/plugins" [
         pkgs.kdePackages.plasma-integration
-        pkgs.qt6Packages.qtstyleplugin-kvantum
+        pkgs.kdePackages.breeze
       ];
+      applicationsMenu = ''
+        <!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+          "http://www.freedesktop.org/standards/menu-spec/menu-spec.dtd">
+        <Menu>
+          <Name>Applications</Name>
+          <DefaultAppDirs/>
+          <DefaultDirectoryDirs/>
+          <DefaultMergeDirs/>
+          <Include>
+            <All/>
+          </Include>
+        </Menu>
+      '';
     in
     {
       programs.fuse.enable = true;
@@ -56,18 +69,10 @@ _: {
         ];
       };
 
-      environment.etc."xdg/menus/applications.menu".text = ''
-        <!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
-          "http://www.freedesktop.org/standards/menu-spec/menu-1.0.dtd">
-        <Menu>
-          <Name>Applications</Name>
-          <DefaultAppDirs/>
-          <DefaultDirectoryDirs/>
-          <DefaultMergeDirs/>
-          <Include>
-            <All/>
-          </Include>
-        </Menu>
-      '';
+      environment.etc = {
+        "xdg/menus/applications.menu".text = applicationsMenu;
+        # UWSM exports XDG_MENU_PREFIX=niri-, which kservice checks first.
+        "xdg/menus/niri-applications.menu".text = applicationsMenu;
+      };
     };
 }

@@ -1,4 +1,4 @@
-{ inputs, ... }:
+_:
 let
   qtEnvironment = {
     QT_AUTO_SCREEN_SCALE_FACTOR = "1";
@@ -147,7 +147,7 @@ in
       kdeColorSchemeSettings = {
         KDE = {
           contrast = 4;
-          widgetStyle = "kvantum";
+          widgetStyle = "breeze";
         };
         General = {
           ColorScheme = schemeId;
@@ -214,6 +214,13 @@ in
         };
       };
       kdeGlobalsSettings = kdeColorSchemeSettings // {
+        KDE = kdeColorSchemeSettings.KDE // {
+          SingleClick = false;
+        };
+        General = kdeColorSchemeSettings.General // {
+          TerminalApplication = "foot";
+          TerminalService = "foot.desktop";
+        };
         "Colors:Header" = kdeColorSchemeSettings."Colors:Header" // {
           Inactive = inactiveHeader;
         };
@@ -225,58 +232,13 @@ in
         ${lib.generators.toKeyValue { } inactiveHeader}
       '';
 
-      upstreamKvantumTemplate = builtins.readFile (inputs.stylix + "/modules/qt/kvconfig.mustache");
-      upstreamItemView = ''
-        [ItemView]
-        inherits=PanelButtonCommand
-        frame.element=itemview
-        interior.element=itemview
-        frame=true
-        interior=true
-        text.iconspacing=3
-        text.press.color=#{{base05-hex}}
-        text.toggle.color=#{{base05-hex}}
-      '';
-      materialItemView = ''
-        [ItemView]
-        inherits=PanelButtonCommand
-        frame.element=itemview
-        interior.element=itemview
-        frame=true
-        interior=true
-        text.iconspacing=3
-        text.press.color=#{{base00-hex}}
-        text.toggle.color=#{{base00-hex}}
-      '';
-      kvantumTemplate = pkgs.writeText "material-you-kvantum.kvconfig.mustache" (
-        assert lib.assertMsg (lib.hasInfix upstreamItemView upstreamKvantumTemplate)
-          "The pinned Stylix Kvantum ItemView template changed; review the Material contrast override.";
-        builtins.replaceStrings [ upstreamItemView ] [ materialItemView ] upstreamKvantumTemplate
-      );
-      kvantumConfig = config.lib.stylix.colors {
-        template = kvantumTemplate;
-        extension = ".kvconfig";
-      };
-      kvantumSvgTemplate = pkgs.writeText "material-you-kvantum.svg.mustache" (
-        builtins.readFile (inputs.stylix + "/modules/qt/kvantum.svg.mustache")
-      );
-      kvantumSvg = config.lib.stylix.colors {
-        template = kvantumSvgTemplate;
-        extension = ".svg";
-      };
-      kvantumTheme = pkgs.runCommandLocal "material-you-kvantum" { } ''
-        directory="$out/share/Kvantum/${schemeId}"
-        mkdir --parents "$directory"
-        cp ${kvantumConfig} "$directory/${schemeId}.kvconfig"
-        cp ${kvantumSvg} "$directory/${schemeId}.svg"
-      '';
       qtctSettings = palettePath: {
         Appearance = {
           color_scheme_path = palettePath;
           custom_palette = true;
           icon_theme = config.stylix.icons.dark;
           standard_dialogs = "xdgdesktopportal";
-          style = "kvantum";
+          style = "Breeze";
         };
         Fonts = {
           fixed = ''"${config.stylix.fonts.monospace.name},${toString config.stylix.fonts.sizes.applications}"'';
@@ -299,17 +261,13 @@ in
         style = {
           name = null;
           package = [
-            pkgs.libsForQt5.qtstyleplugin-kvantum
-            pkgs.qt6Packages.qtstyleplugin-kvantum
+            pkgs.kdePackages.breeze
+            pkgs.kdePackages.breeze.qt5
+            pkgs.kdePackages.qqc2-desktop-style
           ];
         };
         qt5ctSettings = qtctSettings qt5ctPalettePath;
         qt6ctSettings = qtctSettings qt6ctPalettePath;
-        kvantum = {
-          enable = true;
-          settings.General.theme = schemeId;
-          themes = [ kvantumTheme ];
-        };
         kde.settings.kdeglobals = kdeGlobalsSettings;
       };
 
@@ -323,6 +281,10 @@ in
         {
           assertion = !config.stylix.targets.qt.enable;
           message = "Qt theming must be configured only by the Material Qt module.";
+        }
+        {
+          assertion = !config.qt.kvantum.enable;
+          message = "Kvantum must remain disabled; Qt applications use the managed Breeze style.";
         }
         {
           assertion = config.qt.style.name == null;
@@ -343,12 +305,28 @@ in
           message = "Both qtct generations must consume their managed Material You palette.";
         }
         {
+          assertion =
+            config.qt.qt5ctSettings.Appearance.style == "Breeze"
+            && config.qt.qt6ctSettings.Appearance.style == "Breeze";
+          message = "Both qtct generations must select the managed Breeze widget style.";
+        }
+        {
           assertion = config.qt.kde.settings.kdeglobals.UiSettings.ColorScheme == schemeId;
           message = "Dolphin and other KDE applications must select the managed Material You KColorScheme.";
         }
         {
-          assertion = config.qt.kde.settings.kdeglobals.KDE.widgetStyle == "kvantum";
-          message = "KDE applications and the KDE portal must use the managed Kvantum widget style.";
+          assertion = config.qt.kde.settings.kdeglobals.KDE.widgetStyle == "breeze";
+          message = "KDE applications and the KDE portal must use the managed Breeze widget style.";
+        }
+        {
+          assertion = !config.qt.kde.settings.kdeglobals.KDE.SingleClick;
+          message = "KDE applications must preserve the KDE 6 double-click activation default.";
+        }
+        {
+          assertion =
+            config.qt.kde.settings.kdeglobals.General.TerminalApplication == "foot"
+            && config.qt.kde.settings.kdeglobals.General.TerminalService == "foot.desktop";
+          message = "KDE applications must open external terminals in foot.";
         }
         {
           assertion = config.qt.kde.settings.kdeglobals.Icons.Theme == config.stylix.icons.dark;

@@ -1,6 +1,7 @@
 module FunforgivenShell.Bar
 Bar 1.0 Bar.qml
 CameraButton 1.0 CameraButton.qml
+ClipboardButton 1.0 ClipboardButton.qml
 Clock 1.0 Clock.qml
 MixerButton 1.0 MixerButton.qml
 NiriStatus 1.0 NiriStatus.qml

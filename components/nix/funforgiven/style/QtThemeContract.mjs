@@ -1,8 +1,8 @@
 import fs from "node:fs";
 
-const [materialPath, qtctPath, kdePath, kvantumConfigPath, kvantumSvgPath] = process.argv.slice(2);
-if (!kvantumSvgPath) {
-    throw new Error("usage: QtThemeContract.mjs MATERIAL QTCT KDE KVCONFIG KVSVG");
+const [materialPath, qtctPath, kdePath] = process.argv.slice(2);
+if (!kdePath) {
+    throw new Error("usage: QtThemeContract.mjs MATERIAL QTCT KDE");
 }
 
 const materialDocument = JSON.parse(fs.readFileSync(materialPath, "utf8"));
@@ -10,8 +10,6 @@ const material = Object.fromEntries(Object.entries(materialDocument.colors)
     .map(([name, variants]) => [name, variants.dark.toLowerCase()]));
 const qtct = parseIni(fs.readFileSync(qtctPath, "utf8"));
 const kde = parseIni(fs.readFileSync(kdePath, "utf8"));
-const kvantum = parseIni(fs.readFileSync(kvantumConfigPath, "utf8"));
-const kvantumSvg = fs.readFileSync(kvantumSvgPath, "utf8");
 const failures = [];
 
 function parseIni(source) {
@@ -99,6 +97,8 @@ const kdeMappings = [
     ["Colors:View", "BackgroundNormal", "surface"],
     ["Colors:Window", "ForegroundNormal", "on_surface"],
     ["Colors:Window", "BackgroundNormal", "surface"],
+    ["Colors:Tooltip", "ForegroundNormal", "on_surface"],
+    ["Colors:Tooltip", "BackgroundNormal", "surface_container_high"],
     ["Colors:Header][Inactive", "ForegroundNormal", "on_surface"],
     ["Colors:Header][Inactive", "BackgroundNormal", "surface"],
     ["Colors:Selection", "ForegroundNormal", "on_primary"],
@@ -107,21 +107,11 @@ const kdeMappings = [
 for (const [section, key, role] of kdeMappings)
     expect(kde[section]?.[key], csv(material[role]), `KColorScheme ${section}/${key}`);
 
+expect(kde.KDE?.widgetStyle, "breeze", "KColorScheme KDE/widgetStyle");
+
 expectContrast(material.on_surface, material.surface, "KColorScheme View text/background");
+expectContrast(material.on_surface, material.surface_container_high, "KColorScheme Tooltip text/background");
 expectContrast(material.on_primary, material.primary, "KColorScheme selected text/background");
-
-expect(kvantum.ItemView?.["text.press.color"], material.surface, "Kvantum pressed ItemView text");
-expect(kvantum.ItemView?.["text.toggle.color"], material.surface, "Kvantum toggled ItemView text");
-
-for (const state of ["pressed", "toggled"]) {
-    const match = kvantumSvg.match(new RegExp(`id="itemview-${state}"[^>]*style="[^"]*fill:(#[0-9a-fA-F]{6})`));
-    if (!match) {
-        failures.push(`Kvantum ${state} ItemView fill is missing`);
-        continue;
-    }
-    expect(match[1], material.on_surface_variant, `Kvantum ${state} ItemView fill`);
-    expectContrast(material.surface, match[1], `Kvantum ${state} ItemView text/fill`);
-}
 
 if (failures.length > 0)
     throw new Error(failures.join("\n"));

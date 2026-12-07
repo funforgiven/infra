@@ -92,6 +92,17 @@ _: {
         }
         {
           matches = [
+            {
+              app-id = "^(io\\.github\\.Qalculate\\.qalculate-qt|qalculate-qt)$";
+            }
+            {
+              app-id = "^com\\.gabm\\.satty$";
+            }
+          ];
+          open-floating = true;
+        }
+        {
+          matches = [
             { app-id = "^steam_app_.*"; }
             { app-id = "^gamescope$"; }
             # Wine's Wayland driver uses the executable name as the app ID.
