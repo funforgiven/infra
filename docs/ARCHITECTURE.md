@@ -74,7 +74,6 @@ separate static macvlan address and firewall.
 
 Pod CIDR is `10.244.0.0/16`; application reverse proxies trust that range. UniFi probes use its `.127` services NIC.
 
-Envoy's mail-admin connection leaves through a cluster node's management
-address. RouterOS and the AWS mail host's WireGuard/nginx allowlists therefore
-authorize exactly the three inventoried node IPs to backend TCP 8080. The HTTPS
-gateway admits only trusted LAN/admin VPN clients.
+The GCP mail VM binds its administration listener to loopback. Administrators
+reach it through an IAP SSH tunnel with OS Login. The core-router disables the
+retired AWS mail peer's public key. [GCP mail administration](../components/homelab/services/mail-gcp/README.md)
