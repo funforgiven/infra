@@ -23,7 +23,7 @@ _: {
         config = {
           vo = "gpu-next";
           gpu-api = "vulkan";
-          gpu-context = "wayland";
+          gpu-context = "waylandvk";
           hwdec = "auto-safe";
 
           # uosc renders the on-screen controls and borderless chrome.
