@@ -226,7 +226,7 @@ not backed up. A restored cache starts empty and repopulates on demand; it must
 never be treated as application data or a recovery source.
 
 Test a recovery point through the
-[isolated media restore procedure](../../infrastructure/backups/README.md#isolated-media-restore).
+[isolated media restore procedure](../../infrastructure/velero/schedules/README.md#isolated-media-restore).
 Keep the restored namespace deny-all and do not allow a restored Muse pod to
 connect with the production token: two active sessions would compete for one
 bot identity. Verify the restored `/data/recovery/db.sqlite` read-only with

@@ -380,7 +380,7 @@ class NetworkInventoryTests(unittest.TestCase):
         )
         active_comments = {rule["comment"] for rule in self.router["routeros_access_rules"]}
         self.assertTrue(active_comments.isdisjoint(rule["comment"] for rule in retired["grants"]))
-        dns = json.loads((ROOT / "ops/credentials/mail-dns-inputs.json").read_text())
+        dns = json.loads((ROOT / "tofu/dns/mail-dns-inputs.json").read_text())
         self.assertTrue(dns["mail_admin_via_iap"])
 
     def test_mail_gateway_restricts_the_archived_backend_when_configured(self) -> None:

@@ -6,7 +6,7 @@ in
   perSystem =
     { pkgs, system, ... }:
     let
-      quickshellSource = ../users/funforgiven/window-manager/quickshell;
+      quickshellSource = ./quickshell;
     in
     {
       checks = lib.mkIf (system == hostSystem) {

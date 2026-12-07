@@ -75,9 +75,6 @@
       reconcileServicesResend =
         reconcilerApplication "reconcile-services-resend" ../../ops/activation/reconcile_services_resend.py
           [ ];
-      awsMailCredentials =
-        reconcilerApplication "aws-mail-credentials" ../../ops/activation/aws_mail_credentials.py
-          [ pkgs.awscli2 ];
       enrollServiceHostSecrets = pkgs.writeShellApplication {
         name = "enroll-service-host-secrets";
         runtimeInputs = [
@@ -131,11 +128,6 @@
         meta.description = "Create or rotate Stalwart's Resend API key";
       };
 
-      apps.aws-mail-credentials = {
-        program = "${awsMailCredentials}/bin/aws-mail-credentials";
-        meta.description = "Enroll AWS mail credentials or copy the Resend key to AWS Secrets Manager";
-      };
-
       packages = {
         enroll-service-host-secrets = enrollServiceHostSecrets;
         enroll-services-credential = enrollServicesCredential;
@@ -145,7 +137,6 @@
         rotate-mail-backup-writer = rotateMailBackupWriter;
         reconcile-services-telegram = reconcileServicesTelegram;
         reconcile-services-resend = reconcileServicesResend;
-        aws-mail-credentials = awsMailCredentials;
       };
 
       checks.services-activation-contract =

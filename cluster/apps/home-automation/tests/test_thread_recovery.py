@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / 'cluster/apps/home-automation'
-spec = importlib.util.spec_from_file_location('thread_recovery', SOURCE / 'thread-recovery.py')
+spec = importlib.util.spec_from_file_location('thread_recovery', SOURCE / 'scripts/thread-recovery.py')
 recovery = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recovery)
 

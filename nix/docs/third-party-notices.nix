@@ -135,7 +135,7 @@
     - Used for: camera popup and bar icons, with explicit white SVG strokes for Qt.
 
     ```text
-    ${builtins.readFile ../users/funforgiven/window-manager/quickshell/camera/icons/LICENSE}
+    ${builtins.readFile ../workstation/window-manager/quickshell/camera/icons/LICENSE}
     ```
   '';
 

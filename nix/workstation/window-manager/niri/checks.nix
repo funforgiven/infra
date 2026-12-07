@@ -3,7 +3,7 @@
   perSystem =
     { pkgs, system, ... }:
     let
-      source = ../users/funforgiven/window-manager/niri;
+      source = ./.;
     in
     {
       checks = lib.mkIf (system == config.dendritic.hosts.workstation.system) {

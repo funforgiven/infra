@@ -13,34 +13,34 @@ configMapGenerator:
 - name: automation-bootstrap
   namespace: home-automation
   files:
-  - bootstrap.py
-  - install-onecta.py
-  - onecta-application-credentials.py
-  - backup.py
-  - run-service.sh
-  - start-zigbee.sh
-  - configuration.yaml
-  - zigbee-configuration.yaml
-  - mosquitto.conf
-  - mosquitto.acl
-  - mosquitto-nuki.acl
-  - iot-firewall.nft
-  - thread-firewall.nft
-  - thread-backup.sh
-  - thread-ready.sh
-  - thread-recovery.py
+  - scripts/bootstrap.py
+  - scripts/install-onecta.py
+  - scripts/onecta-application-credentials.py
+  - scripts/backup.py
+  - scripts/run-service.sh
+  - scripts/start-zigbee.sh
+  - config/configuration.yaml
+  - config/zigbee-configuration.yaml
+  - config/mosquitto.conf
+  - config/mosquitto.acl
+  - config/mosquitto-nuki.acl
+  - config/iot-firewall.nft
+  - config/thread-firewall.nft
+  - scripts/thread-backup.sh
+  - scripts/thread-ready.sh
+  - scripts/thread-recovery.py
 - name: automation-radios
   namespace: home-automation
   envs:
-  - radios.env
+  - config/radios.env
 - name: automation-thread
   namespace: home-automation
   envs:
-  - thread.env
+  - config/thread.env
 - name: automation-recovery-tools
   namespace: home-automation-restore
   options:
     disableNameSuffixHash: true
   files:
-  - backup.py
-  - thread-recovery.py
+  - scripts/backup.py
+  - scripts/thread-recovery.py

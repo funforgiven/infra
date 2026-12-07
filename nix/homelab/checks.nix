@@ -72,7 +72,7 @@
               for folder in \
                 ops/validation \
                 ops/tools \
-                ops/mail-aws \
+                ops/mail-gcp \
                 network \
                 cluster/apps/valheim \
                 cluster/apps/home-automation \

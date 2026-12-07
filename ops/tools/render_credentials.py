@@ -83,7 +83,7 @@ def render(root,outputs=None):
     for app,prefix in [("factorio","FACTORIO_"),("valheim","VALHEIM_")]:
         update(f"cluster/apps/{app}/runtime.sops.yaml",[secret(app+"-runtime","games",{k:v for k,v in runtime.items() if k.startswith(prefix)})])
     cloud = "[default]\naws_access_key_id="+runtime["B2_APPLICATION_KEY_ID"]+"\naws_secret_access_key="+runtime["B2_APPLICATION_KEY"]+"\n"
-    velero_dir = "cluster/infrastructure/velero/"
+    velero_dir = "cluster/infrastructure/velero/controller/"
     update(velero_dir+"credentials.sops.yaml",[secret("velero-object-storage","velero",{"cloud":cloud})])
     protected_storage = secret("velero-object-storage","velero-v2",{"cloud":cloud})
     protected_storage["metadata"]["labels"] = {"velero.io/exclude-from-backup": "true"}

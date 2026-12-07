@@ -6,7 +6,7 @@ Velero writes homelab backups to the private
 different prefixes and credentials.
 
 Flux applies this controller after observability and before the backup
-policy. The dependency order is declared in [`../../waves/stages.yaml`](../../waves/stages.yaml).
+policy. The dependency order is declared in [`../../../waves/stages.yaml`](../../../waves/stages.yaml).
 
 ## Storage and credentials
 
@@ -17,12 +17,12 @@ Concrete runtime objects are SOPS-encrypted in this stage:
 
 Refresh these from reviewed local enrollment inputs with
 `render-cluster-credentials`. Follow the
-[credential procedure](../../../ops/credentials/README.md); do not create a new
+[credential procedure](../../../../ops/credentials/README.md); do not create a new
 repository, and keep the separate restore credentials outside the cluster.
 
 Velero uses Kopia filesystem backups with a node agent on every node. Two
 schedules also export CSI snapshot data to B2. The namespaces require privileged
-access to kubelet host paths. See the [backup schedules](../backups/README.md#schedules).
+access to kubelet host paths. See the [backup schedules](../schedules/README.md#schedules).
 
 The B2 bucket uses server-side encryption and a 30-day lifecycle for hidden
 versions under this prefix. Object Lock is disabled. The Velero key can list,
@@ -70,7 +70,7 @@ have a Ready node-agent pod. A BackupRepository appears after the first
 filesystem backup.
 
 On-demand backup, inspection, and restore commands are in the
-[backup and restore runbook](../backups/README.md).
+[backup and restore runbook](../schedules/README.md).
 
 ## Alerts
 

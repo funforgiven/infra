@@ -51,7 +51,7 @@ contain a firmware-readable FAT filesystem and removable EFI boot path.
 
 Flux Kustomizations use semantic folders, `dependsOn` and readiness checks.
 The recovery overlay holds stateful applications until their data is restored.
-Off-cluster DNS, identity configuration, AWS mail infrastructure and NetBird
+Off-cluster DNS, identity configuration, GCP mail infrastructure and NetBird
 policy are OpenTofu roots run from the workstation; there is no in-cluster
 OpenTofu operator.
 

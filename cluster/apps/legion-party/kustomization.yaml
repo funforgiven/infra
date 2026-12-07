@@ -7,4 +7,4 @@ resources:
 configMapGenerator:
 - name: legion-dashboard
   namespace: games
-  files: [server.py, index.html, app.js, style.css, PartyStats.py]
+  files: [src/server.py, src/index.html, src/app.js, src/style.css, src/PartyStats.py]

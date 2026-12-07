@@ -67,7 +67,9 @@ def main():
         )
     )["data"]
     payload = {
-        "plugin": encoded(Path(__file__).with_name("PartyStats.py").read_bytes()),
+        "plugin": encoded(
+            (Path(__file__).resolve().parents[1] / "src/PartyStats.py").read_bytes()
+        ),
         "curl": encoded(curl),
         "endpoint": api.rstrip("/")
         + "/api/v1/namespaces/games/services/legion-ingest:http/proxy/v1/report",

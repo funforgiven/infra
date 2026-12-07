@@ -70,10 +70,13 @@
         done
         ln -s ${pipewireConfigRoot}/pipewire.conf.d "$out/share/pipewire/pipewire.conf.d"
       '';
-      integrationScript = ../workstation/audio-channels/tests/integration.sh;
-      audioctlInterruptTest = ../workstation/audio-channels/tests/audioctl-interrupt.test.sh;
-      audioctlTest = ../workstation/audio-channels/tests/audioctl.test.sh;
-      graphContract = ../workstation/audio-channels/tests/graph-contract.mjs;
+      integrationScript = ./tests/integration.sh;
+      audioctlInterruptTest = ./tests/audioctl-interrupt.test.sh;
+      audioctlTest = ./tests/audioctl.test.sh;
+      graphContract = ./tests/graph-contract.mjs;
+      host = config.dendritic.hosts.workstation;
+      username = config.users.${host.user}.username;
+      home = config.flake.homeConfigurations."${username}@workstation".config;
     in
     {
       checks = lib.mkIf (system == config.dendritic.hosts.workstation.system) {
@@ -260,6 +263,13 @@
             ''
               bash ${integrationScript}
             '';
+
+        audio-midi = pkgs.runCommandLocal "audio-midi-check" { } ''
+          ${pkgs.python3}/bin/python3 ${./tests/midi-router.test.py} \
+            ${./midi-router.py}
+          ${lib.getExe home.dendritic.audioMidiPackage} --help > /dev/null
+          touch "$out"
+        '';
       };
     };
 }

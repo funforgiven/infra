@@ -33,11 +33,11 @@ The signed-in phBot user owns the installation. Obtain upstream curl-for-Windows
 For console enrollment, generate a temporary hybrid age identity as the target Windows user (`age-keygen -pq -o publisher-enroll.agekey`) in an ACL-protected directory. Take only its public recipient to the operator workstation. On the workstation run the helper against the intended Kubernetes context.
 
 ```sh
-python install-publisher.py --age-recipient "$PUBLIC_PQ_RECIPIENT" \
+python scripts/install-publisher.py --age-recipient "$PUBLIC_PQ_RECIPIENT" \
   --output publisher-enroll.age --curl-exe /path/to/curl.exe --phbot-dir 'C:\phBot'
 ```
 
-Deliver the encrypted envelope and the signed repository copy of `install-publisher.ps1` on read-only media. Independently compare the printed envelope digest and the installer digest from the trusted checkout at the physical console. In cmd.exe, decrypt directly into the installer under the same Windows user. Use the actual identity and media paths. After acceptance, delete the temporary recipient identity and its envelope.
+Deliver the encrypted envelope and the signed repository copy of `scripts/install-publisher.ps1` on read-only media. Independently compare the printed envelope digest and the installer digest from the trusted checkout at the physical console. In cmd.exe, decrypt directly into the installer under the same Windows user. Use the actual identity and media paths. After acceptance, delete the temporary recipient identity and its envelope.
 
 ```bat
 age.exe -d -i "%LOCALAPPDATA%\phBotPartyStats\publisher-enroll.agekey" E:\publisher-enroll.age | powershell.exe -NoProfile -NonInteractive -File E:\install-publisher.ps1

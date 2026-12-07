@@ -34,49 +34,6 @@
     in
     {
       checks = lib.mkIf (system == hostModel.system) {
-        clipboard-controller =
-          pkgs.runCommandLocal "clipboard-controller-tests"
-            {
-              nativeBuildInputs = [ pkgs.python3 ];
-            }
-            ''
-              export PYTHONDONTWRITEBYTECODE=1
-              python -m unittest discover -s ${../users/funforgiven/window-manager/clipboard} -v
-              touch "$out"
-            '';
-        qt-theme-contract =
-          pkgs.runCommandLocal "qt-theme-contract"
-            {
-              nativeBuildInputs = [ pkgs.nodejs ];
-            }
-            ''
-              set -euo pipefail
-              node ${../users/funforgiven/style/QtThemeContract.mjs} \
-                ${materialPalette} \
-                ${homeConfig.xdg.configFile."qt6ct/colors/MaterialYou.conf".source} \
-                ${homeConfig.xdg.dataFile."color-schemes/MaterialYou.colors".source}
-              touch "$out"
-            '';
-        obsbot-controller =
-          pkgs.runCommandLocal "obsbot-controller-tests"
-            {
-              nativeBuildInputs = [ pkgs.python3 ];
-            }
-            ''
-              export PYTHONDONTWRITEBYTECODE=1
-              python -m unittest discover -s ${../workstation/obsbot} -v
-              touch "$out"
-            '';
-        desk-presence-reader =
-          pkgs.runCommandLocal "desk-presence-reader-tests"
-            {
-              nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.websocket-client ])) ];
-            }
-            ''
-              export PYTHONDONTWRITEBYTECODE=1
-              python -m unittest discover -s ${../users/funforgiven/window-manager/desk-presence} -v
-              touch "$out"
-            '';
         quickshell-theme-contrast =
           pkgs.runCommandLocal "quickshell-theme-contrast"
             {

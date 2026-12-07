@@ -9,7 +9,7 @@ import unittest
 
 import jsonschema
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'validation'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import helm_values_schema as schemas
 
 

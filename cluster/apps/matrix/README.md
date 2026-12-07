@@ -62,7 +62,7 @@ history; members keep their Element recovery keys and device backups.
 The monthly isolated restore controller restores PVCs and inert verifier Pods
 into the deny-all `matrix-restore` namespace, restores both logical databases
 into disposable PostgreSQL, checks queue integrity and decrypts the recovered
-canary. See the [backup policy](../../infrastructure/backups/README.md). This
+canary. See the [backup policy](../../infrastructure/velero/schedules/README.md). This
 checks the recovery data; browser SSO, push and a complete live restore are
 separate checks.
 

@@ -1,7 +1,7 @@
 # External providers
 
 These OpenTofu roots run from the workstation: `identity` (ZITADEL), `dns`
-(Cloudflare), `netbird` (NetBird policy) and `mail-aws` (the paused AWS mail recovery infrastructure).
+(Cloudflare), and `netbird` (NetBird policy).
 Their state lives in `secrets/workstation/current-provider-state.sops.yaml`, encrypted to
 the personal and offline recovery age identities. Never start from an empty
 state; the resources already exist.

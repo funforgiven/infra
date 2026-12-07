@@ -33,7 +33,7 @@ Each project has a separate publisher with repository pull and push permissions.
 From the repository's Linux development shell with an enrolled SOPS identity, run the publisher with an application name, a new tag and either an OCI image layout or a Docker image archive.
 
 ```sh
-ops/tools/publish-image.py matrix release-20261207 /path/to/image.tar
+ops/tools/publish_image.py matrix release-20261207 /path/to/image.tar
 ```
 
 The other application names are `sroster-api` and `sroster-web`. The command fetches the manifest back and prints the digest-qualified image name. Pin that digest in the workload and its recovery manifests.

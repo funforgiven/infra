@@ -16,7 +16,7 @@ and mute buttons for channel control. Application controls and the microphone
 panel remain available. The bar opens audio routing without displaying a
 software volume percentage as the hardware level.
 
-The camera button opens [Tiny 3 controls](../../../../workstation/obsbot/README.md). Camera
+The camera button opens [Tiny 3 controls](../../obsbot/README.md). Camera
 image settings and framing presets persist in the user's state directory.
 
 ## Automated checks

@@ -19,7 +19,7 @@ import jsonpatch
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / 'cluster/apps/home-automation'
-spec = importlib.util.spec_from_file_location('automation_backup', SOURCE / 'backup.py')
+spec = importlib.util.spec_from_file_location('automation_backup', SOURCE / 'scripts/backup.py')
 backup = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(backup)
 
@@ -141,7 +141,7 @@ class VolumeSelectionTests(unittest.TestCase):
                                            ('thread.yaml', 'openthread-border-router-0', 'thread')]:
             documents = list(yaml.safe_load_all((SOURCE / filename).read_text()))
             original = next(item for item in documents if item['kind'] == 'StatefulSet')['spec']['template']
-            modifiers = list(yaml.safe_load_all((SOURCE.parent.parent / 'infrastructure/backups/velero-access/base/home-automation-restore.yaml').read_text()))
+            modifiers = list(yaml.safe_load_all((SOURCE.parent.parent / 'infrastructure/velero/schedules/velero-access/base/home-automation-restore.yaml').read_text()))
             rules = yaml.safe_load(modifiers[0]['data']['resource-modifiers.yaml'])['resourceModifierRules']
             rule = next(r for r in rules if r['conditions'].get('resourceNameRegex') == f'^{pod_name}$')
             operations = []
@@ -181,7 +181,7 @@ class VolumeSelectionTests(unittest.TestCase):
                 self.assertFalse(any(c.get('securityContext', {}).get('privileged') for c in restored['spec']['containers']))
 
     def test_restore_claims_never_keep_production_volume_bindings(self):
-        documents = list(yaml.safe_load_all((SOURCE.parent.parent / 'infrastructure/backups/velero-access/base/home-automation-restore.yaml').read_text()))
+        documents = list(yaml.safe_load_all((SOURCE.parent.parent / 'infrastructure/velero/schedules/velero-access/base/home-automation-restore.yaml').read_text()))
         rules = yaml.safe_load(documents[0]['data']['resource-modifiers.yaml'])['resourceModifierRules']
         rule = next(item for item in rules if item['conditions']['groupResource'] == 'persistentvolumeclaims')
         for name in ('automation-state', 'automation-backups', 'thread-state', 'thread-backups'):
@@ -205,7 +205,7 @@ class SupervisorTests(unittest.TestCase):
             control = Path(temporary)
             child = control / 'child.py'
             child.write_text('import signal,time,sys\nsignal.signal(signal.SIGTERM,lambda *_:sys.exit(0))\nwhile True: time.sleep(0.1)\n')
-            process = subprocess.Popen(['sh', str(SOURCE / 'run-service.sh'), 'test', sys.executable, str(child)], env={**os.environ, 'CONTROL_DIRECTORY': str(control)})
+            process = subprocess.Popen(['sh', str(SOURCE / 'scripts/run-service.sh'), 'test', sys.executable, str(child)], env={**os.environ, 'CONTROL_DIRECTORY': str(control)})
             try:
                 def wait_for(predicate):
                     deadline = time.monotonic() + 8

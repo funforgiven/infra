@@ -8,7 +8,7 @@ RBAC and resource changes are expressed through local Kustomize configuration.
 
 | Local infrastructure file | Upstream source | Source SHA-256 | Local SHA-256 |
 | --- | --- | --- | --- |
-| `metallb/vendor/install.yaml` | [metallb-native.yaml](https://raw.githubusercontent.com/metallb/metallb/v0.16.1/config/manifests/metallb-native.yaml) | `bf25feebb7582ca7df845efd52ffbc2960d6cbf4cfc972f47fded9f788b67f0b` | `bf25feebb7582ca7df845efd52ffbc2960d6cbf4cfc972f47fded9f788b67f0b` |
+| `metallb/install/vendor/install.yaml` | [metallb-native.yaml](https://raw.githubusercontent.com/metallb/metallb/v0.16.1/config/manifests/metallb-native.yaml) | `bf25feebb7582ca7df845efd52ffbc2960d6cbf4cfc972f47fded9f788b67f0b` | `bf25feebb7582ca7df845efd52ffbc2960d6cbf4cfc972f47fded9f788b67f0b` |
 | `multus/vendor/multus.yaml` | [multus-daemonset-thick.yml](https://raw.githubusercontent.com/k8snetworkplumbingwg/multus-cni/v4.3.1/deployments/multus-daemonset-thick.yml) | `24fb29530b760d28126bba76bd91fac8fd74100b53d9fc65943c223e3a82be30` | `24fb29530b760d28126bba76bd91fac8fd74100b53d9fc65943c223e3a82be30` |
 | `kubevirt/vendor/operator.yaml` | [kubevirt-operator.yaml](https://github.com/kubevirt/kubevirt/releases/download/v1.9.0/kubevirt-operator.yaml) | `f11307caafc3c23ffedf9887d8beb5a4419e2694da242fa68f63d1ec820de2e0` | `f11307caafc3c23ffedf9887d8beb5a4419e2694da242fa68f63d1ec820de2e0` |
 | `kubevirt/kubevirt.yaml` | [kubevirt-cr.yaml](https://github.com/kubevirt/kubevirt/releases/download/v1.9.0/kubevirt-cr.yaml) | `43106136dbce3312bdbfdeae612aacafc6c12da518d233f90645b4685d84a2af` | `c47d09494887ac735dc95ba164a459b6408df855201ecc48c331adc9f9d4f22d` |

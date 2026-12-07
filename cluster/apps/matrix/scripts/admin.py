@@ -648,7 +648,7 @@ def publish(args):
     published = run(
         [
             sys.executable,
-            "ops/tools/publish-image.py",
+            "ops/tools/publish_image.py",
             "matrix", tag, str(args.image),
         ]
     ).decode().strip()

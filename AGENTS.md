@@ -3,7 +3,7 @@
 ## Docs and validation
 
 - Read `README.md`, `docs/ARCHITECTURE.md`, `secrets/README.md`, and the nearest local `README.md` before changing a subsystem.
-- Run `nix fmt` and the matching validation checks from `README.md` (plus any relevant subsystem check under `nix/repo/`) for touched areas.
+- Run `nix fmt` and the matching validation checks from `README.md` (plus any co-located subsystem checks under `nix/`) for touched areas.
 
 ## Nix and generated files
 

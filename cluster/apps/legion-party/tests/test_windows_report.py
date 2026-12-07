@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-PLUGIN = Path(__file__).resolve().parents[1] / "PartyStats.py"
+PLUGIN = Path(__file__).resolve().parents[1] / "src/PartyStats.py"
 
 
 class WindowsReportTest(unittest.TestCase):

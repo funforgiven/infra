@@ -39,7 +39,7 @@ class PublishImageTests(unittest.TestCase):
             ):
                 admin.publish(argparse.Namespace(image=Path("result")))
             invoke.assert_called_once_with([
-                sys.executable, "ops/tools/publish-image.py",
+                sys.executable, "ops/tools/publish_image.py",
                 "matrix", "1.0.0", "result",
             ])
             self.assertEqual([i["digest"] for i in yaml.safe_load(kfile.read_text())["images"]], [published, backup])

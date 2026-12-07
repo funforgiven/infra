@@ -17,7 +17,7 @@ _: {
           pkgs.libnotify
         ];
         text = ''
-          exec ${python}/bin/python3 ${../../workstation/audio-channels/midi-router.py} "$@"
+          exec ${python}/bin/python3 ${./midi-router.py} "$@"
         '';
       };
     in
