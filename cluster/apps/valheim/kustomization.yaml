@@ -9,11 +9,11 @@ configMapGenerator:
 - name: valheim-bootstrap
   namespace: games
   files:
-  - install.sh
-  - prepare-identity.sh
-  - start.sh
-  - start-game.sh
-  - ready.py
-  - backup.sh
-  - verify-backup.sh
+  - scripts/install.sh
+  - scripts/prepare-identity.sh
+  - scripts/start.sh
+  - scripts/start-game.sh
+  - scripts/ready.py
+  - scripts/backup.sh
+  - scripts/verify-backup.sh
   - supervisord.conf

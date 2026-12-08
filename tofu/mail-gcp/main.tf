@@ -45,12 +45,12 @@ locals {
   region = "europe-west1"
   zone   = "europe-west1-b"
   host_files = {
-    "mail-setup"        = file("${path.module}/../../ops/mail-gcp/setup.sh")
-    "mail-configure"    = file("${path.module}/../../ops/mail-gcp/configure.py")
-    "mail-operations"   = file("${path.module}/../../ops/mail-gcp/operations.py")
-    "mail-ssh-recovery" = file("${path.module}/../../ops/mail-gcp/ssh-recovery.sh")
-    "mail-prepare-ssh"  = file("${path.module}/../../ops/mail-gcp/prepare-ssh.sh")
-    "mail-ssh-units"    = file("${path.module}/../../ops/mail-gcp/install-ssh-units.sh")
+    "mail-setup"        = file("${path.module}/../../machines/mail-gcp/setup.sh")
+    "mail-configure"    = file("${path.module}/../../machines/mail-gcp/configure.py")
+    "mail-operations"   = file("${path.module}/../../machines/mail-gcp/operations.py")
+    "mail-ssh-recovery" = file("${path.module}/../../machines/mail-gcp/ssh-recovery.sh")
+    "mail-prepare-ssh"  = file("${path.module}/../../machines/mail-gcp/prepare-ssh.sh")
+    "mail-ssh-units"    = file("${path.module}/../../machines/mail-gcp/install-ssh-units.sh")
   }
 }
 

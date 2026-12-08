@@ -15,7 +15,7 @@ import yaml
 
 
 CONTRACT_PATH = Path(
-    "ops/credentials/runtime-contract.yaml"
+    "ops/contracts/runtime-contract.yaml"
 )
 KEY_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]+$")
 

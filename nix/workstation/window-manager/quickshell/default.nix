@@ -11,9 +11,21 @@ let
       patches = (previous.patches or [ ]) ++ patches;
     });
   globalQuickshellPatches = [
-    ./quickshell/patches/quickshell-0.3-runtime-contracts.patch
+    ./patches/quickshell-0.3-runtime-contracts.patch
   ];
-  polkitQuickshellPatch = ./quickshell/polkit/quickshell-0.3-polkit-conversation.patch;
+  polkitQuickshellPatch = ./polkit/quickshell-0.3-polkit-conversation.patch;
+  shellRuntimeSource = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.difference ./. (
+      lib.fileset.unions [
+        (lib.fileset.fileFilter (file: file.hasExt "nix") ./.)
+        ./patches
+        ./polkit/quickshell-0.3-polkit-conversation.patch
+        ./tests
+        ./wine_window_icon.py
+      ]
+    );
+  };
   thirdPartyNoticesText = config.repository.thirdPartyNotices;
   audioChannels = map (channel: {
     inherit (channel)
@@ -282,7 +294,7 @@ in
 
       shellSource = pkgs.runCommandLocal "${configName}-source" { } ''
         mkdir -p "$out"
-        cp --recursive ${./quickshell}/. "$out/"
+        cp --recursive ${shellRuntimeSource}/. "$out/"
         chmod --recursive u+w "$out"
         mkdir -p "$out/generated"
         install -m 0444 ${themeQml} "$out/generated/Theme.qml"

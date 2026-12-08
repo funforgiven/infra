@@ -16,7 +16,7 @@ from runtime_contract import ContractError, RuntimeContract, repository_root as 
 from sops_credentials import SopsCredentialError, SopsCredentialStore
 
 
-RESEND_CONTRACT_PATH = Path("ops/credentials/resend-sending-keys.yaml")
+RESEND_CONTRACT_PATH = Path("ops/contracts/resend-sending-keys.yaml")
 API_BASE = "https://api.resend.com"
 
 

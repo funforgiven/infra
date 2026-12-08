@@ -15,7 +15,7 @@ class RecipientPolicyError(Exception):
 
 DATA_REGEX = "^(data|stringData)$"
 HOST_RUNTIME_MANIFESTS = {
-    f"ops/credentials/host-runtime/{name}.sops.yaml"
+    f"secrets/homelab/host-runtime/{name}.sops.yaml"
     for name in ("backups", "generated", "unifi")
 }
 FIELD_SELECTORS = (
@@ -102,7 +102,7 @@ def verify(root):
         policies.append((re.compile(rule["path_regex"]), recipients, rule))
 
     paths = set()
-    for subtree in ("cluster", "nix/hosts/cluster", "ops/credentials"):
+    for subtree in ("cluster", "nix/hosts/cluster"):
         directory = root / subtree
         if directory.is_dir():
             paths.update(directory.rglob("*.sops.yaml"))

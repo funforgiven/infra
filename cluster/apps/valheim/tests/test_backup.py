@@ -9,7 +9,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[4]
-SCRIPTS = ROOT / "cluster/apps/valheim"
+SCRIPTS = ROOT / "cluster/apps/valheim/scripts"
 
 
 class ValheimBackupTests(unittest.TestCase):

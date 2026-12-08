@@ -28,7 +28,7 @@ from runtime_contract import ContractError, RuntimeContract, repository_root as 
 from sops_credentials import SopsCredentialError, SopsCredentialStore
 
 
-BACKUP_CONTRACT_PATH = Path("ops/credentials/backup-destination.yaml")
+BACKUP_CONTRACT_PATH = Path("ops/contracts/backup-destination.yaml")
 AUTHORIZE_URL = "https://api.backblazeb2.com/b2api/v4/b2_authorize_account"
 REQUIRED_CAPABILITIES = frozenset(
     {

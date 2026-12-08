@@ -99,16 +99,16 @@ kubeconfig; its kubeconfig lives only in memory.
    keys and a local bootstrap credential, keeping existing keys on rerun.
 2. Run `nix run .#render-cluster-credentials`. It writes `server/backup.sops.yaml`
    from the same B2 writer as Velero (region from
-   `ops/credentials/backup-destination.yaml`), used only inside
+   `ops/contracts/backup-destination.yaml`), used only inside
    its `services/kubernetes/` prefix.
    NetBird uses the auxiliary `plugins/netbird/postgresql/` child prefix accepted
    by Velero's storage layout; an arbitrary top-level child makes Velero reject
    the entire backup location. It does not use AWS mail credentials.
 3. Reconcile the identity provider, controllers, database and server. Verify
    PostgreSQL and the first Barman backup before enrolling devices. Write the
-   NetBird OIDC client into `ops/credentials/netbird-policy/identity.sops.yaml`
+   NetBird OIDC client into `secrets/homelab/netbird-policy/identity.sops.yaml`
    with `render-cluster-credentials --identity-outputs-stdin` (see the
-   [credentials README](../../../ops/credentials/README.md)).
+   [credentials README](../../../ops/contracts/README.md)).
 4. Run `nix run .#matrix-access -- cluster -- kubectl -n netbird port-forward service/netbird-server 18080:8080`.
    In another terminal, run `nix run .#netbird-admin -- bootstrap`. It binds the
    bootstrap account to `netbird.selfhosted` before enabling SSO, closes the

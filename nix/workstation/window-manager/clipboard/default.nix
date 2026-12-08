@@ -16,7 +16,7 @@ _: {
           WL_PASTE_BIN = lib.getExe' pkgs.wl-clipboard "wl-paste";
         };
         text = ''
-          exec ${lib.getExe pkgs.python3} ${./clipboard/controller.py} "$@"
+          exec ${lib.getExe pkgs.python3} ${./controller.py} "$@"
         '';
       };
 

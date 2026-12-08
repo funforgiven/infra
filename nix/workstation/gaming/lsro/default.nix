@@ -205,7 +205,7 @@ _: {
         buildPhase = ''
           mkdir -p "$out/bin"
           $CC -std=c11 -Wall -Wextra -Werror -Os -static -municode \
-            ${./lsro/lsro-paste.c} -o "$out/bin/lsro-paste.exe" -luser32
+            ${./lsro-paste.c} -o "$out/bin/lsro-paste.exe" -luser32
         '';
       };
       paste = pkgs.writeShellApplication {

@@ -76,4 +76,4 @@ Pod CIDR is `10.244.0.0/16`; application reverse proxies trust that range. UniFi
 
 The GCP mail VM binds its administration listener to loopback. Administrators
 reach it through an IAP SSH tunnel with OS Login. The core-router disables the
-retired AWS mail peer's public key. [GCP mail administration](../ops/mail-gcp/README.md)
+retired AWS mail peer's public key. [GCP mail administration](../machines/mail-gcp/README.md)

@@ -18,12 +18,19 @@ _: {
   home.gui =
     { lib, pkgs, ... }:
     let
+      obsbotSource = lib.fileset.toSource {
+        root = ./.;
+        fileset = lib.fileset.unions [
+          ./controller.py
+          ./transport.py
+        ];
+      };
       controller = pkgs.writeShellApplication {
         name = "obsbot-control";
         runtimeInputs = [ pkgs.python3 ];
         text = ''
           export PYTHONDONTWRITEBYTECODE=1
-          exec python3 ${./obsbot}/controller.py "$@"
+          exec python3 ${obsbotSource}/controller.py "$@"
         '';
       };
     in

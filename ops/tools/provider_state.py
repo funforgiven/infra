@@ -21,7 +21,7 @@ def read_state(snapshot,provider):
     return state
 
 def current_snapshot():
-    return Path("secrets/workstation/current-provider-state.sops.yaml")
+    return Path("secrets/homelab/current-provider-state.sops.yaml")
 
 def outputs(provider):
     return read_state(decrypt(current_snapshot())[0],provider).get("outputs",{})

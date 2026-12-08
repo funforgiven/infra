@@ -43,7 +43,7 @@ class CredentialRefresh(unittest.TestCase):
         self.assertEqual(config["secrets"], mas["secrets"])
         self.assertEqual(config["upstream_oauth2"]["providers"][0], mas["upstream_oauth2"]["providers"][0])
         self.assertEqual(config["upstream_oauth2"]["providers"][1]["client_id"], "new-matrix-id")
-        self.assertEqual(written["ops/credentials/netbird-policy/identity.sops.yaml"][0]["stringData"]["extra"], "preserved")
+        self.assertEqual(written["secrets/homelab/netbird-policy/identity.sops.yaml"][0]["stringData"]["extra"], "preserved")
 
     def test_ambiguous_matrix_identity_refuses_rewrite(self):
         outputs = self.outputs()
@@ -73,7 +73,7 @@ class CredentialRefresh(unittest.TestCase):
         with patch.object(credentials, "decrypt", side_effect=decrypt), \
              patch.object(credentials, "save", side_effect=lambda root, path, docs: written.update({path: docs}) or True):
             credentials.render(root)
-        region = yaml.safe_load((root / "ops/credentials/backup-destination.yaml").read_text())["bucket"]["region"]
+        region = yaml.safe_load((root / "ops/contracts/backup-destination.yaml").read_text())["bucket"]["region"]
         backup = written["cluster/apps/netbird/server/backup.sops.yaml"][0]
         self.assertEqual(backup["metadata"], {"name": "netbird-backup", "namespace": "netbird"})
         self.assertEqual(backup["stringData"], {"ACCESS_KEY_ID": "key-id", "ACCESS_SECRET_KEY": "key", "AWS_REGION": region})

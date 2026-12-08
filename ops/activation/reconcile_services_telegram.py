@@ -21,7 +21,7 @@ from runtime_contract import ContractError, RuntimeContract, repository_root as 
 from sops_credentials import SopsCredentialError, SopsCredentialStore
 
 
-TELEGRAM_CONTRACT_PATH = Path("ops/credentials/telegram-bots.yaml")
+TELEGRAM_CONTRACT_PATH = Path("ops/contracts/telegram-bots.yaml")
 
 
 @dataclass(frozen=True)

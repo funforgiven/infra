@@ -48,7 +48,7 @@ def update_identity(root, outputs, update):
 
     # NetBird owns its external identity-provider configuration through the
     # independent ToFu state, not through the server's local config.
-    path = "ops/credentials/netbird-policy/identity.sops.yaml"
+    path = "secrets/homelab/netbird-policy/identity.sops.yaml"
     documents = decrypt(root / path)
     data = values(documents[0])
     data.update({"netbird_client_" + field: current["netbird_client_" + field]
@@ -61,9 +61,9 @@ def update_identity(root, outputs, update):
 def render(root,outputs=None):
     if outputs is not None:
         identity_values(outputs)
-    runtime=values(decrypt(root/"secrets/workstation/service-runtime.sops.yaml")[0])
+    runtime=values(decrypt(root/"secrets/homelab/service-runtime.sops.yaml")[0])
     changed=[]
-    region=yaml.safe_load((root/"ops/credentials/backup-destination.yaml").read_text())["bucket"]["region"]
+    region=yaml.safe_load((root/"ops/contracts/backup-destination.yaml").read_text())["bucket"]["region"]
     hosts_path="nix/hosts/cluster/secrets.sops.yaml"
     hosts=decrypt(root/hosts_path)
     hosts[0]["etcd_backup_environment"]="AWS_ACCESS_KEY_ID="+runtime["B2_APPLICATION_KEY_ID"]+"\nAWS_SECRET_ACCESS_KEY="+runtime["B2_APPLICATION_KEY"]+"\nAWS_DEFAULT_REGION="+region+"\n"

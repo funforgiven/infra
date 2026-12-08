@@ -6,7 +6,10 @@ in
   perSystem =
     { pkgs, system, ... }:
     let
-      quickshellSource = ./quickshell;
+      quickshellSource = lib.fileset.toSource {
+        root = ./.;
+        fileset = lib.fileset.difference ./. (lib.fileset.fileFilter (file: file.hasExt "nix") ./.);
+      };
     in
     {
       checks = lib.mkIf (system == hostSystem) {

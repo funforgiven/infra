@@ -35,7 +35,7 @@ The dedicated Wine build provides
 
 ## World of Warcraft
 
-`nix/workstation/gaming/battle-net.nix` declares the shared UMU/Proton-CachyOS prefix,
+`nix/workstation/gaming/battle-net/default.nix` declares the shared UMU/Proton-CachyOS prefix,
 the `battlenet` and `wow-forever` launchers, and the Forever addon profile.
 `nix/packages/proton-cachyos.nix` pins the official x86_64 SLR
 release and its hash. Installation, Battle.net and WoW Forever all use

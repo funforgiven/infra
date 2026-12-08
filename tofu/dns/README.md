@@ -14,7 +14,7 @@ and changes the apex SPF to `v=spf1 -all`. Private services, Matrix, NetBird,
 DKIM and Resend verification records remain. Incoming mail will be rejected
 while paused; `mail_ipv4_address` may be omitted while paused. On resume,
 enable mail with the new IPv4 address only after the restored host is verified.
-See the [GCP mail runbook](../../ops/mail-gcp/README.md).
+See the [GCP mail runbook](../../machines/mail-gcp/README.md).
 
 The Cloudflare provider discovers the `example.invalid` zone by name. Its token is
 read from `CLOUDFLARE_API_TOKEN` in the private workstation provider environment and is not an
@@ -33,4 +33,4 @@ Before accepting a DNS change, review the complete plan and verify:
 - forward and reverse mail DNS agree before enabling or changing the PTR.
 
 Credential rotation and provider reconciliation are documented in the
-[service operations guide](../../ops/credentials/README.md).
+[service operations guide](../../ops/contracts/README.md).

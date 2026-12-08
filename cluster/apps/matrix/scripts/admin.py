@@ -446,7 +446,7 @@ def configure_alerting(args):
             "token": relay["producers"][host]["token"],
         }
         save_secret(
-            Path("ops/credentials/host-runtime")
+            Path("secrets/homelab/host-runtime")
             / ("matrix-" + host + ".sops.yaml"),
             secret(
                 "matrix-" + host, "matrix", {"config.json": json.dumps(host_config)}
@@ -539,7 +539,7 @@ def activate():
         raise ValueError("publish and pin the image before activation")
     dns = yaml.safe_load(
         Path(
-            "ops/credentials/matrix-dns-inputs.yaml"
+            "tofu/dns/matrix-dns-inputs.yaml"
         ).read_text()
     )
     if not dns["data"]["matrix_wan_ipv4_address"]:
@@ -616,7 +616,7 @@ def retire_telegram():
     if rollout["phase"] != "matrix":
         raise ValueError("switch alert delivery to Matrix first")
     target = Path(
-        "secrets/workstation/service-runtime.sops.yaml"
+        "secrets/homelab/service-runtime.sops.yaml"
     )
     document = load_secret(target)
     for key in ("INFRA_TELEGRAM_BOT_TOKEN", "INFRA_TELEGRAM_CHAT_ID"):
@@ -624,7 +624,7 @@ def retire_telegram():
             document.get(field, {}).pop(key, None)
     save_secret(target, document)
     contract_path = Path(
-        "ops/credentials/runtime-contract.yaml"
+        "ops/contracts/runtime-contract.yaml"
     )
     cm = yaml.safe_load(contract_path.read_text())
     contract = yaml.safe_load(cm["data"]["required-keys.yaml"])
@@ -632,7 +632,7 @@ def retire_telegram():
     contract["provisionedSecrets"].pop("telegram-infrastructure", None)
     cm["data"]["required-keys.yaml"] = yaml.safe_dump(contract, sort_keys=False)
     contract_path.write_text(yaml.safe_dump(cm, sort_keys=False))
-    bots_path = Path("ops/credentials/telegram-bots.yaml")
+    bots_path = Path("ops/contracts/telegram-bots.yaml")
     bots = yaml.safe_load(bots_path.read_text())
     bots["bots"].pop("infrastructure", None)
     bots_path.write_text(yaml.safe_dump(bots, sort_keys=False))
@@ -736,7 +736,7 @@ def main():
         if not ip.is_global:
             raise ValueError("WAN address must be a globally routable IPv4 address")
         path = Path(
-            "ops/credentials/matrix-dns-inputs.yaml"
+            "tofu/dns/matrix-dns-inputs.yaml"
         )
         doc = yaml.safe_load(path.read_text())
         doc["data"]["matrix_wan_ipv4_address"] = str(ip)

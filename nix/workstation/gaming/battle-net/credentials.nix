@@ -9,7 +9,7 @@ _: {
           pkgs.sops
         ];
         text = ''
-          exec ${pkgs.python3}/bin/python3 ${./battle-net/enroll_credentials.py} "$@"
+          exec ${pkgs.python3}/bin/python3 ${./enroll_credentials.py} "$@"
         '';
       };
     in

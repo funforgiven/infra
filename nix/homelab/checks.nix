@@ -1,7 +1,7 @@
 { lib, ... }:
 {
   perSystem =
-    { pkgs, ... }:
+    { pkgs, self', ... }:
     let
       source = lib.fileset.toSource {
         root = ../..;
@@ -68,11 +68,11 @@
           (
             prepare
             + ''
-              python -m compileall -q ops network cluster
+              python -m compileall -q ops network cluster machines
               for folder in \
                 ops/validation \
                 ops/tools \
-                ops/mail-gcp \
+                machines/mail-gcp \
                 network \
                 cluster/apps/valheim \
                 cluster/apps/home-automation \
@@ -107,7 +107,7 @@
             ];
           }
           ''
-            find ${source}/ops ${source}/network ${source}/tofu ${source}/cluster -type f -name '*.sh' -print0 | xargs -0 -r shellcheck
+            find ${source}/ops ${source}/network ${source}/tofu ${source}/cluster ${source}/machines -type f -name '*.sh' -print0 | xargs -0 -r shellcheck
             touch "$out"
           '';
     in
@@ -138,6 +138,10 @@
           {
             name = "shell";
             path = shell;
+          }
+          {
+            name = "activation";
+            path = self'.checks.services-activation-contract;
           }
         ];
       };

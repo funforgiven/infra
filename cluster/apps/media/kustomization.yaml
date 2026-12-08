@@ -32,23 +32,23 @@ configMapGenerator:
 - name: sftpgo-bootstrap
   namespace: media
   files:
-  - render.sh=render-initial-data.sh
+  - render.sh=scripts/render-initial-data.sh
 - name: beets-config
   namespace: media
   files:
   - config.yaml=beets-config.yaml
-  - import.sh=import.sh
-  - verify-lastgenre-offline.py=verify-lastgenre-offline.py
-  - normalize-provider-ids.py=normalize-provider-ids.py
-  - quarantine-live.py=quarantine-live.py
+  - import.sh=scripts/import.sh
+  - verify-lastgenre-offline.py=scripts/verify-lastgenre-offline.py
+  - normalize-provider-ids.py=scripts/normalize-provider-ids.py
+  - quarantine-live.py=scripts/quarantine-live.py
 - name: navidrome-bootstrap
   namespace: media
   files:
-  - reconcile-navidrome-service-account.py=reconcile-navidrome-service-account.py
-  - install-navidrome-plugins.sh=install-navidrome-plugins.sh
-  - configure-navidrome-plugins.sh=configure-navidrome-plugins.sh
+  - reconcile-navidrome-service-account.py=scripts/reconcile-navidrome-service-account.py
+  - install-navidrome-plugins.sh=scripts/install-navidrome-plugins.sh
+  - configure-navidrome-plugins.sh=scripts/configure-navidrome-plugins.sh
 - name: audiomuse-bootstrap
   namespace: media
   files:
-  - reconcile-audiomuse.py=reconcile-audiomuse.py
-  - postgres-backup.sh=postgres-backup.sh
+  - reconcile-audiomuse.py=scripts/reconcile-audiomuse.py
+  - postgres-backup.sh=scripts/postgres-backup.sh

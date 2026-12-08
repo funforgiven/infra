@@ -17,7 +17,7 @@ Concrete runtime objects are SOPS-encrypted in this stage:
 
 Refresh these from reviewed local enrollment inputs with
 `render-cluster-credentials`. Follow the
-[credential procedure](../../../../ops/credentials/README.md); do not create a new
+[credential procedure](../../../../ops/contracts/README.md); do not create a new
 repository, and keep the separate restore credentials outside the cluster.
 
 Velero uses Kopia filesystem backups with a node agent on every node. Two

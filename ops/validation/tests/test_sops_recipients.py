@@ -54,7 +54,7 @@ class SopsPayloadTests(unittest.TestCase):
     def test_manifests_allow_public_metadata_and_require_nested_ciphertext(self):
         select = {"encrypted_regex": DATA_REGEX}
         doc = self.document({"metadata": {"name": "public"}, "data": {"a": [CIPHER, None, "", {}, []]}}, **select)
-        for file in (CLUSTER, "ops/credentials/host-runtime/backups.sops.yaml"):
+        for file in (CLUSTER, "secrets/homelab/host-runtime/backups.sops.yaml"):
             with self.subTest(file=file):
                 path = self.write(file, [doc, doc], select)
                 self.assertEqual(verify(self.root), 1)

@@ -53,12 +53,12 @@ _: {
           pkgs.curl
           pkgs.unzip
         ];
-        text = builtins.readFile ./minecraft/server-prepare.sh;
+        text = builtins.readFile ./server-prepare.sh;
       };
       stopServer = pkgs.writeShellApplication {
         name = "${serviceName}-stop";
         runtimeInputs = [ pkgs.coreutils ];
-        text = builtins.readFile ./minecraft/server-stop.sh;
+        text = builtins.readFile ./server-stop.sh;
       };
 
       prepareCommand = lib.escapeShellArgs [

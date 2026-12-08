@@ -91,9 +91,7 @@ let
       renderName = property: channel: ''
         [${lib.escapeShellArg channel.id}]=${lib.escapeShellArg channel.${property}}
       '';
-      audioctlSource = lib.removePrefix "#!/usr/bin/env bash\n\n" (
-        builtins.readFile ./audio-channels/audioctl.sh
-      );
+      audioctlSource = lib.removePrefix "#!/usr/bin/env bash\n\n" (builtins.readFile ./audioctl.sh);
     in
     pkgs.writeShellApplication {
       name = "funforgiven-audioctl";
@@ -131,7 +129,7 @@ let
       ${lib.concatMapStringsSep "" renderChannel channels}
       }
 
-      ${builtins.readFile ./audio-channels/channel-output-policy.lua}
+      ${builtins.readFile ./channel-output-policy.lua}
     '';
 
   audioDataModule = {

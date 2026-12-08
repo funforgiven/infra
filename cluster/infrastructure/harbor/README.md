@@ -26,7 +26,7 @@ curl --tlsv1.3 --curves X25519 https://harbor.cloud.example.invalid/api/v2.0/pin
 | `matrix` | `matrix/runtime` | Matrix and its restore verifier share the project's pull-only robot. |
 | `sroster` | `sroster/api`, `sroster/web` | The API and web deployments use the Sroster pull-only robot. |
 
-Each project has a separate publisher with repository pull and push permissions. Operator robot credentials are encrypted in `secrets/workstation/harbor-registry.yaml`. Consumer namespaces receive only their own reader. The empty default `library` project is private.
+Each project has a separate publisher with repository pull and push permissions. Operator robot credentials are encrypted in `secrets/homelab/harbor-registry.yaml`. Consumer namespaces receive only their own reader. The empty default `library` project is private.
 
 ## Publish an image
 

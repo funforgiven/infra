@@ -37,7 +37,7 @@ def main():
         "sroster-api": ("sroster", "api"),
         "sroster-web": ("sroster", "web"),
     }[args.application]
-    settings = decrypt_one(ROOT / "secrets/workstation/harbor-registry.yaml")
+    settings = decrypt_one(ROOT / "secrets/homelab/harbor-registry.yaml")
     hostname = settings["registry"]
     if hostname != "harbor.cloud.example.invalid":
         sys.exit("Unexpected publishing destination in registry credentials")

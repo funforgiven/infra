@@ -13,4 +13,4 @@ configMapGenerator:
 - name: automation-restore-controller
   namespace: backup-qualification
   files:
-  - qualify-home-automation.py
+  - scripts/qualify-home-automation.py

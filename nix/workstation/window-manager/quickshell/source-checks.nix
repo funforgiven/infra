@@ -41,7 +41,7 @@
             }
             ''
               set -euo pipefail
-              node ${shellConfig}/tests/ThemeContrast.mjs ${shellConfig} ${materialPalette}
+              node ${./tests/ThemeContrast.mjs} ${shellConfig} ${materialPalette}
               touch "$out"
             '';
         funforgiven-shell-qml =
@@ -140,11 +140,14 @@
               export XDG_RUNTIME_DIR="$TMPDIR/runtime"
               export QT_QPA_PLATFORM=offscreen
               export QT_QUICK_BACKEND=software
-              mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
+              mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$TMPDIR/shell-test"
               chmod 0700 "$XDG_RUNTIME_DIR"
+              ln -s ${shellConfig}/* "$TMPDIR/shell-test/"
+              ln -s ${./tests} "$TMPDIR/shell-test/tests"
 
               ${pkgs.qt6.qtdeclarative}/bin/qmltestrunner \
-                -input ${shellConfig}/tests \
+                -input "$TMPDIR/shell-test/tests" \
+                -import "$TMPDIR/shell-test" \
                 ${pkgs.lib.escapeShellArgs testImportArgs}
               touch "$out"
             '';

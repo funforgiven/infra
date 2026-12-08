@@ -15,7 +15,7 @@ HOST_KEYS = ROOT / "machines/ssh-host-keys.json"
 INTERNAL_DNS = ROOT / "cluster/infrastructure/dns/dns.yaml"
 PLAYBOOK = ROOT / "network/reconcile-routeros.yaml"
 FACTORIO_RENDER_CONFIG = (
-    ROOT / "cluster/apps/factorio/render-config.sh"
+    ROOT / "cluster/apps/factorio/scripts/render-config.sh"
 )
 FACTORIO_WORKLOAD = (
     ROOT / "cluster/apps/factorio/factorio.yaml"

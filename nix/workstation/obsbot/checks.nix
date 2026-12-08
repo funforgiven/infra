@@ -11,7 +11,7 @@
             }
             ''
               export PYTHONDONTWRITEBYTECODE=1
-              python -m unittest discover -s ${./obsbot} -v
+              python -m unittest discover -s ${./.} -v
               touch "$out"
             '';
       };

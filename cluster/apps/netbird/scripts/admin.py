@@ -18,8 +18,8 @@ import restore_check
 from encrypted_inputs import decrypt_one as decrypt, save_one as encrypt, secret
 
 DEPLOYMENT = Path("cluster/apps/netbird")
-POLICY = Path("ops/credentials/netbird-policy")
-BOOTSTRAP = Path("secrets/workstation/netbird-bootstrap.yaml")
+POLICY = Path("secrets/homelab/netbird-policy")
+BOOTSTRAP = Path("secrets/homelab/netbird-bootstrap.yaml")
 
 
 def run(command, data=None):

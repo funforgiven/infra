@@ -9,8 +9,8 @@ configMapGenerator:
 - name: factorio-bootstrap
   namespace: games
   files:
-  - factorio-ready.sh
-  - factorio-save.sh
-  - render-config.sh
-  - start.sh
-  - verify-saves.sh
+  - scripts/factorio-ready.sh
+  - scripts/factorio-save.sh
+  - scripts/render-config.sh
+  - scripts/start.sh
+  - scripts/verify-saves.sh

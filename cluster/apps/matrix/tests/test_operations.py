@@ -76,7 +76,7 @@ class AlertingConfigurationTests(unittest.TestCase):
                 self.assertEqual(values["alertmanagerSpec"]["secrets"], ["matrix-alerting"])
                 credentials = saved[admin.OBSERVABILITY / "alerting-credentials.sops.yaml"]["stringData"]
                 self.assertEqual(credentials, {"alertmanager-token": "alert-token"})
-                host = json.loads(saved[Path("ops/credentials/host-runtime/matrix-node-1.sops.yaml")]["stringData"]["config.json"])
+                host = json.loads(saved[Path("secrets/homelab/host-runtime/matrix-node-1.sops.yaml")]["stringData"]["config.json"])
                 self.assertEqual(host["token"], "host-token")
                 self.assertNotIn("smtp", host)
                 self.assertEqual(json.loads(rollout.read_text()), {"phase": "matrix", "qualified_at": None})

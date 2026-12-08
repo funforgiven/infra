@@ -7,14 +7,14 @@ NetBird) are managed by separate OpenTofu roots run from the workstation.
 
 ## Repository map
 
-- `nix/`: dendritic NixOS/Home Manager modules (`core/`, `hardware/`, `workstation/`, `users/`, `hosts/`, `homelab/`, `packages/`, `docs/`, `repo/`) with co-located subsystem checks.
+- `nix/`: dendritic NixOS/Home Manager modules (`core/`, `hardware/`, `workstation/`, `users/`, `hosts/`, `homelab/`, `packages/`, `repo/`) with co-located subsystem checks.
   - `nix/hosts/cluster/`: physical cluster host inventory (`inventory.json`), declarative mirrored-SATA disko, NixOS networking, K3s and encrypted bootstrap.
 - `cluster/`: Flux dependency graph (`waves/`), infrastructure (`metallb/`, `rook/`, `velero/`, etc.), apps, and disaster-recovery overlay (`recovery/`).
 - `tofu/`: OpenTofu roots and non-secret var-files for identity (ZITADEL), Cloudflare DNS, GCP mail and NetBird.
 - `network/`: RouterOS, Omada and UniFi desired network state (`inventory/`), Ansible/Python reconcilers and runbooks.
-- `machines/`: non-NixOS hosts (`windows/`, `pikvm/`) and shared SSH host-key pins (`ssh-host-keys.json`).
-- `ops/`: validation (`validation/`), credential contracts/enrollments (`credentials/`), activation CLIs (`activation/`), GCP mail ops (`mail-gcp/`) and shared helpers (`tools/`).
-- `secrets/`: SOPS ciphertext organized by lifecycle (`workstation/`, `escrow/`, `archive/`), public keys (`keys/`) and [recovery instructions](secrets/README.md).
+- `machines/`: non-NixOS hosts (`mail-gcp/`, `windows/`, `pikvm/`) and shared SSH host-key pins (`ssh-host-keys.json`).
+- `ops/`: validation (`validation/`), non-secret credential/backup contracts (`contracts/`), activation CLIs (`activation/`), and shared helpers (`tools/`).
+- `secrets/`: SOPS ciphertext organized by consumer and lifecycle (`workstation/`, `homelab/`, `escrow/`, `archive/`), public keys (`keys/`) and [recovery instructions](secrets/README.md).
 - `docs/`: [architecture](docs/ARCHITECTURE.md), [post-quantum audit](docs/post-quantum-audit.md) and [desktop gaming](docs/gaming.md).
 
 `outputs.nix` loads every Nix module below `nix/` (ignoring files prefixed

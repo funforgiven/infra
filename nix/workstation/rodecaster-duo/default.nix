@@ -30,7 +30,7 @@ in
         ucm_dir="$out/share/alsa/ucm2/USB-Audio"
         chmod u+w "$ucm_dir" "$ucm_dir/RODE"
         mkdir -p "$ucm_dir/conf.d" "$ucm_dir/RODE"
-        install -m 0444 ${./rodecaster-duo/Expanded.conf} \
+        install -m 0444 ${./Expanded.conf} \
           "$ucm_dir/RODE/RODECaster-Duo-Expanded.conf"
 
         # Expanded playback with old multitrack, stereo, or new multitrack capture.

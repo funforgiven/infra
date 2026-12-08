@@ -1,6 +1,6 @@
 { lib, ... }:
 let
-  addonLock = builtins.fromJSON (builtins.readFile ./battle-net/addons.lock.json);
+  addonLock = builtins.fromJSON (builtins.readFile ./addons.lock.json);
   addonFolders = lib.concatMap (addon: addon.folders) (builtins.attrValues addonLock.addons);
   mkAddons =
     pkgs:
@@ -169,7 +169,7 @@ in
           fi
 
           if [ "$game" = battlenet ]; then
-            python3 ${./battle-net/prepare_client.py} \
+            python3 ${./prepare_client.py} \
               ${lib.escapeShellArg prefix} ${clientSettings}
           fi
 
