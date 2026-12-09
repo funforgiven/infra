@@ -10,14 +10,6 @@ _: {
         initialGain = 1.0;
       }
       {
-        id = "game";
-        label = "Game";
-        sinkName = "funforgiven.audio.channel.game";
-        bridgeName = "funforgiven.audio.channel.game.output";
-        isDefault = false;
-        initialGain = 1.0;
-      }
-      {
         id = "voice";
         label = "Voice Chat";
         sinkName = "funforgiven.audio.channel.voice";

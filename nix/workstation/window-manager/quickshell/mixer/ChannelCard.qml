@@ -21,8 +21,6 @@ Rectangle {
     readonly property string channelSymbol: {
         if (channel.id === "system")
             return "volume_up";
-        if (channel.id === "game")
-            return "sports_esports";
         if (channel.id === "voice")
             return "headset_mic";
         return "music_note";

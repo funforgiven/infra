@@ -99,8 +99,6 @@ Scope {
     function accentFor(channelId) {
         if (channelId === "system")
             return Shell.Theme.systemAccent;
-        if (channelId === "game")
-            return Shell.Theme.gameAccent;
         if (channelId === "voice")
             return Shell.Theme.voiceAccent;
         return Shell.Theme.musicAccent;

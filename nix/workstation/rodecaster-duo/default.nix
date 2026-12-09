@@ -105,7 +105,6 @@ in
             };
           }
           (endpointRule expandedUsbId "HiFi: Speaker: sink" "System")
-          (endpointRule expandedUsbId "HiFi: Line1: sink" "Game")
           (endpointRule expandedUsbId "HiFi: Line3: sink" "Chat")
           (endpointRule expandedUsbId "HiFi: Line2: sink" "Music")
           (endpointRule expandedUsbId "HiFi: Mic: source" "Chat Capture")

@@ -10,7 +10,6 @@ const AudioSource = 18;
 
 const definitions = [
     channel("system", "System", true),
-    channel("game", "Game", false),
     channel("voice", "Voice Chat", false),
     channel("music", "Music", false)
 ];
@@ -114,8 +113,8 @@ function graphFixture() {
     nodes.push(physical(50, "alsa_output.main"));
     nodes.push(application(70, 7000, "org.example.Player", "Music"));
     nodes.push(application(71, 7001, "org.example.Player", "Effects"));
-    links.push({ sourceId: 70, targetId: 13, usable: true });
-    links.push({ sourceId: 71, targetId: 13, usable: true });
+    links.push({ sourceId: 70, targetId: 12, usable: true });
+    links.push({ sourceId: 71, targetId: 12, usable: true });
     definitions.forEach((definition, index) => {
         links.push({ sourceId: 20 + index, targetId: 50, usable: true });
     });
@@ -262,11 +261,11 @@ test("membership comes only from live link endpoints in either orientation", () 
         () => ({ canonicalId: "player", displayName: "Player", iconPath: "icon" })
     );
 
-    assert.deepEqual(snapshot.channels.map(item => item.id), ["system", "game", "voice", "music"]);
-    assert.equal(snapshot.channels[3].groups.length, 1);
-    assert.equal(snapshot.channels[3].groups[0].count, 2);
-    assert.equal(snapshot.channels[3].groups[0].totalCount, 2);
-    assert.deepEqual(snapshot.channels[3].groups[0].streams.map(stream => stream.id), [70, 71]);
+    assert.deepEqual(snapshot.channels.map(item => item.id), ["system", "voice", "music"]);
+    assert.equal(snapshot.channels[2].groups.length, 1);
+    assert.equal(snapshot.channels[2].groups[0].count, 2);
+    assert.equal(snapshot.channels[2].groups[0].totalCount, 2);
+    assert.deepEqual(snapshot.channels[2].groups[0].streams.map(stream => stream.id), [70, 71]);
     assert.equal(snapshot.channels[0].output.isCycleSafe, true);
     assert.equal(snapshot.channels[0].status.state, "connected");
     assert.equal(snapshot.unroutedGroups.length, 0);
@@ -276,7 +275,7 @@ test("membership comes only from live link endpoints in either orientation", () 
 
 test("duplicate application streams stay identifiable when routed to different channels", () => {
     const fixture = graphFixture();
-    fixture.links = fixture.links.map(link => link.sourceId === 70 && link.targetId === 13
+    fixture.links = fixture.links.map(link => link.sourceId === 70 && link.targetId === 12
         ? { ...link, targetId: 10 }
         : link);
 
@@ -290,7 +289,7 @@ test("duplicate application streams stay identifiable when routed to different c
         () => ({ canonicalId: "player", displayName: "Player", iconPath: "icon" })
     );
     const systemGroup = snapshot.channels[0].groups[0];
-    const musicGroup = snapshot.channels[3].groups[0];
+    const musicGroup = snapshot.channels[2].groups[0];
 
     assert.equal(systemGroup.count, 1);
     assert.equal(musicGroup.count, 1);
@@ -302,7 +301,7 @@ test("duplicate application streams stay identifiable when routed to different c
 test("ambiguous and absent links stay graph-authoritative and appear unrouted", () => {
     const fixture = graphFixture();
     fixture.links.push({ sourceId: 70, targetId: 10, usable: true });
-    fixture.links = fixture.links.filter(link => link.sourceId !== 71 || link.targetId !== 13);
+    fixture.links = fixture.links.filter(link => link.sourceId !== 71 || link.targetId !== 12);
 
     const snapshot = AudioModel.buildSnapshot(
         definitions,
@@ -376,7 +375,7 @@ test("hardware candidates are device-backed and reject virtual/marked/filter nod
 });
 
 test("native ALSA SplitPCM outputs remain selectable without admitting filters", () => {
-    const split = physical(31, "alsa_output.duo.HiFi__Line1__sink");
+    const split = physical(31, "alsa_output.duo.HiFi__Line2__sink");
     Object.assign(split.properties, {
         "node.virtual": false,
         "node.link-group": "loopback-100-19",
@@ -648,7 +647,7 @@ test("snapshot signatures ignore live gain but change with graph membership", ()
     );
     assert.equal(AudioModel.snapshotSignature(before), AudioModel.snapshotSignature(gainOnly));
 
-    fixture.links = fixture.links.map(link => link.sourceId === 70 && link.targetId === 13
+    fixture.links = fixture.links.map(link => link.sourceId === 70 && link.targetId === 12
         ? { ...link, targetId: 11 }
         : link);
     const moved = AudioModel.buildSnapshot(

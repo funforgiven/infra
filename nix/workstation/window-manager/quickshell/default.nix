@@ -128,7 +128,6 @@ in
         symbolicIconWarning = warning;
         symbolicIconDestructive = error;
 
-        gameAccent = mixColor "#8bd450" primaryText 12;
         voiceAccent = mixColor "#5cadff" primaryText 12;
         musicAccent = mixColor "#f279c6" primaryText 12;
       };
@@ -182,7 +181,6 @@ in
             readonly property color successSurface: ${qmlString palette.successSurface}
 
             readonly property color systemAccent: ${qmlString palette.systemAccent}
-            readonly property color gameAccent: ${qmlString palette.gameAccent}
             readonly property color voiceAccent: ${qmlString palette.voiceAccent}
             readonly property color musicAccent: ${qmlString palette.musicAccent}
             readonly property color accentText: ${qmlString palette.accentText}

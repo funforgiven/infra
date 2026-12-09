@@ -98,10 +98,10 @@ class SelectionTests(unittest.TestCase):
         focus = router.Focus(1, "hayase", None, None, frozenset())
         run = Mock(return_value=subprocess.CompletedProcess([], 0, json.dumps(graph), ""))
         with patch.object(router.subprocess, "run", run), patch.object(router, "notify"):
-            result = router.route(focus, "game")
+            result = router.route(focus, "voice")
         self.assertEqual(result["moved"], 1)
         self.assertEqual(run.call_args_list[1].args[0], [
-            "funforgiven-audioctl", "move-stream", "3", "1003", "game",
+            "funforgiven-audioctl", "move-stream", "3", "1003", "voice",
         ])
 
     def test_dry_run_and_no_audio_never_move_a_stream(self):
@@ -118,10 +118,13 @@ class SelectionTests(unittest.TestCase):
 
 
 class MidiTests(unittest.TestCase):
-    def test_four_buttons_and_unrelated_controls(self):
-        self.assertEqual([router.midi_target(message(control=n)) for n in range(102, 106)],
-                         ["system", "game", "voice", "music"])
-        for event in [message(value=0), message(channel=0), message(control=27), message(kind="note_on")]:
+    def test_three_buttons_and_unrelated_controls(self):
+        self.assertEqual([router.midi_target(message(control=n)) for n in (102, 104, 105)],
+                         ["system", "voice", "music"])
+        for event in [
+            message(control=103), message(value=0), message(channel=0),
+            message(control=27), message(kind="note_on"),
+        ]:
             self.assertIsNone(router.midi_target(event))
 
     def test_port_reconnect_uses_name_and_rejects_other_devices_or_ambiguity(self):

@@ -49,22 +49,23 @@ test("derives group and individual payloads from the rendered stream records", (
 
 test("rejects the authoritative source channel and unavailable targets", () => {
     assert.equal(DragModel.canDrop(payload("music"), "music", true), false);
-    assert.equal(DragModel.canDrop(payload("music"), "game", false), false);
-    assert.equal(DragModel.canDrop(payload("music"), "game", true), true);
+    assert.equal(DragModel.canDrop(payload("music"), "voice", false), false);
+    assert.equal(DragModel.canDrop(payload("music"), "voice", true), true);
     assert.equal(DragModel.canDrop(payload(""), "system", true), true);
 });
 
 test("keyboard routing finds the next available non-current channel", () => {
     const definitions = [
         { id: "system" },
-        { id: "game" },
         { id: "voice" },
         { id: "music" }
     ];
     const available = id => id !== "voice";
 
-    assert.equal(DragModel.adjacentChannelId(definitions, "system", 1, available), "game");
-    assert.equal(DragModel.adjacentChannelId(definitions, "game", 1, available), "music");
+    assert.equal(DragModel.adjacentChannelId(definitions, "system", 1, () => true), "voice");
+    assert.equal(DragModel.adjacentChannelId(definitions, "voice", 1, () => true), "music");
+    assert.equal(DragModel.adjacentChannelId(definitions, "system", 1, available), "music");
+    assert.equal(DragModel.adjacentChannelId(definitions, "music", 1, available), "system");
     assert.equal(DragModel.adjacentChannelId(definitions, "system", -1, available), "music");
     assert.equal(DragModel.adjacentChannelId(definitions, "", 1, available), "system");
     assert.equal(DragModel.adjacentChannelId(definitions, "", -1, available), "music");

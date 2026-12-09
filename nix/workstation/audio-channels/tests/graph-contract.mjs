@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const channelIds = ["system", "game", "voice", "music"];
+const channelIds = ["system", "voice", "music"];
 const channelNodePrefix = "funforgiven.audio.channel.";
 const maxGlobalId = 4294967294;
 const maxRouteDevice = 2147483647;

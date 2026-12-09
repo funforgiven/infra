@@ -9,12 +9,14 @@ Quickshell runs as a UWSM graphical-session service. Application launches go
 through `uwsm-app`, and Niri remains the source of workspace, window, focus, and
 output state. PipeWire and WirePlumber remain the source of audio state.
 
-The mixer routes applications to System, Game, Voice Chat, and Music on the
-RØDECaster Duo. Playback channel cards show their saved hardware destination
-without an output selector, gain slider, or mute button; use the Duo's faders
-and mute buttons for channel control. Application controls and the microphone
-panel remain available. The bar opens audio routing without displaying a
-software volume percentage as the hardware level.
+The mixer routes applications to System, Voice Chat, and Music on the
+RØDECaster Duo, alongside the Microphone panel so the four cards match the
+Duo's four physical faders (Mic 1, System, Voice Chat, Music). Playback channel
+cards show their saved hardware destination without an output selector, gain
+slider, or mute button; use the Duo's faders and mute buttons for channel
+control. Application controls and the microphone panel remain available. The
+bar opens audio routing without displaying a software volume percentage as the
+hardware level.
 
 The camera button opens [Tiny 3 controls](../../obsbot/README.md). Camera
 image settings and framing presets persist in the user's state directory.

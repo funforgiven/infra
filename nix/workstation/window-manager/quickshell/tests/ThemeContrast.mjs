@@ -105,7 +105,7 @@ const textRoles = ["primaryText", "secondaryText", "tertiaryText", "errorText", 
 const surfaces = ["baseSurface", "elevatedSurface", "raisedSurface"];
 const tonalLadder = [...surfaces, "hoverSurface", "pressedSurface"];
 const semantics = ["error", "warning", "success"];
-const channelAccents = ["systemAccent", "gameAccent", "voiceAccent", "musicAccent"];
+const channelAccents = ["systemAccent", "voiceAccent", "musicAccent"];
 const accents = [...semantics, ...channelAccents];
 const supportingColors = [
     "selectedSurface",
@@ -363,7 +363,7 @@ function qmlFiles(directory) {
     });
 }
 
-const unsafeTextColor = /\b(?:Shell\.Theme\.(?:error|warning|success|systemAccent|gameAccent|voiceAccent|musicAccent)|root\.accent)\b/;
+const unsafeTextColor = /\b(?:Shell\.Theme\.(?:error|warning|success|systemAccent|voiceAccent|musicAccent)|root\.accent)\b/;
 for (const file of qmlFiles(shellRoot)) {
     const source = fs.readFileSync(file, "utf8");
     const textBlock = /\bText\s*\{/g;

@@ -1,8 +1,9 @@
 # Audio channels
 
-This component provides four logical playback channels—System, Game, Voice
-Chat, and Music—on top of PipeWire and WirePlumber. Applications connect to a
-logical sink; WirePlumber routes each channel bridge to one physical output.
+This component provides three logical playback channels—System, Voice Chat, and
+Music—on top of PipeWire and WirePlumber. Applications (including games) connect
+to a logical sink; WirePlumber routes each channel bridge to one physical
+output.
 
 ## Behavior
 
@@ -78,8 +79,8 @@ state as channel recovery.
 
 The `rodecaster-duo` feature on `workstation` supports standard and expanded USB 1
 playback. Standard mode (`19f7:0050`) uses Pro Audio to expose Main and Chat.
-**Expanded mode uses a custom ALSA UCM HiFi profile** to expose System, Game,
-Chat, and Music as separate stereo hardware outputs. PipeWire's native SplitPCM
+**Expanded mode uses a custom ALSA UCM HiFi profile** to expose System, Chat,
+and Music as separate stereo hardware outputs. PipeWire's native SplitPCM
 support sends each stream to its own USB channel pair; no RØDE driver is needed
 for this Linux setup.
 
@@ -93,34 +94,36 @@ USB 1 Input → Expanded** on the Duo. USB 1 Output can remain stereo for gaming
 and calls; enable multitrack output only when individual recording tracks are
 needed. Changing USB modes reconnects the audio device.
 
-The four logical channels use these saved physical outputs. Quickshell shows
-the destination as a read-only label and keeps application-to-channel routing;
-channel volume and mute are controlled on the Duo. The channel output selectors,
-software gain sliders, and mute buttons are omitted from the shell.
+The three logical playback channels use these saved physical outputs. Quickshell
+shows the destination as a read-only label and keeps application-to-channel
+routing; channel volume and mute are controlled on the Duo. The channel output
+selectors, software gain sliders, and mute buttons are omitted from the shell.
 
-| Logical channel | PipeWire physical output | Duo fader assignment |
-| --- | --- | --- |
-| System | RØDECaster Duo System | USB 1 / System |
-| Game | RØDECaster Duo Game | Game |
-| Voice Chat | RØDECaster Duo Chat | USB 1 Chat |
-| Music | RØDECaster Duo Music | Music |
+| Duo fader | Logical channel / source | PipeWire device | Duo fader assignment |
+| --- | --- | --- | --- |
+| 1 | Microphone | RØDECaster Duo Chat Capture (input) | Mic 1 |
+| 2 | System (incl. games) | RØDECaster Duo System | USB 1 / System |
+| 3 | Voice Chat | RØDECaster Duo Chat | USB 1 Chat |
+| 4 | Music | RØDECaster Duo Music | Music |
 
-Press the button above each physical fader, open its settings cog, and assign the
-corresponding input. Using all four physical faders for computer audio means
-microphones must use the Duo's on-screen virtual faders. WirePlumber remembers
-each logical channel's physical output. To establish or change a route from the
-terminal, find the bridge and physical sink IDs/serials with `pw-dump`, then use:
+Press the button above each physical fader, open its settings cog, and assign
+the corresponding input. Keeping games on System leaves Fader 1 dedicated to
+Mic 1 rather than a virtual fader. WirePlumber remembers each logical channel's
+physical output. To establish or change a route from the terminal, find the
+bridge and physical sink IDs/serials with `pw-dump`, then use:
 
 ```sh
 funforgiven-audioctl move-bridge BRIDGE_ID BRIDGE_SERIAL CHANNEL_ID TARGET_ID TARGET_SERIAL
 ```
 
-In Expanded mode, PCM 1's playback pairs 1–2, 3–4, and 5–6 carry System, Game,
-and Music respectively. Chat uses the separate stereo PCM 0. The profile exposes
-only these four playback destinations; virtual A/B are unused. It matches the
-expanded-mode USB IDs `19f7:0079` (stereo capture), `19f7:0073` (older 16-channel
-capture), and `19f7:0095` (20-channel capture). The UCM package retains all other
-distribution profiles and is selected only for the WirePlumber service.
+In Expanded mode, PCM 1's playback pairs 1–2 and 5–6 carry System and Music
+respectively. Chat uses the separate stereo PCM 0. The profile exposes only
+these three playback destinations; PCM 1 pair 3–4 (Game) and virtual A/B are
+unused, while Music and Chat keep their `Line2` and `Line3` UCM identifiers so
+saved WirePlumber targets stay stable. It matches the expanded-mode USB IDs
+`19f7:0079` (stereo capture), `19f7:0073` (older 16-channel capture), and
+`19f7:0095` (20-channel capture). The UCM package retains all other distribution
+profiles and is selected only for the WirePlumber service.
 
 Select **RØDECaster Duo Chat Capture** as the input in a communications app.
 For calls, the intended feed is **Mic 1 + SMART pads only**. On the Duo, open
@@ -137,7 +140,7 @@ a persistent exclusion. See RØDE's
 and [custom routing guide](https://help.rode.com/hc/en-us/articles/9011992585743-Why-Custom-Routing-in-Submixes-is-Essential-for-R%C3%98DECaster-Pro-II-and-R%C3%98DECaster-Duo).
 
 To check the call feed, speak, play an audio SMART pad, and play audio through
-System, Game, and Music separately. Chat Capture should contain only your voice
+System and Music separately. Chat Capture should contain only your voice
 and the audio pad. MIDI control pads do not themselves produce audio.
 Main Capture is the stereo main mix or full multitrack stream, depending on
 USB 1 Output settings.
@@ -170,11 +173,11 @@ An existing saved profile takes precedence over the rule's default. Find the
 Duo's current device ID in `wpctl status -n`, inspect
 `pw-cli enum-params DEVICE_ID EnumProfile`, then select the index named **HiFi**
 for Expanded mode using `wpctl set-profile DEVICE_ID PROFILE_INDEX`. Pro Audio
-exposes raw multichannel ports and does not provide the four split outputs.
+exposes raw multichannel ports and does not provide the three split outputs.
 Standard mode instead uses `pro-audio`. Do not reuse numeric IDs from an earlier
 session.
 
-Changing USB modes or profiles replaces the node names. Update all four saved
+Changing USB modes or profiles replaces the node names. Update all three saved
 physical targets with `move-bridge` and re-select the communications app's input.
 Existing routes intentionally stay disconnected until their new destination is
 selected. For verification, play one channel at a time and check that only its
@@ -207,19 +210,19 @@ and [HID quirk definitions](https://github.com/torvalds/linux/blob/master/includ
 ## Duo MIDI routing pads
 
 The desktop service `funforgiven-audio-midi` routes the focused Niri
-application's active playback to one of the four channels. On the Duo, enable
-MIDI under **Settings → System → MIDI**, then configure four SMART pads as
+application's active playback to one of the three channels. On the Duo, enable
+MIDI under **Settings → System → MIDI**, then configure three SMART pads as
 **MIDI → Custom → Control Change**, using **channel 16**, **value 127**, and
 **On only**:
 
 | Pad label | CC number | Destination |
 | --- | --- | --- |
 | System | 102 | System |
-| Game | 103 | Game |
 | Voice | 104 | Voice Chat |
 | Music | 105 | Music |
 
-Two additional [home-control pads](../home-midi/README.md) use the same channel:
+CC **103** (formerly Game) is unassigned and ignored so existing Voice and Music
+pads do not need reprogramming. Two additional [home-control pads](../home-midi/README.md) use the same channel:
 CC **106** toggles the Primary Room light, and CC **107** alternates the room
 Daikin's vertical Comfort Airflow and Swing modes. They run through a separate
 listener and do not need a focused application or active audio.
@@ -241,8 +244,8 @@ change the default sink or any volume settings.
 Inspect matching streams without moving them, or route the focused app manually:
 
 ```sh
-funforgiven-audio-midi route game --dry-run
-funforgiven-audio-midi route game
+funforgiven-audio-midi route music --dry-run
+funforgiven-audio-midi route music
 systemctl --user status funforgiven-audio-midi
 journalctl --user -u funforgiven-audio-midi -b
 ```
@@ -251,7 +254,7 @@ The terminal is the focused app when commands are entered there. For manual
 testing, delay the command long enough to focus the intended app first:
 
 ```sh
-sleep 3; funforgiven-audio-midi route game --dry-run
+sleep 3; funforgiven-audio-midi route music --dry-run
 ```
 
 ## Validation
@@ -284,7 +287,7 @@ After changing the deployed configuration, manually verify:
 
 1. Playback from native PipeWire, Pulse-compatible, browser, voice-chat, and
    game clients appears under the intended application identity.
-2. Streams move between all four channels and remain there after logout or
+2. Streams move between all three channels and remain there after logout or
    reboot.
 3. Each channel changes physical outputs and recovers after real hotplug.
 4. Removing the selected output does not create a fallback route or cycle.

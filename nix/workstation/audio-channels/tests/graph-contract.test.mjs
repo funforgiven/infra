@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { validateRuntimeGraph } from "./graph-contract.mjs";
 
-const definitions = ["system", "game", "voice", "music"].map((id, index) => ({
+const definitions = ["system", "voice", "music"].map((id, index) => ({
     id,
     sinkName: `funforgiven.audio.channel.${id}`,
     bridgeName: `funforgiven.audio.channel.${id}.output`,
@@ -89,10 +89,10 @@ const expected = {
     channels: definitions.map(({ id, sinkName, bridgeName }) => ({ id, sinkName, bridgeName }))
 };
 
-test("runtime contract accepts four device-backed acyclic bridge targets", () => {
+test("runtime contract accepts three device-backed acyclic bridge targets", () => {
     const result = validateRuntimeGraph(fixture(), expected);
     assert.equal(result.ok, true);
-    assert.equal(result.channels.length, 4);
+    assert.equal(result.channels.length, 3);
     assert.ok(result.channels.every(channel =>
         channel.targetPhysical && channel.targetAvailable && channel.targetCycleSafe));
 });

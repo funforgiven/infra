@@ -6,27 +6,27 @@ const StableKeys = require("../components/StableKeys.js");
 const keyFor = item => item.key;
 
 test("retains the exact key array when only authoritative values change", () => {
-    const previous = ["system", "game"];
+    const previous = ["system", "voice"];
     const reconciled = StableKeys.reconcile(previous, [
         { key: "system", volume: 0.42 },
-        { key: "game", volume: 0.75 }
+        { key: "voice", volume: 0.75 }
     ], keyFor);
 
     assert.strictEqual(reconciled, previous);
 });
 
 test("publishes a new deterministic sequence for membership or order changes", () => {
-    const previous = ["system", "game"];
+    const previous = ["system", "voice"];
 
     assert.deepEqual(StableKeys.reconcile(previous, [
-        { key: "game" },
+        { key: "voice" },
         { key: "system" }
-    ], keyFor), ["game", "system"]);
+    ], keyFor), ["voice", "system"]);
     assert.deepEqual(StableKeys.reconcile(previous, [
         { key: "system" },
-        { key: "game" },
-        { key: "voice" }
-    ], keyFor), ["system", "game", "voice"]);
+        { key: "voice" },
+        { key: "music" }
+    ], keyFor), ["system", "voice", "music"]);
 });
 
 test("find resolves fresh values by stable key", () => {

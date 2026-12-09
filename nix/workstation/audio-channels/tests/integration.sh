@@ -16,7 +16,7 @@ readonly pulse_app="funforgiven.test.pulse"
 readonly fake_device_name="funforgiven.test.device"
 readonly fake_output_prefix="funforgiven.test.output"
 readonly fake_input_prefix="funforgiven.test.input"
-readonly -a channel_ids=(system game voice music)
+readonly -a channel_ids=(system voice music)
 
 export HOME="$work/home"
 export XDG_RUNTIME_DIR="$work/runtime"
@@ -147,14 +147,14 @@ device_present() {
 
 topology_ready() {
   dump_graph || return 1
-  jq -e --argjson channels '["system", "game", "voice", "music"]' '
+  jq -e --argjson channels '["system", "voice", "music"]' '
     [
       .[]
       | select(.type == "PipeWire:Interface:Node")
       | select(.info.props["funforgiven.audio.channel"] != null)
       | .info.props
     ] as $nodes
-    | ($nodes | length) == 8
+    | ($nodes | length) == 6
       and ([$nodes[] | select(."funforgiven.audio.kind" == "sink") | ."funforgiven.audio.channel"] | sort) == ($channels | sort)
       and ([$nodes[] | select(."funforgiven.audio.kind" == "bridge") | ."funforgiven.audio.channel"] | sort) == ($channels | sort)
   ' "$graph" >/dev/null
@@ -690,7 +690,7 @@ start_wireplumber() {
     >"$work/wireplumber-$generation$log_suffix.log" 2>&1 &
   wp_pid=$!
   wait_for "default WirePlumber metadata" metadata_ready
-  wait_for "four-channel topology" topology_ready
+  wait_for "three-channel topology" topology_ready
   wait_for "System default sink" default_is_system
 }
 
@@ -824,7 +824,7 @@ start_paused_reset() {
   wait_for "$name request pause" test -f "$paused_move_marker"
 }
 
-printf '%s\n' 'starting isolated four-channel audio integration test'
+printf '%s\n' 'starting isolated three-channel audio integration test'
 start_stack
 for channel in "${channel_ids[@]}"; do
   wait_for "$channel neutral output" bridge_target_is "$channel" "$fake_output_prefix.a"
@@ -1188,7 +1188,7 @@ move_stream "$pulse_app" voice
 for channel in "${channel_ids[@]}"; do
   move_bridge "$channel" "$fake_output_prefix.b"
 done
-move_bridge game "$fake_output_prefix.a"
+move_bridge music "$fake_output_prefix.a"
 sleep 2
 run_graph_contract
 
@@ -1196,9 +1196,8 @@ stop_clients
 stop_stack
 start_stack
 wait_for "restored System output" bridge_target_is system "$fake_output_prefix.b"
-wait_for "restored Game output" bridge_target_is game "$fake_output_prefix.a"
 wait_for "restored Voice output" bridge_target_is voice "$fake_output_prefix.b"
-wait_for "restored Music output" bridge_target_is music "$fake_output_prefix.b"
+wait_for "restored Music output" bridge_target_is music "$fake_output_prefix.a"
 wait_for "restored aggregate System gain and mute" bridge_props_are system 0.074088 true
 start_clients
 wait_for "restored native app route" stream_linked_to "$native_app" music
@@ -1207,10 +1206,10 @@ run_graph_contract
 
 destroy_output b
 wait_for "System waiting for absent saved output" bridge_waiting_for system "$fake_output_prefix.b"
-wait_for "Music waiting for absent saved output" bridge_waiting_for music "$fake_output_prefix.b"
+wait_for "Voice waiting for absent saved output" bridge_waiting_for voice "$fake_output_prefix.b"
 create_output b
 wait_for "System recovery after output return" bridge_target_is system "$fake_output_prefix.b"
-wait_for "Music recovery after output return" bridge_target_is music "$fake_output_prefix.b"
+wait_for "Voice recovery after output return" bridge_target_is voice "$fake_output_prefix.b"
 
 load_node_ref funforgiven.audio.channel.system.output
 bridge_id=$ref_id
@@ -1239,8 +1238,7 @@ forget_bridge_target voice
 wait_for "Voice neutral selection after reset" bridge_target_is voice "$fake_output_prefix.a"
 wait_for "Voice reset metadata cleanup" reset_metadata_absent voice
 wait_for "System unchanged by Voice reset" bridge_target_is system "$fake_output_prefix.b"
-wait_for "Game unchanged by Voice reset" bridge_target_is game "$fake_output_prefix.a"
-wait_for "Music unchanged by Voice reset" bridge_target_is music "$fake_output_prefix.b"
+wait_for "Music unchanged by Voice reset" bridge_target_is music "$fake_output_prefix.a"
 sleep 2
 wait_for "Voice reset survives deferred persistence" bridge_target_is voice "$fake_output_prefix.a"
 stop_clients
@@ -1248,20 +1246,18 @@ stop_stack
 start_stack
 wait_for "persisted reset Voice output" bridge_target_is voice "$fake_output_prefix.a"
 wait_for "persisted System output after Voice reset" bridge_target_is system "$fake_output_prefix.b"
-wait_for "persisted Game output after Voice reset" bridge_target_is game "$fake_output_prefix.a"
-wait_for "persisted Music output after Voice reset" bridge_target_is music "$fake_output_prefix.b"
+wait_for "persisted Music output after Voice reset" bridge_target_is music "$fake_output_prefix.a"
 start_clients
 wait_for "native app route after Voice reset" stream_linked_to "$native_app" music
 wait_for "Pulse app route after Voice reset" stream_linked_to "$pulse_app" voice
 run_graph_contract
 destroy_output a
 wait_for "Voice waiting without fallback after reset" bridge_waiting_for voice "$fake_output_prefix.a"
-wait_for "Game waiting for its saved output" bridge_waiting_for game "$fake_output_prefix.a"
+wait_for "Music waiting for its saved output" bridge_waiting_for music "$fake_output_prefix.a"
 wait_for "System remains on output B" bridge_target_is system "$fake_output_prefix.b"
-wait_for "Music remains on output B" bridge_target_is music "$fake_output_prefix.b"
 create_output a
 wait_for "Voice recovery after reset target return" bridge_target_is voice "$fake_output_prefix.a"
-wait_for "Game recovery after output return" bridge_target_is game "$fake_output_prefix.a"
+wait_for "Music recovery after output return" bridge_target_is music "$fake_output_prefix.a"
 run_graph_contract
 
 # UCM split sinks have a link-group even though they are hardware endpoints.
@@ -1284,4 +1280,4 @@ find "$XDG_STATE_HOME" -type f -print -quit | grep -q . \
 mkdir -p "$out"
 cp "$graph" "$out/final-graph.json"
 cp "$work"/unsafe-move.log "$out/unsafe-move.log"
-printf '%s\n' 'isolated four-channel audio integration test passed'
+printf '%s\n' 'isolated three-channel audio integration test passed'

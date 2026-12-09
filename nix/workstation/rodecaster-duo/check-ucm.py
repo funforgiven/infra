@@ -53,13 +53,15 @@ with tempfile.TemporaryDirectory(prefix="duo-ucm-check-") as directory:
         assert result == 0, (product, result)
         try:
             assert alsa.snd_use_case_set(manager, b"_verb", b"HiFi") == 0
-            for device, left in [("Speaker", 0), ("Line1", 2), ("Line2", 4)]:
+            for device, left in [("Speaker", 0), ("Line2", 4)]:
                 assert get(manager, f"PlaybackPCM/{device}") == "hw:Duo,1"
                 assert get(manager, f"PlaybackChannels/{device}") == "10"
                 assert get(manager, f"PlaybackChannel0/{device}") == str(left)
                 assert get(manager, f"PlaybackChannel1/{device}") == str(left + 1)
                 assert get(manager, f"PlaybackChannelPos0/{device}") == "FL"
                 assert get(manager, f"PlaybackChannelPos1/{device}") == "FR"
+            missing = pointer()
+            assert alsa.snd_use_case_get(manager, b"PlaybackPCM/Line1", ctypes.byref(missing)) != 0
             assert get(manager, "PlaybackPCM/Line3") == "hw:Duo,0"
             assert get(manager, "PlaybackChannels/Line3") == "2"
             assert get(manager, "CapturePCM/Mic") == "hw:Duo,0"
@@ -68,4 +70,4 @@ with tempfile.TemporaryDirectory(prefix="duo-ucm-check-") as directory:
             assert get(manager, "CaptureChannels/Line4") == str(capture_channels)
         finally:
             alsa.snd_use_case_mgr_close(manager)
-        print(f"PASS {product}: independent System/Game/Music pairs, Chat PCM, {capture_channels}-channel capture")
+        print(f"PASS {product}: independent System/Music pairs, Chat PCM, {capture_channels}-channel capture")

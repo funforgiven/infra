@@ -171,11 +171,11 @@
                 > parsed-modules.json
 
               jq -e --slurpfile expected ${expectedPipewireModules} '
-                def expected_ids: ["system", "game", "voice", "music"];
+                def expected_ids: ["system", "voice", "music"];
 
                 . == $expected[0]
                 and type == "array"
-                and length == 4
+                and length == 3
                 and [.[].args."capture.props"."funforgiven.audio.channel"] == expected_ids
                 and [.[].args."playback.props"."funforgiven.audio.channel"] == expected_ids
                 and (
@@ -183,7 +183,7 @@
                     .[].args."capture.props"."node.name",
                     .[].args."playback.props"."node.name"
                   ]
-                  | length == 8 and (unique | length == 8)
+                  | length == 6 and (unique | length == 6)
                 )
                 and all(
                   .[];
@@ -227,7 +227,7 @@
                     | select($path[-1] == "target.object")
                     | { path: $path, value: getpath($path) }
                   ] as $target_objects
-                  | ($target_objects | length) == 4
+                  | ($target_objects | length) == 3
                     and all(
                       $target_objects[];
                       .value == "-1"

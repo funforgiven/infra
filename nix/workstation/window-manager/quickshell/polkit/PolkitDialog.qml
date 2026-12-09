@@ -548,7 +548,7 @@ Item {
                     }
 
                     background: Rectangle {
-                        color: submitButton.enabled ? (submitButton.pressed ? Shell.Theme.gameAccent : Shell.Theme.systemAccent) : Shell.Theme.raisedSurface
+                        color: submitButton.enabled ? (submitButton.pressed ? Shell.Theme.success : Shell.Theme.systemAccent) : Shell.Theme.raisedSurface
                         radius: Shell.Theme.radiusSmall
                         border.color: submitButton.activeFocus ? Shell.Theme.primaryText : "transparent"
                         border.width: submitButton.activeFocus ? 2 : 0

@@ -6,7 +6,6 @@
 let
   expectedChannelIds = [
     "system"
-    "game"
     "voice"
     "music"
   ];
@@ -313,7 +312,7 @@ in
           }
           {
             assertion = ids == expectedChannelIds;
-            message = "Audio channel IDs and order must be: system, game, voice, music.";
+            message = "Audio channel IDs and order must be: system, voice, music.";
           }
           {
             assertion = lib.length (lib.unique nodeNames) == lib.length nodeNames;

@@ -49,7 +49,7 @@ Actions:
   move-bridge           Send a logical channel to one physical output.
   forget-bridge-target  Forget a channel's saved physical output.
 
-CHANNEL_ID must be one of: system, game, voice, music.
+CHANNEL_ID must be one of: system, voice, music.
 
 The IDs and object.serial values must come from the current PipeWire graph.
 The command validates them again immediately before changing target.object
@@ -134,8 +134,8 @@ looks_like_lua_number() {
 
 validate_channel_argument() {
   case $1 in
-    system | game | voice | music) ;;
-    *) usage_error "CHANNEL_ID must be exactly one of system, game, voice, or music; got '$1'" ;;
+    system | voice | music) ;;
+    *) usage_error "CHANNEL_ID must be exactly one of system, voice, or music; got '$1'" ;;
   esac
 }
 

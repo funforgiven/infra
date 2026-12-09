@@ -1,4 +1,4 @@
-"""Route the focused Niri application's playback from four RODECaster MIDI pads."""
+"""Route the focused Niri application's playback from three RODECaster MIDI pads."""
 
 import argparse
 from dataclasses import dataclass
@@ -14,8 +14,8 @@ import threading
 import time
 
 
-CHANNELS = {102: "system", 103: "game", 104: "voice", 105: "music"}
-LABELS = {"system": "System", "game": "Game", "voice": "Voice Chat", "music": "Music"}
+CHANNELS = {102: "system", 104: "voice", 105: "music"}
+LABELS = {"system": "System", "voice": "Voice Chat", "music": "Music"}
 MIDI_CHANNEL = 15  # MIDI's displayed channel 16 is zero-based in Mido.
 LOG = logging.getLogger("audio-midi")
 
@@ -237,7 +237,7 @@ def listen():
     worker.start()
     port = None
     try:
-        LOG.info("Waiting for RODECaster Duo; channel 16, CC 102–105")
+        LOG.info("Waiting for RODECaster Duo; channel 16, CC 102, 104, 105")
         while not stopped.is_set():
             name = select_port(backend.get_input_names())
             if port is not None and (port.closed or port.name != name):
@@ -261,7 +261,7 @@ def listen():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("listen", help="Listen for the four Duo MIDI routing pads")
+    commands.add_parser("listen", help="Listen for the three Duo MIDI routing pads")
     action = commands.add_parser("route", help="Route the currently focused app once")
     action.add_argument("channel", choices=LABELS)
     action.add_argument("--dry-run", action="store_true", help="Show matching streams without moving them")
