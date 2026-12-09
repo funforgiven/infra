@@ -67,7 +67,7 @@ in
 
           gestures.hot-corners.enable = false;
 
-          xwayland-satellite.path = lib.getExe pkgs.xwayland-satellite-stable;
+          xwayland-satellite.path = lib.getExe pkgs.xwayland-satellite;
         };
       };
     };

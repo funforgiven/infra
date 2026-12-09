@@ -19,9 +19,6 @@ in
     inputs = {
       nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-      # Codex 0.169.0 from master; keep the rest of the system on unstable.
-      nixpkgs-codex.url = "github:NixOS/nixpkgs/167b3c9e7e022525f1a61ffd46fdc8f3dc7feb91";
-
       sops-nix = {
         url = "github:Mic92/sops-nix";
         inputs.nixpkgs.follows = "nixpkgs";
@@ -54,14 +51,6 @@ in
       niri = {
         url = "github:sodiboo/niri-flake";
         inputs.nixpkgs.follows = "nixpkgs";
-        inputs.xwayland-satellite-stable.follows = "xwayland-satellite";
-      };
-
-      xwayland-satellite = {
-        # 0.8.2 dismisses Steam menus and tooltips immediately.
-        # https://github.com/Supreeeme/xwayland-satellite/issues/468
-        url = "github:Supreeeme/xwayland-satellite/v0.8.1";
-        flake = false;
       };
 
       stylix = {

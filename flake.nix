@@ -33,10 +33,7 @@
     import-tree.url = "github:vic/import-tree";
     niri = {
       url = "github:sodiboo/niri-flake";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        xwayland-satellite-stable.follows = "xwayland-satellite";
-      };
+      inputs.nixpkgs.follows = "nixpkgs";
     };
     nixos-anywhere = {
       url = "git+https://github.com/nix-community/nixos-anywhere.git?rev=bad98b0685cf47eaeadcaf6787da8b51cf025693&shallow=1";
@@ -46,7 +43,6 @@
       };
     };
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    nixpkgs-codex.url = "github:NixOS/nixpkgs/167b3c9e7e022525f1a61ffd46fdc8f3dc7feb91";
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -61,10 +57,6 @@
     };
     wallpaper = {
       url = "path:/home/funforgiven/Pictures/Wallpapers/current.png";
-      flake = false;
-    };
-    xwayland-satellite = {
-      url = "github:Supreeeme/xwayland-satellite/v0.8.1";
       flake = false;
     };
   };

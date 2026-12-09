@@ -197,7 +197,7 @@ _: {
         "phBot.dll"
       ];
       manager = mkPhBotLauncher "phbot-manager" "phBot Manager" "Manager.exe" [ "Manager.exe" ];
-      pasteExe = pkgs.pkgsCross.mingwW64.stdenv.mkDerivation {
+      pasteExe = pkgs.pkgsCross.mingw-msvcrt-x86_64.stdenv.mkDerivation {
         name = "lsro-paste-windows";
         dontUnpack = true;
         dontConfigure = true;

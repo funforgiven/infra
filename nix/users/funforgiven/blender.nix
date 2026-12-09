@@ -5,13 +5,13 @@ _: {
       inherit (pkgs) blender python3Packages;
       blenderMcp = python3Packages.buildPythonApplication (finalAttrs: {
         pname = "mcp-for-blender";
-        version = "2.3.1";
+        version = "2.5.2";
         pyproject = true;
 
         src = pkgs.fetchPypi {
           pname = "mcp_for_blender";
           inherit (finalAttrs) version;
-          hash = "sha256-B5szQrS81Xd4JsLMoAsfzELWVXYjtkDAdByCaQt1Ebw=";
+          hash = "sha256-4k3ZFah2AtkfNOEuI/VUdCtaUr/sZNml+8j7nLDn5Bw=";
         };
         build-system = [
           python3Packages.setuptools

@@ -176,6 +176,9 @@
 
           stylix = {
             enable = true;
+            # Stylix master still declares release 26.11 right after the
+            # nixos-unstable rollover to 27.05; remove once upstream bumps it.
+            enableReleaseChecks = false;
             autoEnable = false;
             image = inputs.wallpaper;
             imageScalingMode = "fill";

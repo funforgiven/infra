@@ -1,6 +1,7 @@
 _: {
   dendritic.nixpkgs.allowUnfreePackages = [
     "chatgpt"
+    "chatgpt-primary-runtime"
     "discord"
     "discord-unwrapped"
     "r2modman"
