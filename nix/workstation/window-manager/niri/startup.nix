@@ -50,7 +50,7 @@ _: {
       systemd.user.services = {
         niri-chat-layout = {
           Unit = {
-            Description = "Stack Telegram above Discord on the right monitor";
+            Description = "Arrange Telegram and Discord on the chat workspace";
             PartOf = [ "graphical-session.target" ];
             Requisite = [ "graphical-session.target" ];
             ConditionEnvironment = "NIRI_SOCKET";

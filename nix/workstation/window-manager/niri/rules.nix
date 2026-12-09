@@ -5,35 +5,43 @@ _: {
       outputs = lib.throwIfNot (
         config.dendritic.niri.outputs != null
       ) "The GUI profile requires host-specific Niri output facts." config.dendritic.niri.outputs;
+      chatOutput = outputs.portrait or outputs.secondary;
+      chatIsPortrait = chatOutput.transform.rotation == 90 || chatOutput.transform.rotation == 270;
+      chatWindowSizing =
+        if chatIsPortrait then { open-maximized = true; } else { default-column-width.proportion = 0.5; };
     in
     {
       programs.niri.settings.window-rules = [
-        {
-          matches = [
-            {
-              at-startup = true;
-              app-id = "(?i)^discord$";
-            }
-          ];
-          open-on-workspace = "chat";
-          open-maximized = true;
-        }
-        {
-          matches = [
-            {
-              at-startup = true;
-              app-id = "^org\\.telegram\\.desktop$";
-            }
-          ];
-          excludes = [
-            {
-              app-id = "^org\\.telegram\\.desktop$";
-              title = "^Media viewer$";
-            }
-          ];
-          open-on-workspace = "chat";
-          open-maximized = true;
-        }
+        (
+          {
+            matches = [
+              {
+                at-startup = true;
+                app-id = "(?i)^discord$";
+              }
+            ];
+            open-on-workspace = "chat";
+          }
+          // chatWindowSizing
+        )
+        (
+          {
+            matches = [
+              {
+                at-startup = true;
+                app-id = "^org\\.telegram\\.desktop$";
+              }
+            ];
+            excludes = [
+              {
+                app-id = "^org\\.telegram\\.desktop$";
+                title = "^Media viewer$";
+              }
+            ];
+            open-on-workspace = "chat";
+          }
+          // chatWindowSizing
+        )
         {
           matches = [
             {

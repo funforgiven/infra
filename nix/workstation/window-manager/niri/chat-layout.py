@@ -92,44 +92,70 @@ def arrange(request, workspace, telegram_id, discord_id):
         return (window["workspace_id"], position[0]) if position else None
 
     workspaces = query("Workspaces")
-    if not any(item["name"] == workspace for item in workspaces):
+    target_workspace = next((item for item in workspaces if item["name"] == workspace), None)
+    if target_workspace is None:
         raise RuntimeError(f"The {workspace!r} workspace is missing from the Niri config")
+    outputs = query("Outputs")
+    target_output = outputs.get(target_workspace.get("output")) or {}
+    logical = target_output.get("logical") or {}
+    is_portrait = logical.get("height", 0) > logical.get("width", 0)
+
     focused_workspace = next((item for item in workspaces if item["is_focused"]), None)
     focused_window = next((w["id"] for w in query("Windows") if w["is_focused"]), None)
+
+    def isolate(window_ids):
+        for window_id in window_ids:
+            windows = windows_by_id()
+            peers = [w for w in windows.values() if column(w) == column(windows[window_id])]
+            if len(peers) > 1:
+                action("MoveWindowToFloating", id=window_id)
+                action("MoveWindowToTiling", id=window_id)
 
     try:
         for window_id in (telegram_id, discord_id):
             action("MoveWindowToWorkspace", window_id=window_id, reference={"Name": workspace}, focus=False)
             action("MoveWindowToTiling", id=window_id)
 
-        windows = windows_by_id()
-        target_column = column(windows[telegram_id])
-        members = {w["id"] for w in windows.values() if column(w) == target_column}
-        if members != {telegram_id, discord_id}:
-            # Isolate these clients if the command is rerun after manual layout
-            # changes. Never consume an unrelated window into their column.
-            for window_id in (telegram_id, discord_id):
-                windows = windows_by_id()
-                peers = [w for w in windows.values() if column(w) == column(windows[window_id])]
-                if len(peers) > 1:
-                    action("MoveWindowToFloating", id=window_id)
-                    action("MoveWindowToTiling", id=window_id)
+        if is_portrait:
+            windows = windows_by_id()
+            target_column = column(windows[telegram_id])
+            members = {w["id"] for w in windows.values() if column(w) == target_column}
+            if members != {telegram_id, discord_id}:
+                # Isolate these clients if the command is rerun after manual layout
+                # changes. Never consume an unrelated window into their column.
+                isolate((telegram_id, discord_id))
+                action("FocusWindow", id=telegram_id)
+                action("MoveColumnToFirst")
+                action("FocusWindow", id=discord_id)
+                action("MoveColumnToIndex", index=2)
+                action("FocusWindow", id=telegram_id)
+                action("ConsumeWindowIntoColumn")
+
+            action("FocusWindow", id=telegram_id)
+            if windows_by_id()[telegram_id]["layout"]["pos_in_scrolling_layout"][1] != 1:
+                action("MoveWindowUp")
+            action("SetColumnDisplay", display="Normal")
+            action("SetColumnWidth", change={"SetProportion": 100.0})
+            # Automatic heights divide the available area evenly, including gaps
+            # and panel reservations, without hard-coding monitor dimensions.
+            action("ResetWindowHeight", id=telegram_id)
+            action("ResetWindowHeight", id=discord_id)
+        else:
+            # Separate clients if they were stacked together or share a column
+            # with an unrelated window, without disturbing other columns.
+            isolate((telegram_id, discord_id))
             action("FocusWindow", id=telegram_id)
             action("MoveColumnToFirst")
+            action("SetColumnDisplay", display="Normal")
+            action("SetColumnWidth", change={"SetProportion": 50.0})
+            action("ResetWindowHeight", id=telegram_id)
             action("FocusWindow", id=discord_id)
             action("MoveColumnToIndex", index=2)
+            action("SetColumnDisplay", display="Normal")
+            action("SetColumnWidth", change={"SetProportion": 50.0})
+            action("ResetWindowHeight", id=discord_id)
+            # Bring column 1 back to the left edge so both 50% columns stay visible.
             action("FocusWindow", id=telegram_id)
-            action("ConsumeWindowIntoColumn")
-
-        action("FocusWindow", id=telegram_id)
-        if windows_by_id()[telegram_id]["layout"]["pos_in_scrolling_layout"][1] != 1:
-            action("MoveWindowUp")
-        action("SetColumnDisplay", display="Normal")
-        action("SetColumnWidth", change={"SetProportion": 100.0})
-        # Automatic heights divide the available area evenly, including gaps
-        # and panel reservations, without hard-coding monitor dimensions.
-        action("ResetWindowHeight", id=telegram_id)
-        action("ResetWindowHeight", id=discord_id)
     finally:
         if focused_window is not None and focused_window in windows_by_id():
             action("FocusWindow", id=focused_window)

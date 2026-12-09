@@ -78,14 +78,16 @@ def placed(window_id, column, row, focused=False):
 
 
 class ArrangeTest(unittest.TestCase):
-    def test_arranges_through_one_connection_and_restores_focus(self):
+    def test_stacks_vertically_on_portrait_output_and_restores_focus(self):
         windows = [placed(4, 1, 2), placed(3, 1, 1), placed(8, 2, 1, focused=True)]
         sent = []
 
         def request(message):
             sent.append(message)
             if message == "Workspaces":
-                return {"Workspaces": [{"name": "chat", "is_focused": True, "output": "DP-1", "idx": 2}]}
+                return {"Workspaces": [{"name": "chat", "is_focused": True, "output": "HDMI-A-1", "idx": 1}]}
+            if message == "Outputs":
+                return {"Outputs": {"HDMI-A-1": {"logical": {"width": 1440, "height": 2560}}}}
             if message == "Windows":
                 return {"Windows": windows}
             return "Handled"
@@ -103,6 +105,94 @@ class ArrangeTest(unittest.TestCase):
             ("SetColumnWidth", {"change": {"SetProportion": 100.0}}),
             ("ResetWindowHeight", {"id": 4}),
             ("ResetWindowHeight", {"id": 3}),
+            ("FocusWindow", {"id": 8}),
+        ])
+
+    def test_places_side_by_side_on_landscape_output_and_separates_stacked_column(self):
+        windows = [placed(4, 1, 1), placed(3, 1, 2), placed(8, 2, 1, focused=True)]
+        sent = []
+
+        def request(message):
+            sent.append(message)
+            if message == "Workspaces":
+                return {"Workspaces": [{"name": "chat", "is_focused": False, "output": "HDMI-A-2", "idx": 1}]}
+            if message == "Outputs":
+                return {"Outputs": {"HDMI-A-2": {"logical": {"width": 2560, "height": 1440}}}}
+            if message == "Windows":
+                return {"Windows": windows}
+            if isinstance(message, dict) and "MoveWindowToTiling" in message["Action"]:
+                window_id = message["Action"]["MoveWindowToTiling"]["id"]
+                if window_id == 4 and any(
+                    w["id"] == 4 and w["layout"]["pos_in_scrolling_layout"] is None for w in windows
+                ):
+                    windows[0] = placed(4, 3, 1)
+                    windows[1] = placed(3, 1, 1)
+            elif isinstance(message, dict) and "MoveWindowToFloating" in message["Action"]:
+                window_id = message["Action"]["MoveWindowToFloating"]["id"]
+                if window_id == 4:
+                    windows[0] = {
+                        "id": 4,
+                        "workspace_id": 7,
+                        "is_focused": False,
+                        "layout": {"pos_in_scrolling_layout": None},
+                    }
+            return "Handled"
+
+        layout.arrange(request, "chat", 4, 3)
+        actions = [next(iter(m["Action"].items())) for m in sent if isinstance(m, dict)]
+        self.assertEqual(actions, [
+            ("MoveWindowToWorkspace", {"window_id": 4, "reference": {"Name": "chat"}, "focus": False}),
+            ("MoveWindowToTiling", {"id": 4}),
+            ("MoveWindowToWorkspace", {"window_id": 3, "reference": {"Name": "chat"}, "focus": False}),
+            ("MoveWindowToTiling", {"id": 3}),
+            ("MoveWindowToFloating", {"id": 4}),
+            ("MoveWindowToTiling", {"id": 4}),
+            ("FocusWindow", {"id": 4}),
+            ("MoveColumnToFirst", {}),
+            ("SetColumnDisplay", {"display": "Normal"}),
+            ("SetColumnWidth", {"change": {"SetProportion": 50.0}}),
+            ("ResetWindowHeight", {"id": 4}),
+            ("FocusWindow", {"id": 3}),
+            ("MoveColumnToIndex", {"index": 2}),
+            ("SetColumnDisplay", {"display": "Normal"}),
+            ("SetColumnWidth", {"change": {"SetProportion": 50.0}}),
+            ("ResetWindowHeight", {"id": 3}),
+            ("FocusWindow", {"id": 4}),
+            ("FocusWindow", {"id": 8}),
+        ])
+
+    def test_landscape_keeps_solo_columns_without_floating(self):
+        windows = [placed(4, 2, 1), placed(3, 1, 1), placed(8, 3, 1, focused=True)]
+        sent = []
+
+        def request(message):
+            sent.append(message)
+            if message == "Workspaces":
+                return {"Workspaces": [{"name": "chat", "is_focused": False, "output": "HDMI-A-2", "idx": 1}]}
+            if message == "Outputs":
+                return {"Outputs": {"HDMI-A-2": {"logical": {"width": 2560, "height": 1440}}}}
+            if message == "Windows":
+                return {"Windows": windows}
+            return "Handled"
+
+        layout.arrange(request, "chat", 4, 3)
+        actions = [next(iter(m["Action"].items())) for m in sent if isinstance(m, dict)]
+        self.assertEqual(actions, [
+            ("MoveWindowToWorkspace", {"window_id": 4, "reference": {"Name": "chat"}, "focus": False}),
+            ("MoveWindowToTiling", {"id": 4}),
+            ("MoveWindowToWorkspace", {"window_id": 3, "reference": {"Name": "chat"}, "focus": False}),
+            ("MoveWindowToTiling", {"id": 3}),
+            ("FocusWindow", {"id": 4}),
+            ("MoveColumnToFirst", {}),
+            ("SetColumnDisplay", {"display": "Normal"}),
+            ("SetColumnWidth", {"change": {"SetProportion": 50.0}}),
+            ("ResetWindowHeight", {"id": 4}),
+            ("FocusWindow", {"id": 3}),
+            ("MoveColumnToIndex", {"index": 2}),
+            ("SetColumnDisplay", {"display": "Normal"}),
+            ("SetColumnWidth", {"change": {"SetProportion": 50.0}}),
+            ("ResetWindowHeight", {"id": 3}),
+            ("FocusWindow", {"id": 4}),
             ("FocusWindow", {"id": 8}),
         ])
 

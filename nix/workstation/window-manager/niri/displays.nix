@@ -8,7 +8,6 @@ _: {
       requiredRoles = [
         "primary"
         "secondary"
-        "portrait"
       ];
       missingRoles = builtins.filter (role: !(builtins.hasAttr role rawOutputs)) requiredRoles;
       outputs =
