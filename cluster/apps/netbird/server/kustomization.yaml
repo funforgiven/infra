@@ -8,6 +8,4 @@ resources:
 - routes.yaml
 - network-policy.yaml
 - monitoring.yaml
-- runtime.sops.yaml
-- backup.sops.yaml
 - credentials-monitoring.yaml

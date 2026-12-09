@@ -1,4 +1,4 @@
-# Gaming on Workstation
+# Gaming on the workstation
 
 ## LSRO Legion, phBot and Manager
 

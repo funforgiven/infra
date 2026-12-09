@@ -3,7 +3,7 @@
   ansible.builtin.assert:
     that:
       - routeros_unifi_dns.name == 'unifi'
-      - routeros_unifi_dns.address == '10.0.40.127'
+      - routeros_unifi_dns.address | length > 0
       - routeros_unifi_dns.ttl == '1h'
       - >-
         routeros_unifi_dns.comment == 'infra: UniFi inform DNS'

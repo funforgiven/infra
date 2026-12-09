@@ -5,8 +5,8 @@ metadata:
   namespace: metallb-system
 spec:
   addresses:
-  - 10.0.20.129/32
-  - 10.0.20.131/32
+  - ${CLUSTER_DNS_VIP}/32
+  - ${CLUSTER_MGMT_GW_VIP}/32
   autoAssign: false
 ---
 apiVersion: metallb.io/v1beta1
@@ -27,9 +27,9 @@ metadata:
   namespace: metallb-system
 spec:
   addresses:
-  - 10.0.40.120/32
-  - 10.0.40.122-10.0.40.125
-  - 10.0.40.128-10.0.40.129
+  - ${CLUSTER_HA_VIP}/32
+  - ${CLUSTER_METALLB_SERVICES_RANGE}
+  - ${CLUSTER_METALLB_PUBLIC_RANGE}
   autoAssign: false
 ---
 apiVersion: metallb.io/v1beta1

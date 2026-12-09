@@ -5,6 +5,7 @@
 }:
 let
   operator = config.users.funforgiven;
+  adminSshKeys = config.dendritic.homelab.clusterAdminSshPubKeys;
 in
 {
   nixos.modules.services-server-common =
@@ -92,9 +93,7 @@ in
             "systemd-journal"
             "wheel"
           ];
-          openssh.authorizedKeys.keys = [
-            (lib.removeSuffix "\n" (builtins.readFile ../../secrets/keys/cluster-admin-ssh.pub))
-          ];
+          openssh.authorizedKeys.keys = adminSshKeys;
         };
       };
     };

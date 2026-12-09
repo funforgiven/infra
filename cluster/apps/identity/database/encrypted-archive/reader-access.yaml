@@ -26,11 +26,11 @@ metadata:
 spec:
   endpointSelector:
     matchLabels:
-      backup.example.invalid/endpoint: reader
+      backup.homelab.internal/endpoint: reader
   ingress:
   - fromEndpoints:
     - matchLabels:
-        backup.example.invalid/archive: zitadel-restore
+        backup.homelab.internal/archive: zitadel-restore
     toPorts:
     - ports:
       - port: '8443'

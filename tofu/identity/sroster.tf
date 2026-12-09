@@ -52,7 +52,7 @@ resource "zitadel_application_oidc" "sroster_production" {
   org_id                      = local.org_id
   project_id                  = zitadel_project.sroster.id
   name                        = "Sroster production"
-  redirect_uris               = ["https://sroster.example.invalid/auth/callback"]
+  redirect_uris               = ["https://sroster.${var.domain}/auth/callback"]
   response_types              = ["OIDC_RESPONSE_TYPE_CODE"]
   grant_types                 = ["OIDC_GRANT_TYPE_AUTHORIZATION_CODE"]
   app_type                    = "OIDC_APP_TYPE_WEB"
@@ -67,7 +67,7 @@ resource "zitadel_application_oidc" "sroster_public" {
   org_id                      = local.org_id
   project_id                  = zitadel_project.sroster_production.id
   name                        = "Sroster production"
-  redirect_uris               = ["https://sroster.example.invalid/auth/callback"]
+  redirect_uris               = ["https://sroster.${var.domain}/auth/callback"]
   response_types              = ["OIDC_RESPONSE_TYPE_CODE"]
   grant_types                 = ["OIDC_GRANT_TYPE_AUTHORIZATION_CODE"]
   app_type                    = "OIDC_APP_TYPE_WEB"

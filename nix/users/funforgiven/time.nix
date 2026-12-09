@@ -1,5 +1,6 @@
-_: {
+{ lib, ... }:
+{
   nixos.modules.funforgiven-time = {
-    time.timeZone = "UTC";
+    time.timeZone = lib.mkDefault "UTC";
   };
 }

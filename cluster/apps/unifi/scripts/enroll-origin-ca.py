@@ -13,6 +13,7 @@ DESTINATION = ROOT / "cluster/apps/unifi"
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="ubuntu@10.0.40.127", help="SSH target for the UniFi VM (user@host)")
     parser.add_argument("--identity-file", help="Override the enrolled UniFi SSH client identity")
     parser.add_argument("--known-hosts-file", help="Optional file containing the console-verified host key")
     args = parser.parse_args()
@@ -24,7 +25,7 @@ def main():
          "-o", "HostKeyAlgorithms=ssh-mldsa44-ed25519",
          "-o", "PubkeyAcceptedAlgorithms=ssh-mldsa44-ed25519",
          "-o", "IdentityAgent=none", "-o", "StrictHostKeyChecking=yes",
-         "-o", "BatchMode=yes", *known_hosts, "ubuntu@10.0.40.127",
+         "-o", "BatchMode=yes", *known_hosts, args.host,
          "sudo -n cat /var/lib/unifi-proxy/tls/ca.crt"],
         capture_output=True, check=True,
     )

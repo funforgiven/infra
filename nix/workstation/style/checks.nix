@@ -3,7 +3,7 @@
   perSystem =
     { pkgs, system, ... }:
     let
-      hostName = "workstation";
+      hostName = config.dendritic.workstationCheckHost;
       hostModel = config.dendritic.hosts.${hostName};
       userName = config.users.${hostModel.user}.username;
       homeConfig = config.flake.homeConfigurations."${userName}@${hostName}".config;

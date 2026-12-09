@@ -34,7 +34,7 @@ def snapshot_crypto(client, state, recovery):
     # Persist a session before backing up, then prove that the restored session
     # can decrypt its ciphertext without contacting any server.
     outgoing = OutboundGroupSession()
-    room = "!recovery-canary:matrix.example.invalid"
+    room = f"!recovery-canary:matrix.{os.environ.get('CLUSTER_DOMAIN', 'example.invalid')}"
     incoming = InboundGroupSession(
         outgoing.session_key, keys["ed25519"], keys["curve25519"], room
     )

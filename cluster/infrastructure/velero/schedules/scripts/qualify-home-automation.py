@@ -69,7 +69,7 @@ restore_name = os.environ['JOB_NAME']
 restore = {
     'apiVersion': 'velero.io/v1', 'kind': 'Restore',
     'metadata': {'name': restore_name, 'namespace': velero_namespace,
-                 'labels': {'backup.example.invalid/qualification': 'home-automation'}},
+                 'labels': {'backup.homelab.internal/qualification': 'home-automation'}},
     'spec': {
         'backupName': latest['metadata']['name'],
         'includedNamespaces': ['home-automation'],
@@ -77,7 +77,7 @@ restore = {
         # starting filesystem restores. Cluster resources remain disabled;
         # PVC modifiers clear the backed-up bindings and select new scratch storage.
         'includedResources': ['pods', 'persistentvolumeclaims', 'persistentvolumes'],
-        'labelSelector': {'matchLabels': {'backup.example.invalid/verify': 'automation'}},
+        'labelSelector': {'matchLabels': {'backup.homelab.internal/verify': 'automation'}},
         'includeClusterResources': False,
         'namespaceMapping': {'home-automation': namespace}, 'restorePVs': True,
         'resourceModifier': {'kind': 'ConfigMap', 'name': 'automation-restore-modifiers'},

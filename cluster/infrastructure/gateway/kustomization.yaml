@@ -6,4 +6,3 @@ resources:
 - issuer.yaml
 - gateway.yaml
 - management.yaml
-- credentials.sops.yaml

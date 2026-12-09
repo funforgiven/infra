@@ -1,6 +1,6 @@
 { config, lib, ... }:
 let
-  hostName = "workstation";
+  hostName = config.dendritic.workstationCheckHost;
   hostModel = config.dendritic.hosts.${hostName};
 in
 {

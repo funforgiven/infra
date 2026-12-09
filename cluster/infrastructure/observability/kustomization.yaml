@@ -8,8 +8,5 @@ resources:
 - fluent-bit.yaml
 - job-health.yaml
 - postgres-archiving.yaml
-- runtime.sops.yaml
 - grafana-route.yaml
 - etcd-backups.yaml
-- alerting.sops.yaml
-- alerting-credentials.sops.yaml

@@ -11,9 +11,14 @@ import yaml
 def capture(command, timeout=45, **kwargs):
     return subprocess.run(command, capture_output=True, check=True, timeout=timeout, **kwargs).stdout
 
+def _default_inventory_path():
+    repo = Path(__file__).resolve().parents[4]
+    live = repo / "nix/hosts/cluster/inventory.json"
+    return live if live.is_file() else repo / "nix/hosts/cluster/inventory.example.json"
+
+
 INVENTORY = json.loads(Path(
-    os.environ.get("HOMELAB_INVENTORY")
-    or Path(__file__).resolve().parents[4] / "nix/hosts/cluster/inventory.json"
+    os.environ.get("HOMELAB_INVENTORY") or _default_inventory_path()
 ).read_text())
 SERVERS = tuple(host["management"] for host in INVENTORY["hosts"].values())
 

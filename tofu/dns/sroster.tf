@@ -1,7 +1,7 @@
 resource "cloudflare_dns_record" "sroster_public" {
   count   = var.matrix_wan_ipv4_address == "" ? 0 : 1
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "sroster.example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = "sroster.${var.domain}"
   type    = "A"
   content = var.matrix_wan_ipv4_address
   ttl     = 300

@@ -4,10 +4,12 @@ resources:
 - factorio.yaml
 - monitoring.yaml
 - network-policy.yaml
-- runtime.sops.yaml
 configMapGenerator:
 - name: factorio-bootstrap
   namespace: games
+  options:
+    annotations:
+      kustomize.toolkit.fluxcd.io/substitute: disabled
   files:
   - scripts/factorio-ready.sh
   - scripts/factorio-save.sh

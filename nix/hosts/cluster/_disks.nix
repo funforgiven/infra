@@ -1,6 +1,11 @@
-{ config, lib, ... }:
+{
+  config,
+  inventoryFile ? ./inventory.example.json,
+  lib,
+  ...
+}:
 let
-  inventory = builtins.fromJSON (builtins.readFile ./inventory.json);
+  inventory = builtins.fromJSON (builtins.readFile inventoryFile);
   host = inventory.hosts.${config.networking.hostName};
   makeDisk = index: device: {
     name = "os${toString index}";

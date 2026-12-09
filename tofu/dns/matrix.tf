@@ -11,9 +11,9 @@ variable "matrix_wan_ipv4_address" {
 
 resource "cloudflare_dns_record" "matrix_public" {
   for_each = var.matrix_wan_ipv4_address == "" ? toset([]) : toset([
-    "matrix.example.invalid", "matrix-auth.example.invalid", "element.example.invalid", "chat.example.invalid", "auth.cloud.example.invalid",
+    "matrix.${var.domain}", "matrix-auth.${var.domain}", "element.${var.domain}", "chat.${var.domain}", "auth.cloud.${var.domain}",
   ])
-  zone_id = data.cloudflare_zone.homelab.zone_id
+  zone_id = data.cloudflare_zone.primary.zone_id
   name    = each.value
   type    = "A"
   content = var.matrix_wan_ipv4_address

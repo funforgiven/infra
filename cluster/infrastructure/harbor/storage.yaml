@@ -3,7 +3,7 @@ kind: PersistentVolumeClaim
 metadata:
   name: harbor-registry
   labels:
-    backup.example.invalid/harbor-state: "true"
+    backup.homelab.internal/harbor-state: "true"
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
@@ -18,7 +18,7 @@ kind: PersistentVolumeClaim
 metadata:
   name: harbor-database
   labels:
-    backup.example.invalid/harbor-state: "true"
+    backup.homelab.internal/harbor-state: "true"
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:

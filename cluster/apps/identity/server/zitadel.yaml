@@ -37,7 +37,7 @@ spec:
   values:
     zitadel:
       configmapConfig:
-        ExternalDomain: auth.cloud.example.invalid
+        ExternalDomain: auth.cloud.${CLUSTER_DOMAIN}
         ExternalPort: 443
         ExternalSecure: true
         TLS:
@@ -46,16 +46,16 @@ spec:
           Enabled: false
         FirstInstance:
           Skip: false
-          InstanceName: Homelab
+          InstanceName: ${CLUSTER_BRAND}
           DefaultLanguage: en
           Org:
-            Name: Homelab
+            Name: ${CLUSTER_BRAND}
             Human:
               UserName: iam-breakglass
               FirstName: IAM
               LastName: Breakglass
               Email:
-                Address: iam-breakglass@cloud.example.invalid
+                Address: iam-breakglass@cloud.${CLUSTER_DOMAIN}
                 Verified: true
               PasswordChangeRequired: false
       configSecretName: zitadel-secrets

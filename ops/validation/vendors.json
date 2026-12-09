@@ -26,31 +26,31 @@
       "customized": "Enable hardware virtualization, LiveMigration and bounded migration concurrency using the pinned versioned API."
     },
     {
-      "file": "cluster/infrastructure/rook/operator/snapshots/vendor/snapshot.storage.k8s.io_volumesnapshotclasses.yaml",
+      "file": "cluster/infrastructure/rook/operator/base/snapshots/vendor/snapshot.storage.k8s.io_volumesnapshotclasses.yaml",
       "url": "https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/v8.5.0/client/config/crd/snapshot.storage.k8s.io_volumesnapshotclasses.yaml",
       "sourceSHA256": "75e6565aac2c0f2949ed13ea884bbaa388cb7be576b558b709cf1168e011828d",
       "localSHA256": "75e6565aac2c0f2949ed13ea884bbaa388cb7be576b558b709cf1168e011828d"
     },
     {
-      "file": "cluster/infrastructure/rook/operator/snapshots/vendor/snapshot.storage.k8s.io_volumesnapshotcontents.yaml",
+      "file": "cluster/infrastructure/rook/operator/base/snapshots/vendor/snapshot.storage.k8s.io_volumesnapshotcontents.yaml",
       "url": "https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/v8.5.0/client/config/crd/snapshot.storage.k8s.io_volumesnapshotcontents.yaml",
       "sourceSHA256": "895a3c1e73b60f06a0deb566dd123d01bdf1b2efc5d5ff5231ff8bbcf42dafc7",
       "localSHA256": "895a3c1e73b60f06a0deb566dd123d01bdf1b2efc5d5ff5231ff8bbcf42dafc7"
     },
     {
-      "file": "cluster/infrastructure/rook/operator/snapshots/vendor/snapshot.storage.k8s.io_volumesnapshots.yaml",
+      "file": "cluster/infrastructure/rook/operator/base/snapshots/vendor/snapshot.storage.k8s.io_volumesnapshots.yaml",
       "url": "https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/v8.5.0/client/config/crd/snapshot.storage.k8s.io_volumesnapshots.yaml",
       "sourceSHA256": "b032116e987fb1d7d93cec7d942833adeb9d95c9bdc7e00c10b280c2fe4a6c33",
       "localSHA256": "b032116e987fb1d7d93cec7d942833adeb9d95c9bdc7e00c10b280c2fe4a6c33"
     },
     {
-      "file": "cluster/infrastructure/rook/operator/snapshots/vendor/rbac-snapshot-controller.yaml",
+      "file": "cluster/infrastructure/rook/operator/base/snapshots/vendor/rbac-snapshot-controller.yaml",
       "url": "https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/v8.5.0/deploy/kubernetes/snapshot-controller/rbac-snapshot-controller.yaml",
       "sourceSHA256": "99c4ac480b6c9563be0d85599e29cc7b68b25a82d250b0e789726727551e8d38",
       "localSHA256": "99c4ac480b6c9563be0d85599e29cc7b68b25a82d250b0e789726727551e8d38"
     },
     {
-      "file": "cluster/infrastructure/rook/operator/snapshots/vendor/setup-snapshot-controller.yaml",
+      "file": "cluster/infrastructure/rook/operator/base/snapshots/vendor/setup-snapshot-controller.yaml",
       "url": "https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/v8.5.0/deploy/kubernetes/snapshot-controller/setup-snapshot-controller.yaml",
       "sourceSHA256": "bab025e1fed9199c5d827f64febb572dd8b746928e48d656312a215bede74d92",
       "localSHA256": "bab025e1fed9199c5d827f64febb572dd8b746928e48d656312a215bede74d92"

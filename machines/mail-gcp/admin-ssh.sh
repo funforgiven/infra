@@ -5,7 +5,7 @@ if [[ $# -gt 1 ]]; then
   echo "Usage: $0 ['remote command']" >&2
   exit 2
 fi
-project=homelab-mail
+project="${GCP_MAIL_PROJECT:?set GCP_MAIL_PROJECT}"
 zone=europe-west1-b
 instance=stalwart
 directory=$(dirname "$(realpath "$0")")

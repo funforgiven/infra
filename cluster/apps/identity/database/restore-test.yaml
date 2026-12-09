@@ -93,10 +93,10 @@ data:
     \      resources:\n        requests: {cpu: 100m, memory: 256Mi}\n        limits: {memory: 1Gi}\n \
     \   - name: verify\n      image: docker.io/alpine/k8s:1.35.4@sha256:d9aeef2665287b9918bc57c539ba95382ba4c8d52c8b1310df5666a89d9a3d04\n\
     \      command: [/bin/sh, -ec]\n      args:\n        - |\n          for attempt in $(seq 1 120); do\n\
-    \            if discovery=\"$(curl --fail --silent --show-error --header 'Host: auth.cloud.example.invalid'\
+    \            if discovery=\"$(curl --fail --silent --show-error --header 'Host: auth.cloud.${CLUSTER_DOMAIN}'\
     \ http://127.0.0.1:8080/.well-known/openid-configuration 2>/dev/null)\"; then\n              test\
-    \ \"$(printf '%s' \"$discovery\" | jq --raw-output .issuer)\" = \"https://auth.cloud.example.invalid\"\
-    \n              curl --fail --silent --show-error --header 'Host: auth.cloud.example.invalid' http://127.0.0.1:8080/oauth/v2/keys\
+    \ \"$(printf '%s' \"$discovery\" | jq --raw-output .issuer)\" = \"https://auth.cloud.${CLUSTER_DOMAIN}\"\
+    \n              curl --fail --silent --show-error --header 'Host: auth.cloud.${CLUSTER_DOMAIN}' http://127.0.0.1:8080/oauth/v2/keys\
     \ | jq --exit-status '.keys | length > 0' >/dev/null\n              exit 0\n            fi\n     \
     \       sleep 5\n          done\n          exit 1\n      securityContext:\n        allowPrivilegeEscalation:\
     \ false\n        capabilities: {drop: [ALL]}\n        readOnlyRootFilesystem: true\n        runAsNonRoot:\
@@ -112,7 +112,7 @@ metadata:
   namespace: identity
 spec:
   schedule: 17 4 * * 0
-  timeZone: UTC
+  timeZone: ${CLUSTER_TIMEZONE}
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 2

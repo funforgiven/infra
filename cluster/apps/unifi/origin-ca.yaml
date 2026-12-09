@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: unifi-origin-ca
+  namespace: unifi
+data:
+  ca.crt: |
+    # Placeholder origin CA certificate; supply the real VM-local origin CA
+    # from the private deployment overlay (infra-private/cluster/apps/unifi/origin-ca.yaml).

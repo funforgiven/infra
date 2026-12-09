@@ -8,6 +8,9 @@ import hashlib
 import ipaddress
 import json
 import os
+
+def cluster_domain() -> str:
+    return os.environ.get('CLUSTER_DOMAIN', 'example.invalid')
 import re
 import secrets
 import subprocess
@@ -22,7 +25,7 @@ from provider_state import outputs as provider_outputs
 
 DEPLOYMENT = Path("cluster/apps/matrix")
 OBSERVABILITY = Path("cluster/infrastructure/observability")
-PROVIDER_ID = "01EXAMPLE00000000000000000"
+PROVIDER_ID = os.environ.get("MATRIX_MAS_PROVIDER_ID", "01EXAMPLE00000000000000000")
 DATABASE_HOST = "matrix-postgres-rw"
 
 
@@ -79,7 +82,7 @@ def update_runtime_rollouts(workloads, ciphertext):
             patches.append(patch)
         # This is a digest of the already-public ciphertext, never of a credential.
         patch["spec"]["template"]["metadata"]["annotations"][
-            "matrix.example.invalid/runtime-config"
+            "matrix.homelab.internal/runtime-config"
         ] = hashlib.sha256(ciphertext).hexdigest()
     temporary = patch_path.with_suffix(".yaml.tmp")
     temporary.write_text(yaml.safe_dump_all(patches, sort_keys=False))
@@ -123,8 +126,8 @@ def initialize():
     shared = secrets.token_hex(32)
     passwords = {name: secrets.token_hex(32) for name in ("synapse", "mas")}
     mas["http"] = {
-        "public_base": "https://matrix-auth.example.invalid/",
-        "issuer": "https://matrix-auth.example.invalid/",
+        "public_base": f"https://matrix-auth.{cluster_domain()}/",
+        "issuer": f"https://matrix-auth.{cluster_domain()}/",
         "listeners": [
             {
                 "name": "web",
@@ -158,7 +161,7 @@ def initialize():
     }
     mas["matrix"] = {
         "kind": "synapse",
-        "homeserver": "matrix.example.invalid",
+        "homeserver": f"matrix.{cluster_domain()}",
         "endpoint": "http://matrix-synapse:8008",
         "secret": shared,
     }
@@ -169,8 +172,8 @@ def initialize():
         "providers": [
             {
                 "id": PROVIDER_ID,
-                "issuer": "https://auth.cloud.example.invalid",
-                "human_name": "Homelab",
+                "issuer": f"https://auth.cloud.{cluster_domain()}",
+                "human_name": os.environ.get("CLUSTER_BRAND", "Homelab"),
                 "client_id": "",
                 "client_secret": "",
                 "token_endpoint_auth_method": "client_secret_basic",
@@ -187,8 +190,8 @@ def initialize():
         ]
     }
     synapse = {
-        "server_name": "matrix.example.invalid",
-        "public_baseurl": "https://matrix.example.invalid/",
+        "server_name": f"matrix.{cluster_domain()}",
+        "public_baseurl": "https://matrix.homelab.internal/",
         "report_stats": False,
         "pid_file": "/tmp/synapse.pid",
         "media_store_path": "/var/lib/matrix/media",
@@ -245,7 +248,7 @@ def initialize():
     }
     relay = {
         "homeserver": "http://matrix-client:8080",
-        "user_id": "@infra-alerts:matrix.example.invalid",
+        "user_id": f"@infra-alerts:matrix.{cluster_domain()}",
         "device_id": "INFRA_ALERTS",
         "access_token": "",
         "room_id": "",
@@ -290,7 +293,7 @@ def provider_values(provider):
 async def enroll_bot(args):
     from nio import AsyncClient, AsyncClientConfig, RoomCreateResponse, RoomPreset
 
-    if not re.fullmatch(r"@[a-z0-9._=/-]+:matrix\.example\.invalid", args.owner):
+    if not re.fullmatch(rf"@[a-z0-9._=/-]+:matrix\.{re.escape(cluster_domain())}", args.owner):
         raise ValueError("alert-room owner must be a local Matrix user")
     target = DEPLOYMENT / "runtime.sops.yaml"
     document = load_secret(target)
@@ -441,7 +444,7 @@ def configure_alerting(args):
             host, {"paths": ["/notify"], "token": secrets.token_urlsafe(32)}
         )
         host_config = {
-            "url": "https://matrix-alerts.example.invalid/notify",
+            "url": f"https://matrix-alerts.{cluster_domain()}/notify",
             "producer_id": host,
             "token": relay["producers"][host]["token"],
         }
@@ -562,7 +565,7 @@ def qualify(args):
     ):
         try:
             with urllib.request.urlopen(
-                "https://matrix.example.invalid" + path, timeout=10
+                f"https://matrix.{cluster_domain()}" + path, timeout=10
             ) as response:
                 status = response.status
         except urllib.error.HTTPError as error:
@@ -591,7 +594,7 @@ def qualify(args):
     def recent_restore(job):
         status = job.get("status", {})
         if job["metadata"].get("labels", {}).get(
-            "matrix.example.invalid/qualification"
+            "matrix.homelab.internal/qualification"
         ) != "true" or not status.get("succeeded"):
             return False
         completed = datetime.datetime.fromisoformat(
@@ -643,7 +646,7 @@ def retire_telegram():
 
 
 def publish(args):
-    image = "harbor.cloud.example.invalid/matrix/runtime"
+    image = f"harbor.cloud.{cluster_domain()}/matrix/runtime"
     tag = "1.0.0"
     published = run(
         [
@@ -660,19 +663,23 @@ def publish(args):
     kfile = DEPLOYMENT / "kustomization.yaml"
     k = yaml.safe_load(kfile.read_text())
     images = k.setdefault("images", [])
-    entry = next((item for item in images if item["name"] == image), None)
+    entry = next((item for item in images if item["name"] in ("matrix-runtime", image)), None)
     if entry is None:
-        entry = {"name": image}
+        entry = {"name": "matrix-runtime", "newName": image}
         images.append(entry)
-    entry.update(newName=image, digest=digest)
+    if "${CLUSTER_DOMAIN}" not in entry.get("newName", ""):
+        entry["newName"] = image
+    entry["digest"] = digest
     restore_file = DEPLOYMENT / "velero-access/base/restore.yaml"
     restore_docs = list(yaml.safe_load_all(restore_file.read_text()))
+    templated_destination = "harbor.cloud.${CLUSTER_DOMAIN}/matrix/runtime:" + tag
     for doc in restore_docs:
         if doc["kind"] == "ConfigMap":
             value = doc["data"]["resource-modifiers.yaml"]
+            target_dest = templated_destination if templated_destination in value else destination
             updated, count = re.subn(
-                re.escape(destination) + r"(?:@sha256:[a-f0-9]{64})?",
-                destination + "@" + digest, value,
+                re.escape(target_dest) + r"(?:@sha256:[a-f0-9]{64})?",
+                target_dest + "@" + digest, value,
             )
             if count != 1:
                 raise ValueError("expected one Matrix verifier image in the restore modifiers")
@@ -691,7 +698,7 @@ def main():
     bot = sub.add_parser("enroll-bot")
     bot.add_argument("--kubeconfig", dest="cluster_kubeconfig", default=os.environ.get("KUBECONFIG"))
     bot.add_argument("--owner", required=True)
-    bot.add_argument("--homeserver", default="https://matrix.example.invalid")
+    bot.add_argument("--homeserver", default=f"https://matrix.{cluster_domain()}")
     device = sub.add_parser("approve-device")
     for name in ("user", "device", "fingerprint"):
         device.add_argument("--" + name, required=True)

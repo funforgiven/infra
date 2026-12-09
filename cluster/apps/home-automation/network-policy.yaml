@@ -39,9 +39,9 @@ spec:
       port: 9000
   - from:
     - ipBlock:
-        cidr: 10.0.10.0/24
+        cidr: ${CLUSTER_LAN_CIDR}
     - ipBlock:
-        cidr: 10.0.91.2/32
+        cidr: ${CLUSTER_VPN_WORKSTATION_IP}/32
     ports:
     - protocol: TCP
       port: 8123

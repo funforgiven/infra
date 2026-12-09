@@ -1,7 +1,7 @@
 # Velero backup controller
 
 Velero writes homelab backups to the private
-`homelab-recovery-example` Backblaze B2 bucket under
+`<b2-bucket>` Backblaze B2 bucket under
 `services/kubernetes/`. Other recovery data shares the bucket but uses
 different prefixes and credentials.
 

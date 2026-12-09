@@ -21,4 +21,4 @@ data:
   POSTGRES_USER: audiomuse
   PYTHONDONTWRITEBYTECODE: '1'
   TEMP_DIR: /tmp/audio
-  TZ: UTC
+  TZ: ${CLUSTER_TIMEZONE}

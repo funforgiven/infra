@@ -33,7 +33,7 @@ spec:
               - key: kubernetes.io/hostname
                 operator: In
                 values:
-                - node-3
+                - node-1
                 - node-2
       containers:
       - name: crypt

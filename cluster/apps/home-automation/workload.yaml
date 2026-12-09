@@ -27,7 +27,7 @@ metadata:
   namespace: home-automation
   annotations:
     metallb.io/address-pool: services
-    metallb.io/loadBalancerIPs: 10.0.40.120
+    metallb.io/loadBalancerIPs: ${CLUSTER_HA_VIP}
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Local
@@ -55,7 +55,7 @@ spec:
       labels:
         app.kubernetes.io/name: home-assistant
         app.kubernetes.io/part-of: home-automation
-        backup.example.invalid/verify: automation
+        backup.homelab.internal/verify: automation
       annotations:
         k8s.v1.cni.cncf.io/networks: '[{"name":"automation-lan","interface":"net1"}]'
         backup.velero.io/backup-volumes: backups
@@ -67,7 +67,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       nodeSelector:
-        example.invalid.node-restriction.kubernetes.io/iot: 'true'
+        homelab.internal.node-restriction.kubernetes.io/iot: 'true'
       securityContext:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
@@ -102,6 +102,17 @@ spec:
         command:
         - python
         - /bootstrap/bootstrap.py
+        env:
+        - name: CLUSTER_DOMAIN
+          value: ${CLUSTER_DOMAIN}
+        - name: CLUSTER_TIMEZONE
+          value: ${CLUSTER_TIMEZONE}
+        - name: CLUSTER_COUNTRY
+          value: ${CLUSTER_COUNTRY}
+        - name: CLUSTER_CURRENCY
+          value: ${CLUSTER_CURRENCY}
+        - name: CLUSTER_POD_CIDR
+          value: ${CLUSTER_POD_CIDR}
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000
@@ -178,7 +189,9 @@ spec:
         - /config
         env:
         - name: TZ
-          value: UTC
+          value: ${CLUSTER_TIMEZONE}
+        - name: HOME_EXTERNAL_URL
+          value: https://home.${CLUSTER_DOMAIN}
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000
@@ -242,7 +255,9 @@ spec:
         - /app/node_modules/matter-server/dist/esm/MatterServer.js
         env:
         - name: TZ
-          value: UTC
+          value: ${CLUSTER_TIMEZONE}
+        - name: HOME_EXTERNAL_URL
+          value: https://home.${CLUSTER_DOMAIN}
         - name: STORAGE_PATH
           value: /data
         - name: LISTEN_ADDRESS
@@ -299,7 +314,9 @@ spec:
         - /bootstrap/mosquitto.conf
         env:
         - name: TZ
-          value: UTC
+          value: ${CLUSTER_TIMEZONE}
+        - name: HOME_EXTERNAL_URL
+          value: https://home.${CLUSTER_DOMAIN}
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000
@@ -346,7 +363,9 @@ spec:
         - /bootstrap/start-zigbee.sh
         env:
         - name: TZ
-          value: UTC
+          value: ${CLUSTER_TIMEZONE}
+        - name: HOME_EXTERNAL_URL
+          value: https://home.${CLUSTER_DOMAIN}
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000

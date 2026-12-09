@@ -40,7 +40,7 @@ class RouteBoundaryTests(unittest.TestCase):
 
     def test_unapproved_hostname_requires_review(self):
         route = next(doc for doc in self.documents if doc["kind"] == "HTTPRoute")
-        route["spec"]["hostnames"].append("unapproved.example.invalid")
+        route["spec"]["hostnames"].append("unapproved.${CLUSTER_DOMAIN}")
         with self.assertRaisesRegex(ValueError, "Unexpected hostname"):
             routes.transform(self.documents)
 
@@ -68,7 +68,7 @@ class NetworkBoundaryTests(unittest.TestCase):
                             "Egress" in d["spec"]["policyTypes"] and
                             not d["spec"].get("egress") for d in policies))
         router = next(d for d in policies_from("access/routing.yaml") if d["metadata"]["name"] == "routing-peers")
-        self.assertEqual(router["spec"]["podSelector"]["matchLabels"], {"access.example.invalid/netbird-router": "services"})
+        self.assertEqual(router["spec"]["podSelector"]["matchLabels"], {"access.homelab.internal/netbird-router": "services"})
         self.assertIn("Egress", router["spec"]["policyTypes"])
         self.assertFalse(any(rule == {} for rule in router["spec"]["egress"]))
         server = next(d for d in policies_from("server/network-policy.yaml") if d["metadata"]["name"] == "server")

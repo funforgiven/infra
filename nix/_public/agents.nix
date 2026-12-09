@@ -1,0 +1,29 @@
+_: {
+  perSystem.files.file."AGENTS.md".text = ''
+    # Repository instructions
+
+    ## Docs and validation
+
+    - Read `README.md`, `docs/ARCHITECTURE.md`, and the nearest local `README.md` before changing a subsystem.
+    - Run `nix fmt` and the matching validation checks from `README.md` (plus any co-located subsystem checks under `nix/`) for touched areas.
+
+    ## Public vs. private boundary
+
+    - This public repository is owner- and host-agnostic. Never commit SOPS secrets, public keys, personal domains/emails, WAN IPs, Wi-Fi SSIDs/MACs, or concrete host-to-hardware bindings here; those belong in the companion private deployment repo (`infra-private`).
+    - Run `nix run .#repository-secret-scan --accept-flake-config` before committing to enforce both `gitleaks` and privacy-pattern guards.
+
+    ## Nix and generated files
+
+    - Never hand-edit generated files (`AGENTS.md`, `flake.nix`, `.gitignore`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `.pre-commit-config.yaml`); edit their Nix sources under `nix/` and regenerate via `write-flake`, `write-files`, or `nix develop`.
+    - `outputs.nix` auto-imports every `.nix` file under `nix/` (except paths prefixed with `_`) into `flakeModules.default` via `import-tree`, and loads public-only fixture hosts and repo generators from `nix/_public/`.
+    - Nix flakes ignore untracked files; use `git add -N <path>` so new files evaluate without staging them.
+    - Pass `--accept-flake-config` to `nix` commands; `abort-on-warn = true` treats Nix evaluation warnings as errors.
+
+    ## Git
+
+    - Work directly on `main` (no separate branches or worktrees needed).
+    - Use Conventional Commits; check existing commits for naming and scope.
+    - Inspect `git status` before staging; stage explicit paths for one cohesive scope and never stage or revert unrelated uncommitted changes.
+    - Sign every commit (Flux verifies `main`) and keep history linear (rebase and fast-forward; no merge commits).
+  '';
+}

@@ -18,11 +18,23 @@ variable "project_id" {
 
 variable "alert_email" {
   type        = string
-  description = "Operator mailbox outside example.invalid for independent delivery of alerts"
+  description = "Operator mailbox outside ${var.domain} for independent delivery of alerts"
   validation {
-    condition     = can(regex("^[^@ ]+@[^@ ]+\\.[^@ ]+$", var.alert_email)) && !endswith(lower(var.alert_email), "@example.invalid")
+    condition     = can(regex("^[^@ ]+@[^@ ]+\\.[^@ ]+$", var.alert_email)) && !endswith(lower(var.alert_email), "@${var.domain}")
     error_message = "Use an external notification mailbox that remains available during a mail outage."
   }
+}
+
+variable "domain" {
+  description = "Primary mail domain"
+  type        = string
+  default     = "example.invalid"
+}
+
+variable "vpc_subnet_cidr" {
+  description = "Private VPC subnet CIDR for the mail VM"
+  type        = string
+  default     = "198.19.91.0/28"
 }
 
 variable "enable_runtime" {
@@ -81,7 +93,7 @@ resource "google_compute_network" "mail" {
 resource "google_compute_subnetwork" "mail" {
   name                     = "mail"
   network                  = google_compute_network.mail.id
-  ip_cidr_range            = "198.19.91.0/28"
+  ip_cidr_range            = var.vpc_subnet_cidr
   private_ip_google_access = true
 }
 

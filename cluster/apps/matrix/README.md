@@ -16,9 +16,9 @@ device and approved recipient devices must be preserved on restore.
 | `https://auth.cloud.example.invalid` | Public ZITADEL discovery/login assets; management stays private |
 | `https://matrix-alerts.example.invalid/notify` | Trusted LAN/WireGuard; scoped producer bearer authentication |
 
-The dedicated public Envoy VIP is `10.0.40.128`, with RouterOS forwarding
+The dedicated public Envoy VIP is `CLUSTER_PUBLIC_GW_VIP`, with RouterOS forwarding
 WAN TCP 443 and narrow LAN reflection. The private gateway is
-`10.0.40.122`; ZITADEL management uses `10.0.20.131`. The canonical client is
+`CLUSTER_SERVICES_GW_VIP`; ZITADEL management uses `CLUSTER_MGMT_GW_VIP`. The canonical client is
 `element.example.invalid`; `chat.example.invalid` redirects there. Public records use
 the WAN IPv4 with Cloudflare proxying disabled. Cert-manager uses
 public resolvers for DNS-01 checks; see its

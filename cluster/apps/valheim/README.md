@@ -8,8 +8,8 @@ RouterOS, SOPS, monitoring and Velero setup as [Factorio](../factorio/README.md)
 | Server browser name | `Homelab Valheim` |
 | World | `Homelab`, new world with normal vanilla settings |
 | Clients | Steam, including Steam Deck; up to 10 players |
-| MetalLB VIP | `10.0.40.124:2456/udp`; Steam query port `2457/udp` |
-| Internet path | core-router WAN UDP `2456-2457` to the MetalLB VIP, with LAN reflection |
+| MetalLB VIP | `<valheim-vip>:2456/udp`; Steam query port `2457/udp` |
+| Internet path | Core router WAN UDP `2456-2457` to the MetalLB VIP, with LAN reflection |
 | State | One 20 GiB `ceph-block` volume; one writer |
 | Runtime | 2 CPU and 4 GiB requested; 8 GiB memory ceiling; no CPU throttle |
 | Access | Public listing, separate shared password; no initial administrators |
@@ -17,7 +17,7 @@ RouterOS, SOPS, monitoring and Velero setup as [Factorio](../factorio/README.md)
 
 Friends use the public browser or the site's public IP on port `2456`. Steam
 Favorites uses query port `2457`. The trusted LAN can connect directly to
-`10.0.40.124:2456`; other local LANs use the public endpoint through reflection.
+`<valheim-vip>:2456`; other local LANs use the public endpoint through reflection.
 The Supervisor control socket is local to the container and has no network
 listener. Only the two game UDP ports are exposed.
 
@@ -81,7 +81,7 @@ ansible-playbook reconcile-routeros.yaml \
 ```
 
 This reconciles all declared game and Syncthing forwards. Wait for the Valheim
-StatefulSet and `10.0.40.124` LoadBalancer address, then verify one LAN and one
+StatefulSet and `<valheim-vip>` LoadBalancer address, then verify one LAN and one
 external player connection. Initial Steam downloads can take several minutes.
 The two game servers together request 4 CPU and 8 GiB before platform overhead;
 check node capacity before activation. Password changes are picked up at the

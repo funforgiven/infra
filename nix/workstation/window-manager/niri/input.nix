@@ -1,6 +1,7 @@
 { config, ... }:
 let
   physicalLayout = config.dendritic.input.physicalXkbLayout;
+  fcitxGroupName = config.dendritic.input.fcitxGroupName;
 in
 {
   config.home.gui =
@@ -11,7 +12,6 @@ in
       ...
     }:
     let
-      fcitxGroupName = "Primary or Japanese";
       desiredFcitxGlobalOptions = {
         Hotkey = {
           EnumerateWithTriggerKeys = false;
@@ -62,7 +62,7 @@ in
       assertions = [
         {
           assertion = niriKeyboard.xkb.layout == physicalLayout && !niriHasLayoutSwitch;
-          message = "Niri must keep one fixed Primary layout and must not own language-switching binds.";
+          message = "Niri must keep one fixed physical layout and must not own language-switching binds.";
         }
         {
           assertion = fcitxSettings.globalOptions == desiredFcitxGlobalOptions;
@@ -70,7 +70,7 @@ in
         }
         {
           assertion = fcitxSettings.inputMethod == desiredFcitxProfile;
-          message = "Fcitx must expose exactly direct Primary followed by Mozc with internal US romaji mapping.";
+          message = "Fcitx must expose exactly direct physical-layout input followed by Mozc with internal US romaji mapping.";
         }
       ];
 

@@ -64,7 +64,7 @@ internet exit routing. The built-in all-to-all policy is disabled before the
 external identity provider or routing peers are enabled and is then managed by
 OpenTofu.
 
-The gateway has a ClusterIP at `10.96.0.80`, with no LoadBalancer or NodePort.
+The gateway has a fixed ClusterIP (`CLUSTER_NETBIRD_SERVICE_IP`), with no LoadBalancer or NodePort.
 Its ingress NetworkPolicy accepts HTTPS only from the labeled NetBird routing
 pods in `netbird-routing`. Application login is still required. The LAN
 gateway's IP restrictions are unchanged.
@@ -159,7 +159,7 @@ The routing container receives `NB_PRESHARED_KEY` from the immutable Secret
 in `access/router-psk.sops.yaml`. On Android, disconnect NetBird, open
 **Settings → Advanced → Pre-shared key**, enter the key, save and reconnect.
 Transfer the key privately between devices. A phone using the active key
-completed authenticated handshakes with Node-2 and Node-3 and opened
+completed authenticated handshakes with node-2 and node-3 and opened
 Home Assistant over cellular data.
 
 To enroll a replacement phone, run this from the repository root on the
@@ -193,7 +193,7 @@ NetBird’s quantum-resistance indicator tracks Rosenpass separately.
 ### Infrastructure access
 
 Keep the native MikroTik WireGuard configuration and direct management addresses
-on the administrator device. Infrastructure SSH and PiKVM must remain usable
+on the administrator device. Infrastructure SSH and out-of-band IP-KVM must remain usable
 without Kubernetes DNS, ZITADEL, NetBird or a private application gateway.
 The router and home internet must still be reachable for remote recovery.
 Keep the MikroTik recovery interface and administrator peer enabled; disconnect
@@ -205,7 +205,7 @@ own peers. The administrator peer is labelled `workstation`, but the
 label alone does not identify the physical device holding its private key.
 
 NetBird database recovery uses the Barman archive at
-`s3://homelab-recovery-example/services/kubernetes/plugins/netbird/postgresql/` with the
+`s3://<b2-bucket>/services/kubernetes/plugins/netbird/postgresql/` with the
 SOPS-encrypted database password, store encryption key, cookie key and relay
 secret from this repository. Restore to an isolated CloudNativePG cluster
 first, using a different destination prefix for its own WAL archive. Inspect

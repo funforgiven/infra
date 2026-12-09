@@ -11,7 +11,7 @@ data:
       backupStorageLocation:
       - name: default
         provider: aws
-        bucket: homelab-recovery-example
+        bucket: ${B2_BUCKET}
         prefix: services/kubernetes/plugins/nixos-v1/velero
         default: true
         accessMode: ReadOnly
@@ -28,7 +28,7 @@ data:
       backupStorageLocation:
       - name: default
         provider: aws
-        bucket: homelab-recovery-example
+        bucket: ${B2_BUCKET}
         prefix: services/kubernetes/plugins/nixos-v2/velero
         default: true
         accessMode: ReadWrite

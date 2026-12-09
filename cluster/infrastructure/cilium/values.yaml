@@ -1,17 +1,17 @@
 kubeProxyReplacement: true
-k8sServiceHost: 10.0.20.128
+k8sServiceHost: ${CLUSTER_API_VIP}
 k8sServicePort: '6443'
 routingMode: tunnel
 tunnelProtocol: vxlan
 MTU: 1450
 devices:
-- bond0.20
-- bond0.40
+- bond0.${CLUSTER_MGMT_VLAN}
+- bond0.${CLUSTER_SERVICES_VLAN}
 ipam:
   mode: cluster-pool
   operator:
     clusterPoolIPv4PodCIDRList:
-    - 10.244.0.0/16
+    - ${CLUSTER_POD_CIDR}
     clusterPoolIPv4MaskSize: 24
 ipv4:
   enabled: true

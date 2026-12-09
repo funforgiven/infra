@@ -1,4 +1,4 @@
-"""Control the room light and AC airflow from two RODECaster MIDI pads."""
+"""Control room lighting and HVAC airflow from two RODECaster MIDI pads."""
 
 import argparse
 import json
@@ -15,9 +15,21 @@ import urllib.parse
 import urllib.request
 
 
-ACTIONS = {106: "room-light", 107: "room-airflow"}
-LABELS = {"room-light": "Room light toggle", "room-airflow": "Room HVAC comfort/swing"}
-COOLDOWN = {"room-light": 0.3, "room-airflow": 2.0}
+DEFAULT_SPEC = {
+    "room-light": {"cc": 106, "label": "Room light toggle", "cooldown": 0.3},
+    "room-airflow": {"cc": 107, "label": "HVAC airflow toggle", "cooldown": 2.0},
+}
+
+
+def _load_spec():
+    raw = os.environ.get("HOME_MIDI_ACTIONS_JSON")
+    return json.loads(raw) if raw else DEFAULT_SPEC
+
+
+SPEC = _load_spec()
+ACTIONS = {int(cfg["cc"]): name for name, cfg in SPEC.items()}
+LABELS = {name: cfg["label"] for name, cfg in SPEC.items()}
+COOLDOWN = {name: float(cfg["cooldown"]) for name, cfg in SPEC.items()}
 LOG = logging.getLogger("home-midi")
 
 
@@ -44,10 +56,10 @@ def load_webhooks():
     name = "ha-webhooks" if "CREDENTIALS_DIRECTORY" in os.environ else "home-assistant-midi-webhooks"
     config = json.loads((directory / name).read_text())
     if set(config) != set(LABELS):
-        raise ValueError("Expected exactly the two configured home controls")
+        raise ValueError("Expected exactly the configured home controls")
     for value in config.values():
         url = urllib.parse.urlsplit(value)
-        if (url.scheme != "https" or url.netloc != "home.example.invalid"
+        if (url.scheme != "https" or url.netloc != os.environ.get("HOME_ASSISTANT_HOST", "home.example.invalid")
                 or url.query or url.fragment
                 or not re.fullmatch(r"/api/webhook/[A-Za-z0-9_-]{40,}", url.path)):
             raise ValueError("Invalid home control endpoint")
@@ -123,7 +135,7 @@ def listen(webhooks):
     worker.start()
     port = None
     try:
-        LOG.info("Waiting for RODECaster Duo; channel 16, CC 106–107")
+        LOG.info("Waiting for RODECaster Duo; channel 16, CC %s", sorted(ACTIONS))
         while not stopped.is_set():
             name = select_port(backend.get_input_names())
             if port is not None and (port.closed or port.name != name):
@@ -147,7 +159,7 @@ def listen(webhooks):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("listen", help="Listen for the two home-control MIDI pads")
+    commands.add_parser("listen", help="Listen for the configured home-control MIDI pads")
     action = commands.add_parser("trigger", help="Send one home-control command")
     action.add_argument("action", choices=LABELS)
     action.add_argument("--dry-run", action="store_true")

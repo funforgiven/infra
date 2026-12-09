@@ -37,9 +37,10 @@ def main():
         "sroster-api": ("sroster", "api"),
         "sroster-web": ("sroster", "web"),
     }[args.application]
-    settings = decrypt_one(ROOT / "secrets/homelab/harbor-registry.yaml")
+    repo_root = Path.cwd() if (Path.cwd() / "secrets/homelab/harbor-registry.yaml").is_file() else ROOT
+    settings = decrypt_one(repo_root / "secrets/homelab/harbor-registry.yaml")
     hostname = settings["registry"]
-    if hostname != "harbor.cloud.example.invalid":
+    if not isinstance(hostname, str) or not hostname.startswith("harbor.cloud."):
         sys.exit("Unexpected publishing destination in registry credentials")
     image_name = f"{hostname}/{project}/{repository}"
     destination = f"{image_name}:{args.tag}"

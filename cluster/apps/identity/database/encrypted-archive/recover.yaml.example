@@ -37,7 +37,7 @@ spec:
         protocol: TCP
   - toEndpoints:
     - matchLabels:
-        backup.example.invalid/endpoint: reader
+        backup.homelab.internal/endpoint: reader
     toPorts:
     - ports:
       - port: '8443'
@@ -55,7 +55,7 @@ spec:
   imageName: ghcr.io/cloudnative-pg/postgresql:18.4-standard-trixie@sha256:f0cc49632b5cc1e51f65ba03658c89bd31d64ea2672b14843a808a8d281417e1
   inheritedMetadata:
     labels:
-      backup.example.invalid/archive: zitadel-restore
+      backup.homelab.internal/archive: zitadel-restore
       velero.io/exclude-from-backup: 'true'
   affinity:
     nodeSelector:

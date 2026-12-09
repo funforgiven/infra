@@ -10,7 +10,7 @@ spec:
     kind: ClusterIssuer
     name: letsencrypt-cloudflare
   dnsNames:
-  - sroster.example.invalid
+  - sroster.${CLUSTER_DOMAIN}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -24,4 +24,4 @@ spec:
     kind: ClusterIssuer
     name: letsencrypt-cloudflare
   dnsNames:
-  - sroster-publisher.example.invalid
+  - sroster-publisher.${CLUSTER_DOMAIN}

@@ -56,7 +56,7 @@ resource "google_monitoring_uptime_check_config" "jmap" {
   period       = "300s"
   monitored_resource {
     type   = "uptime_url"
-    labels = { project_id = var.project_id, host = "mail.example.invalid" }
+    labels = { project_id = var.project_id, host = "mail.${var.domain}" }
   }
   http_check {
     path         = "/jmap/session"

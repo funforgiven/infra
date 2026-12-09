@@ -15,14 +15,14 @@ spec:
       labels:
         app.kubernetes.io/name: netbird-server
       annotations:
-        netbird.example.invalid/auth-mode: sso
-        netbird.example.invalid/stun: worker-daemonset
+        netbird.homelab.internal/auth-mode: sso
+        netbird.homelab.internal/stun: worker-daemonset
     spec:
       automountServiceAccountToken: false
       hostAliases:
-      - ip: 10.0.40.128
+      - ip: ${CLUSTER_PUBLIC_GW_VIP}
         hostnames:
-        - netbird.example.invalid
+        - netbird.${CLUSTER_DOMAIN}
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -164,7 +164,7 @@ metadata:
   namespace: netbird
   annotations:
     metallb.io/address-pool: services
-    metallb.io/loadBalancerIPs: 10.0.40.129
+    metallb.io/loadBalancerIPs: ${CLUSTER_NETBIRD_STUN_VIP}
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Local

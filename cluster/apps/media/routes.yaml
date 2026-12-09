@@ -9,7 +9,7 @@ spec:
     namespace: services-network
     sectionName: https
   hostnames:
-  - music.example.invalid
+  - music.${CLUSTER_DOMAIN}
   rules:
   - matches:
     - path:
@@ -64,7 +64,7 @@ spec:
     namespace: services-network
     sectionName: https
   hostnames:
-  - upload.example.invalid
+  - upload.${CLUSTER_DOMAIN}
   rules:
   - backendRefs:
     - name: sftpgo
@@ -81,7 +81,7 @@ spec:
     namespace: services-network
     sectionName: https
   hostnames:
-  - audiomuse.example.invalid
+  - audiomuse.${CLUSTER_DOMAIN}
   rules:
   - backendRefs:
     - name: audiomuse
@@ -98,7 +98,7 @@ spec:
     namespace: services-network
     sectionName: http
   hostnames:
-  - audiomuse.example.invalid
+  - audiomuse.${CLUSTER_DOMAIN}
   rules:
   - filters:
     - type: RequestRedirect
@@ -125,5 +125,5 @@ spec:
     - action: Allow
       principal:
         clientCIDRs:
-        - 10.0.10.0/24
-        - 10.0.91.0/24
+        - ${CLUSTER_LAN_CIDR}
+        - ${CLUSTER_VPN_ADMIN_CIDR}

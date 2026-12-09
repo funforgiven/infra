@@ -11,7 +11,7 @@ configuration directory `/etc/cni/net.d`. It creates the unnumbered VLAN-50
 RouterOS/Omada carry VLAN 50. Prepare that network before releasing the home
 automation stage.
 
-Home Assistant and its colocated services use `10.0.50.10`; the separate
+Home Assistant and its colocated services use `CLUSTER_IOT_HA_IP`; the separate
 OTBR uses `.50.11`. The Zigbee and Thread radios use `.50.20`/`.50.21`.
 Restore pairing keys, PAN/network identity and the Thread operational dataset
 before connecting either workload. Macvlan delivers packets by destination MAC,

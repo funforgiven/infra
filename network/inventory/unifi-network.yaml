@@ -1,0 +1,60 @@
+version: 1
+# Example WLAN settings for native UniFi enrollment. Concrete AP models,
+# channels, and management addresses live in infra-private/network/inventory/.
+site: Homelab WiFi
+role: access-points-only
+controller:
+  hostname: unifi.example.invalid
+  managementAddress: 10.0.40.127
+  informUrl: http://10.0.40.127:8080/inform
+  informDnsName: unifi
+  remoteAccess: false
+  automaticUpdates: true
+  wirelessMeshing: false
+networks:
+  - name: Trusted
+    vlan: 10
+    router: third-party
+  - name: IoT
+    vlan: 50
+    router: third-party
+accessPoints:
+  - name: ap-1
+    model: Example-AP-1
+    mac: 02:00:00:00:01:0A
+    address: 10.0.90.6
+    switch: access-switch
+    switchPort: 6
+    managementVlan: 90
+    managementVlanOverride: false
+    addressMode: dhcp-reservation
+    radios:
+      - band: 2.4GHz
+        channelWidthMHz: 20
+      - band: 5GHz
+        channelWidthMHz: 80
+      - band: 6GHz
+        channelWidthMHz: 160
+wireless:
+  country: US
+  ssids:
+    - name: HomelabWiFi
+      vlan: 10
+      bands: [5GHz, 6GHz]
+      security: WPA3-Personal
+      pmf: required
+      multiLinkOperation: true
+      fastRoaming: false
+      pskSecretFile: secrets/escrow/omada.yaml
+      pskSecretRef: wireless.psks.personal
+    - name: Homelab_IoT
+      vlan: 50
+      bands: [2.4GHz]
+      security: WPA2-Personal-AES
+      pmf: optional
+      multiLinkOperation: false
+      fastRoaming: false
+      clientIsolation: false
+      pskSecretFile: secrets/escrow/omada.yaml
+      pskSecretRef: wireless.psks.iot
+  sixGhz: enabled

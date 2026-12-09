@@ -9,7 +9,7 @@ spec:
     namespace: services-network
     sectionName: https
   hostnames:
-  - phbot.example.invalid
+  - phbot.${CLUSTER_DOMAIN}
   rules:
   - filters:
     - type: ResponseHeaderModifier
@@ -37,5 +37,5 @@ spec:
     - action: Allow
       principal:
         clientCIDRs:
-        - 10.0.10.20/32
-        - 10.0.91.0/24
+        - ${CLUSTER_WORKSTATION_IP}/32
+        - ${CLUSTER_VPN_ADMIN_CIDR}

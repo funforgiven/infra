@@ -6,6 +6,9 @@ import base64
 import datetime
 import json
 import os
+
+def cluster_domain() -> str:
+    return os.environ.get('CLUSTER_DOMAIN', 'example.invalid')
 import re
 import secrets
 import subprocess
@@ -69,17 +72,17 @@ def prepare():
     )
     config = {"server": {
         "listenAddress": ":8080",
-        "exposedAddress": "https://netbird.example.invalid:443",
-        "stuns": [{"uri": "stun:netbird-stun.example.invalid:3478"}], "metricsPort": 9090,
+        "exposedAddress": f"https://netbird.{cluster_domain()}:443",
+        "stuns": [{"uri": f"stun:netbird-stun.{cluster_domain()}:3478"}], "metricsPort": 9090,
         "healthcheckAddress": ":9000", "logLevel": "info", "logFile": "console",
         "dataDir": "/var/lib/netbird",
         "authSecret": secrets.token_urlsafe(48),
         "disableAnonymousMetrics": True, "disableGeoliteUpdate": True,
         "auth": {
-            "issuer": "https://netbird.example.invalid/oauth2",
+            "issuer": "https://netbird.homelab.internal/oauth2",
             "localAuthDisabled": False,
             "sessionCookieEncryptionKey": base64.b64encode(secrets.token_bytes(32)).decode(),
-            "dashboardRedirectURIs": ["https://netbird-api.example.invalid/nb-auth"],
+            "dashboardRedirectURIs": [f"https://netbird-api.{cluster_domain()}/nb-auth"],
             "cliRedirectURIs": ["http://localhost:53000/", "http://localhost:54000/"],
         },
         "store": {
@@ -95,7 +98,7 @@ def prepare():
     }, "kubernetes.io/basic-auth"))
     if not BOOTSTRAP.exists():
         encrypt(BOOTSTRAP, {
-            "email": "netbird-bootstrap@example.invalid",
+            "email": f"netbird-bootstrap@{cluster_domain()}",
             "password": secrets.token_urlsafe(48),
         })
 
@@ -206,7 +209,7 @@ def rotate_credentials():
     for name in ("tofu-netbird", "kubernetes-netbird"):
         current = state[name]
         generated = api(
-            "https://netbird-api.example.invalid",
+            f"https://netbird-api.{cluster_domain()}",
             f"/users/{current['user_id']}/tokens", current["plain_token"],
             {"name": "gitops-rotation", "expires_in": 365},
         )
@@ -225,7 +228,7 @@ def rotate_credentials():
     documents = list(yaml.safe_load_all(path.read_text()))
     helm = next(doc for doc in documents if doc["kind"] == "HelmRelease")
     helm["spec"]["values"]["operator"]["podAnnotations"] = {
-        "netbird.example.invalid/credential-generation": secrets.token_hex(8),
+        "netbird.homelab.internal/credential-generation": secrets.token_hex(8),
     }
     path.write_text(yaml.safe_dump_all(documents, sort_keys=False))
     token_alerts(state)
@@ -233,7 +236,7 @@ def rotate_credentials():
 
 def close_bootstrap():
     state = decrypt(BOOTSTRAP)
-    users = api("https://netbird-api.example.invalid", "/users", state["tofu-netbird"]["plain_token"])
+    users = api(f"https://netbird-api.{cluster_domain()}", "/users", state["tofu-netbird"]["plain_token"])
     if not any(
         not user["is_service_user"] and user["id"] != state["owner_id"]
         and user.get("idp_id") and user["idp_id"] != "local"
@@ -251,7 +254,7 @@ def close_bootstrap():
     documents = list(yaml.safe_load_all(path.read_text()))
     workload = next(doc for doc in documents if doc["kind"] == "Deployment")
     workload["spec"]["template"]["metadata"]["annotations"] = {
-        "netbird.example.invalid/auth-mode": "sso",
+        "netbird.homelab.internal/auth-mode": "sso",
     }
     for env in workload["spec"]["template"]["spec"]["containers"][0]["env"]:
         if env["name"] == "NB_SETUP_PAT_ENABLED":

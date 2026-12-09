@@ -30,7 +30,7 @@ metadata:
   name: beets-data
   namespace: media
   labels:
-    backup.example.invalid/volume-snapshot: "true"
+    backup.homelab.internal/volume-snapshot: "true"
 spec:
   accessModes:
   - ReadWriteOnce
@@ -71,7 +71,7 @@ metadata:
   name: audiomuse-postgres-dumps
   namespace: media
   labels:
-    backup.example.invalid/volume-snapshot: "true"
+    backup.homelab.internal/volume-snapshot: "true"
 spec:
   accessModes:
   - ReadWriteOnce

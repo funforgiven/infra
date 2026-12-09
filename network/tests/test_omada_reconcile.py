@@ -96,7 +96,18 @@ def ssid_detail(name: str, ssid_id: str, band: int, vlan: int) -> dict[str, obje
 
 
 class FakeApi:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        site: str = "Homelab",
+        switch_mac: str = "02-00-00-00-02-01",
+        switch_model: str = "Example-Switch-8P v1.0",
+        ap_mac: str = "02-00-00-00-02-02",
+    ) -> None:
+        self.site_name = site
+        self.switch_mac = switch_mac
+        self.switch_model = switch_model
+        self.ap_mac = ap_mac
         self.calls: list[tuple[str, object]] = []
         self.networks = [
             network(name, vlan) for name, vlan in (
@@ -143,12 +154,12 @@ class FakeApi:
         }
         self.devices = [
             {
-                "name": "02-00-00-00-02-01", "mac": "02-00-00-00-02-01",
-                "model": "access-switch-model", "type": "switch",
+                "name": self.switch_mac, "mac": self.switch_mac,
+                "model": self.switch_model, "type": "switch",
             },
             {
-                "name": "02-00-00-00-02-02", "mac": "02-00-00-00-02-02",
-                "model": "legacy-ap-model", "type": "ap", "status": 1,
+                "name": self.ap_mac, "mac": self.ap_mac,
+                "model": "Example-AP v1.0", "type": "ap", "status": 1,
                 "detailStatus": 14, "ip": "10.0.90.4",
             },
         ]
@@ -158,12 +169,12 @@ class FakeApi:
 
     def read(self, resource: str, *values: str) -> object:
         if resource == "sites":
-            return [{"siteId": "site-homelab", "name": "Homelab"}]
+            return [{"siteId": "site-homelab", "name": self.site_name}]
         if resource == "devices":
             return self.devices
         if resource == "ap":
             return {
-                "name": "02-00-00-00-02-02", "mac": "02-00-00-00-02-02",
+                "name": self.ap_mac, "mac": self.ap_mac,
                 "type": "ap", "ip": "10.0.90.4",
             }
         if resource == "ap-ip":
@@ -177,8 +188,8 @@ class FakeApi:
         if resource == "ports":
             return [
                 {
-                    "switchMac": "02-00-00-00-02-01",
-                    "switchName": "02-00-00-00-02-01", "port": number,
+                    "switchMac": self.switch_mac,
+                    "switchName": self.switch_mac, "port": number,
                     "portName": f"Port{number}", "linkSpeed": 0, "duplex": 0,
                     "tagIds": [],
                     "profileOverrideEnable": False, **state,
@@ -399,7 +410,11 @@ class SwitchOnlyTests(unittest.TestCase):
     reconcile = ReconcilerTests.reconcile
     def setUp(self) -> None:
         self.desired = omada.load_desired(SWITCH_ONLY_PATH)
-        self.api = FakeApi()
+        self.api = FakeApi(
+            site=self.desired.site,
+            switch_mac=self.desired.switch_mac,
+            switch_model=self.desired.switch_model,
+        )
         self.api.ports[3] = {"profileId": "p-trusted", "profileName": "infra-trusted-access"}
         self.api.devices = [item for item in self.api.devices if item["type"] == "switch"]
 

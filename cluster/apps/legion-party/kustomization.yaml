@@ -7,4 +7,7 @@ resources:
 configMapGenerator:
 - name: legion-dashboard
   namespace: games
+  options:
+    annotations:
+      kustomize.toolkit.fluxcd.io/substitute: disabled
   files: [src/server.py, src/index.html, src/app.js, src/style.css, src/PartyStats.py]

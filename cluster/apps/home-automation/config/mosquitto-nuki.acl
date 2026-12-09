@@ -1,0 +1,18 @@
+# Telemetry only. No command subscriptions or Home Assistant discovery writes.
+user nuki
+topic write nuki/00000000/deviceType
+topic write nuki/00000000/name
+topic write nuki/00000000/firmware
+topic write nuki/00000000/mode
+topic write nuki/00000000/state
+topic write nuki/00000000/batteryCritical
+topic write nuki/00000000/batteryChargeState
+topic write nuki/00000000/batteryCharging
+topic write nuki/00000000/keypadBatteryCritical
+topic write nuki/00000000/doorsensorState
+topic write nuki/00000000/doorsensorBatteryCritical
+topic write nuki/00000000/serverConnected
+topic write nuki/00000000/timestamp
+topic write nuki/00000000/connected
+topic write nuki/00000000/commandResponse
+topic write nuki/00000000/lockActionEvent

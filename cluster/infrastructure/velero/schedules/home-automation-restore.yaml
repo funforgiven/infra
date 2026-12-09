@@ -86,10 +86,10 @@ metadata:
   name: home-automation-restore
   namespace: backup-qualification
   labels:
-    monitoring.example.invalid/dedicated-job-alerts: "true"
+    monitoring.homelab.internal/dedicated-job-alerts: "true"
 spec:
   schedule: 30 5 2 * *
-  timeZone: UTC
+  timeZone: ${CLUSTER_TIMEZONE}
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 2

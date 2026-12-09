@@ -1,7 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-- credentials.sops.yaml
 - storage.yaml
 - network-attachment.yaml
 - workload.yaml
@@ -12,6 +11,9 @@ resources:
 configMapGenerator:
 - name: automation-bootstrap
   namespace: home-automation
+  options:
+    annotations:
+      kustomize.toolkit.fluxcd.io/substitute: disabled
   files:
   - scripts/bootstrap.py
   - scripts/install-onecta.py

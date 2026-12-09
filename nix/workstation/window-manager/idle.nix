@@ -1,6 +1,8 @@
 { config, ... }:
 let
   configName = config.dendritic.quickshell.configName;
+  homeAssistantHost = config.dendritic.homelab.homeAssistantHost;
+  deskPresenceEntity = config.dendritic.homelab.deskPresenceEntity;
 in
 {
   home.gui =
@@ -81,7 +83,7 @@ in
 
       systemd.user.services.desk-presence = lib.mkIf deskPresenceEnabled {
         Unit = {
-          Description = "Primary Room desk presence screen control";
+          Description = "Desk presence screen control";
           # This target also wants the reader. Ordering after it
           # prevents its default ordering from putting us before the session,
           # while Quickshell and our graphical slice must start after it.
@@ -98,9 +100,9 @@ in
             "${presencePython}/bin/python3"
             "${./desk-presence/reader.py}"
             "--url"
-            "wss://home.example.invalid/api/websocket"
+            "wss://${homeAssistantHost}/api/websocket"
             "--entity"
-            "binary_sensor.0x0200000000000000_presence"
+            deskPresenceEntity
             "--quickshell"
             quickshell
             "--config"

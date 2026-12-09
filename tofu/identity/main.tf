@@ -12,15 +12,40 @@ variable "jwt_profile_json" {
   sensitive = true
 }
 
+variable "domain" {
+  description = "Primary DNS domain for ZITADEL and OIDC clients"
+  type        = string
+}
+
+variable "org_id" {
+  description = "ZITADEL organization ID"
+  type        = string
+}
+
+variable "breakglass_user_id" {
+  description = "ZITADEL break-glass administrator user ID"
+  type        = string
+}
+
+variable "owner_user_id" {
+  description = "ZITADEL everyday owner user ID"
+  type        = string
+}
+
+variable "matrix_mas_upstream_provider_id" {
+  description = "ULID of the Matrix Authentication Service upstream OIDC provider"
+  type        = string
+  default     = "01EXAMPLE00000000000000000"
+}
+
 locals {
-  org_id             = "000000000000000002"
-  breakglass_user_id = "000000000000000004"
-  # The owner's everyday account, resolved through the private ZITADEL API.
-  owner_user_id = "000000000000000003"
+  org_id             = var.org_id
+  breakglass_user_id = var.breakglass_user_id
+  owner_user_id      = var.owner_user_id
 }
 
 provider "zitadel" {
-  domain           = "auth.cloud.example.invalid"
+  domain           = "auth.cloud.${var.domain}"
   port             = "443"
   jwt_profile_json = var.jwt_profile_json
 }
@@ -57,7 +82,7 @@ resource "zitadel_user_grant" "breakglass_admin" {
   role_keys  = [zitadel_project_role.infra_admin.role_key]
 }
 
-resource "zitadel_login_policy" "homelab" {
+resource "zitadel_login_policy" "primary" {
   org_id                        = local.org_id
   user_login                    = true
   allow_register                = false
@@ -72,7 +97,7 @@ resource "zitadel_login_policy" "homelab" {
   mfa_init_skip_lifetime        = "720h0m0s"
   second_factor_check_lifetime  = "720h0m0s"
   ignore_unknown_usernames      = true
-  default_redirect_uri          = "https://auth.cloud.example.invalid/ui/console"
+  default_redirect_uri          = "https://auth.cloud.${var.domain}/ui/console"
   second_factors                = ["SECOND_FACTOR_TYPE_OTP", "SECOND_FACTOR_TYPE_U2F"]
   multi_factors                 = ["MULTI_FACTOR_TYPE_U2F_WITH_VERIFICATION"]
   allow_domain_discovery        = false
@@ -171,34 +196,34 @@ locals {
   web_oidc_apps = {
     grafana = {
       name         = "Grafana"
-      redirect_uri = "https://grafana.cloud.example.invalid/login/generic_oauth"
-      post_logout  = "https://grafana.cloud.example.invalid/"
+      redirect_uri = "https://grafana.cloud.${var.domain}/login/generic_oauth"
+      post_logout  = "https://grafana.cloud.${var.domain}/"
     }
     sftpgo = {
       name         = "SFTPGo Music Upload"
-      redirect_uri = "https://upload.example.invalid/web/oidc/redirect"
-      post_logout  = "https://upload.example.invalid/web/client/logout"
+      redirect_uri = "https://upload.${var.domain}/web/oidc/redirect"
+      post_logout  = "https://upload.${var.domain}/web/client/logout"
     }
     navidrome = {
       name         = "Navidrome"
-      redirect_uri = "https://music.example.invalid/oauth2/callback"
-      post_logout  = "https://music.example.invalid/"
+      redirect_uri = "https://music.${var.domain}/oauth2/callback"
+      post_logout  = "https://music.${var.domain}/"
     }
     audiomuse = {
       name         = "AudioMuse"
-      redirect_uri = "https://audiomuse.example.invalid/oauth2/callback"
-      post_logout  = "https://audiomuse.example.invalid/"
+      redirect_uri = "https://audiomuse.${var.domain}/oauth2/callback"
+      post_logout  = "https://audiomuse.${var.domain}/"
     }
     matrix = {
       name         = "Matrix Authentication Service"
       project      = "matrix"
-      redirect_uri = "https://matrix-auth.example.invalid/upstream/callback/01EXAMPLE00000000000000000"
-      post_logout  = "https://element.example.invalid/"
+      redirect_uri = "https://matrix-auth.${var.domain}/upstream/callback/${var.matrix_mas_upstream_provider_id}"
+      post_logout  = "https://element.${var.domain}/"
     }
     netbird = {
       name         = "NetBird"
       project      = "netbird"
-      redirect_uri = "https://netbird.example.invalid/oauth2/callback"
+      redirect_uri = "https://netbird.${var.domain}/oauth2/callback"
       post_logout  = null
     }
   }

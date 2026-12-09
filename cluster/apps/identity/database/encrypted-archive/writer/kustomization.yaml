@@ -5,7 +5,7 @@ resources:
 nameSuffix: -writer
 labels:
 - pairs:
-    backup.example.invalid/endpoint: writer
+    backup.homelab.internal/endpoint: writer
   includeSelectors: true
 patches:
 - target:

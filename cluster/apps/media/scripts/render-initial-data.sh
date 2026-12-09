@@ -16,7 +16,8 @@ mkdir -p \
 
 {
   printf '{"users":[{'
-  printf '"status":1,"username":"admin@example.invalid",'
+  : "${MEDIA_OWNER_EMAIL:?MEDIA_OWNER_EMAIL is required}"
+  printf '"status":1,"username":"%s",' "$MEDIA_OWNER_EMAIL"
   printf '"home_dir":"/srv/sftpgo/data/media/inbox",'
   printf '"uid":1000,"gid":1000,'
   printf '"permissions":{"/":["*"]},'

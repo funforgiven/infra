@@ -131,7 +131,7 @@ configuration because the sensor reported presence at an empty desk.
 
 ### Input methods
 
-Verify the Fcitx tray item switches only between Primary direct input and Mozc,
+Verify the Fcitx tray item switches only between primary direct input and Mozc,
 Hiragana and Katakana conversion work, and `Ctrl+Space` still reaches games that
 use it. Test Firefox, a Qt text field, a terminal, and at least one game.
 

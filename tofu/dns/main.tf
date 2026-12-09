@@ -11,6 +11,12 @@ terraform {
 
 provider "cloudflare" {}
 
+variable "domain" {
+  description = "Primary Cloudflare DNS zone domain"
+  type        = string
+  default     = "example.invalid"
+}
+
 variable "mail_enabled" {
   description = "Publish the live mail endpoint; false publishes a Null MX while mail is paused"
   type        = bool
@@ -53,15 +59,33 @@ variable "resend_records_json" {
   }
 }
 
-data "cloudflare_zone" "homelab" {
+variable "services_gateway_address" {
+  description = "Routed-LAN address published for private application endpoints"
+  type        = string
+  default     = "10.0.40.122"
+}
+
+variable "mail_direct_vpn_address" {
+  description = "Private VPN address for the legacy mail administration endpoint"
+  type        = string
+  default     = "10.0.92.1"
+}
+
+variable "stalwart_dkim_records" {
+  description = "Map of DKIM selector names to TXT record values for Stalwart mail"
+  type        = map(string)
+  default     = {}
+}
+
+data "cloudflare_zone" "primary" {
   filter = {
-    name   = "example.invalid"
+    name   = var.domain
     status = "active"
   }
 }
 
 locals {
-  services_gateway_address = "10.0.40.122"
+  services_gateway_address = var.services_gateway_address
   private_services = toset([
     "audiomuse",
     "home",
@@ -86,17 +110,14 @@ locals {
     "${lower(record.type)}-${index}" => record
     if contains(["CNAME", "MX", "TXT"], record.type)
   }
-  stalwart_dkim_records = {
-    "v1-ed25519-20260823" = "v=DKIM1; k=ed25519; h=sha256; p=ExampleDkimEd25519PublicKeyAAAAAAAAAAAAAAAA="
-    "v1-rsa-20260823"     = "v=DKIM1; k=rsa; h=sha256; p=ExampleDkimRsaPublicKeyPlaceholder"
-  }
+  stalwart_dkim_records = var.stalwart_dkim_records
 }
 
 resource "cloudflare_dns_record" "private_services" {
   for_each = var.mail_admin_via_iap ? setsubtract(local.private_services, ["mail-admin"]) : local.private_services
 
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "${each.key}.example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = "${each.key}.${var.domain}"
   type    = "A"
   content = local.services_gateway_address
   ttl     = 300
@@ -107,8 +128,8 @@ resource "cloudflare_dns_record" "private_services" {
 resource "cloudflare_dns_record" "mail_hosts" {
   for_each = (var.mail_enabled || var.stage_mail_hosts) ? local.mail_hosts : toset([])
 
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "${each.key}.example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = "${each.key}.${var.domain}"
   type    = "A"
   content = var.mail_ipv4_address
   ttl     = 300
@@ -121,30 +142,30 @@ resource "cloudflare_dns_record" "mail_direct_vpn" {
     enabled = !var.mail_admin_via_iap
   }
 
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "mail-admin-aws.example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = "mail-admin-aws.${var.domain}"
   type    = "A"
-  content = "10.0.92.1"
+  content = var.mail_direct_vpn_address
   ttl     = 300
   proxied = false
   comment = "Private mail panels through the independent AWS WireGuard VPN"
 }
 
 resource "cloudflare_dns_record" "mail_exchange" {
-  zone_id  = data.cloudflare_zone.homelab.zone_id
-  name     = "example.invalid"
+  zone_id  = data.cloudflare_zone.primary.zone_id
+  name     = var.domain
   type     = "MX"
-  content  = var.mail_enabled ? "mail.example.invalid" : "."
+  content  = var.mail_enabled ? "mail.${var.domain}" : "."
   priority = var.mail_enabled ? 10 : 0
   ttl      = 300
   comment  = var.mail_enabled ? "Git-managed inbound mail route" : "Mail paused; Null MX explicitly declines inbound mail"
 }
 
 resource "cloudflare_dns_record" "dmarc" {
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "_dmarc.example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = "_dmarc.${var.domain}"
   type    = "TXT"
-  content = "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.invalid; adkim=s; aspf=s; pct=100"
+  content = "v=DMARC1; p=quarantine; rua=mailto:dmarc@${var.domain}; adkim=s; aspf=s; pct=100"
   ttl     = 300
   comment = "Git-managed DMARC policy"
 }
@@ -154,8 +175,8 @@ resource "cloudflare_dns_record" "mta_sts" {
     enabled = var.mail_enabled
   }
 
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "_mta-sts.example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = "_mta-sts.${var.domain}"
   type    = "TXT"
   content = "v=STSv1; id=20261002"
   ttl     = 300
@@ -167,10 +188,10 @@ resource "cloudflare_dns_record" "tls_reports" {
     enabled = var.mail_enabled
   }
 
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "_smtp._tls.example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = "_smtp._tls.${var.domain}"
   type    = "TXT"
-  content = "v=TLSRPTv1; rua=mailto:tls-reports@example.invalid"
+  content = "v=TLSRPTv1; rua=mailto:tls-reports@${var.domain}"
   ttl     = 300
   comment = "Mail transport security reports delivered to the declared owner alias"
 }
@@ -178,8 +199,8 @@ resource "cloudflare_dns_record" "tls_reports" {
 resource "cloudflare_dns_record" "stalwart_dkim" {
   for_each = local.stalwart_dkim_records
 
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "${each.key}._domainkey.example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = "${each.key}._domainkey.${var.domain}"
   type    = "TXT"
   content = each.value
   ttl     = 300
@@ -191,8 +212,8 @@ resource "cloudflare_dns_record" "mail_spf" {
     enabled = var.mail_enabled
   }
 
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "mail.example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = "mail.${var.domain}"
   type    = "TXT"
   content = "v=spf1 a -all"
   ttl     = 300
@@ -200,8 +221,8 @@ resource "cloudflare_dns_record" "mail_spf" {
 }
 
 resource "cloudflare_dns_record" "apex_spf" {
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = var.domain
   type    = "TXT"
   content = var.mail_enabled ? "v=spf1 mx -all" : "v=spf1 -all"
   ttl     = 300
@@ -211,10 +232,10 @@ resource "cloudflare_dns_record" "apex_spf" {
 resource "cloudflare_dns_record" "resend_verification" {
   for_each = local.resend_records
 
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name = endswith(each.value.name, ".example.invalid") ? (
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name = endswith(each.value.name, ".${var.domain}") ? (
     each.value.name
-  ) : "${each.value.name}.example.invalid"
+  ) : "${each.value.name}.${var.domain}"
   type = each.value.type
   content = each.value.type == "TXT" ? (
     trim(each.value.value, "\"")

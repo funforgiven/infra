@@ -5,7 +5,7 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
-    gateway.example.invalid/sroster: allowed
+    gateway.homelab.internal/sroster: allowed
     pod-security.kubernetes.io/enforce: restricted
 ---
 apiVersion: v1
@@ -16,7 +16,7 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
-    backup.example.invalid/volume-snapshot: "true"
+    backup.homelab.internal/volume-snapshot: "true"
 spec:
   storageClassName: ceph-block
   accessModes:
@@ -42,8 +42,8 @@ spec:
       labels:
         app.kubernetes.io/name: sroster-api
       annotations:
-        sroster.example.invalid/oidc-config: production-project-v2
-        sroster.example.invalid/telegram-config: production-v1
+        sroster.homelab.internal/oidc-config: production-project-v2
+        sroster.homelab.internal/telegram-config: production-v1
     spec:
       automountServiceAccountToken: false
       imagePullSecrets:
@@ -58,10 +58,10 @@ spec:
           type: RuntimeDefault
       containers:
       - name: api
-        image: harbor.cloud.example.invalid/sroster/api:9b4180c@sha256:28e4b63f9649b5cf3776611433ecedcdc60e87dbc0e68ccbf5e74904e86349b6
+        image: harbor.cloud.${CLUSTER_DOMAIN}/sroster/api:9b4180c@sha256:28e4b63f9649b5cf3776611433ecedcdc60e87dbc0e68ccbf5e74904e86349b6
         env:
         - name: SROSTER_ORIGIN
-          value: https://sroster.example.invalid
+          value: https://sroster.${CLUSTER_DOMAIN}
         - name: MALLOC_ARENA_MAX
           value: "4"
         - name: SROSTER_MAP_ASSETS
@@ -152,7 +152,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: web
-        image: harbor.cloud.example.invalid/sroster/web:f72edfc@sha256:4d6af7411ea67bc39aeb01e2867b300ba630bfb313d8ab18695cad6c4811ee12
+        image: harbor.cloud.${CLUSTER_DOMAIN}/sroster/web:f72edfc@sha256:4d6af7411ea67bc39aeb01e2867b300ba630bfb313d8ab18695cad6c4811ee12
         ports:
         - name: http
           containerPort: 8080

@@ -4,7 +4,7 @@ metadata:
   name: automation-state
   namespace: home-automation
   labels:
-    backup.example.invalid/volume-snapshot: "true"
+    backup.homelab.internal/volume-snapshot: "true"
 spec:
   accessModes:
   - ReadWriteOnce
@@ -19,7 +19,7 @@ metadata:
   name: automation-backups
   namespace: home-automation
   labels:
-    backup.example.invalid/verify: automation
+    backup.homelab.internal/verify: automation
 spec:
   accessModes:
   - ReadWriteOnce

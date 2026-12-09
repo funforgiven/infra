@@ -1,7 +1,7 @@
 mock_provider "cloudflare" {}
 
 override_data {
-  target = data.cloudflare_zone.homelab
+  target = data.cloudflare_zone.primary
   values = { zone_id = "0123456789abcdef0123456789abcdef" }
 }
 

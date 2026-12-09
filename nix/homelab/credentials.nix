@@ -14,6 +14,9 @@ _: {
       credentials = app "render-cluster-credentials" "render_credentials.py";
     in
     {
+      packages = {
+        inherit (pkgs) age sops ssh-to-age;
+      };
       apps.provider-state = {
         program = "${state}/bin/provider-state";
         meta.description = "Export encrypted provider state without remote API calls";

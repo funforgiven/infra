@@ -7,7 +7,7 @@ from validate import require_recovery_hold
 
 
 def stage(name, held=False, suspend=False):
-    labels = {"homelab.example.invalid/recovery": "hold"} if held else {}
+    labels = {"homelab.internal/recovery": "hold"} if held else {}
     spec = {"suspend": True} if suspend else {}
     return {"kind": "Kustomization", "metadata": {"name": name, "labels": labels}, "spec": spec}
 

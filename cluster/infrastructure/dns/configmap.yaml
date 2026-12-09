@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: internal-coredns
+  namespace: network-services
+data:
+  Corefile: "cloud.example.invalid:53 {\n    errors\n    health :8080\n    ready :8181\n    prometheus :9153\n    cache 30\n    file /etc/coredns/cloud.example.invalid.zone {\n        reload 30s\n    }\n}\n"
+  cloud.example.invalid.zone: |
+    $ORIGIN cloud.example.invalid.
+    $TTL 60
+    @ IN SOA ns1.cloud.example.invalid. hostmaster.cloud.example.invalid. (
+        2026120701 3600 600 86400 60
+    )
+    @   IN NS ns1.cloud.example.invalid.
+    ns1 IN A  10.0.20.129
+    harbor IN A 10.0.40.122
+    grafana IN A 10.0.20.131
+    auth IN A 10.0.20.131
+    node-1.mgmt IN A 10.0.20.10
+    node-2.mgmt IN A 10.0.20.11
+    node-3.mgmt IN A 10.0.20.12
+    cluster-api.mgmt IN A 10.0.20.128

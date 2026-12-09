@@ -1,12 +1,12 @@
 default_config:
 homeassistant:
   name: Home
-  country: US
-  currency: USD
-  time_zone: UTC
+  country: __CLUSTER_COUNTRY__
+  currency: __CLUSTER_CURRENCY__
+  time_zone: __CLUSTER_TIMEZONE__
   unit_system: metric
-  external_url: https://home.example.invalid
-  internal_url: https://home.example.invalid
+  external_url: https://home.__CLUSTER_DOMAIN__
+  internal_url: https://home.__CLUSTER_DOMAIN__
 recorder:
   purge_keep_days: 14
   auto_purge: true

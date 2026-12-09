@@ -27,8 +27,32 @@ variable "netbird_client_secret" {
   sensitive = true
 }
 
+variable "domain" {
+  description = "Primary DNS domain for NetBird management"
+  type        = string
+  default     = "example.invalid"
+}
+
+variable "brand" {
+  description = "Display name for the identity provider"
+  type        = string
+  default     = "Homelab"
+}
+
+variable "client_cidr" {
+  description = "CGNAT CIDR allocated to NetBird peers"
+  type        = string
+  default     = "100.64.0.0/16"
+}
+
+variable "management_service_ip" {
+  description = "ClusterIP of the NetBird private gateway service"
+  type        = string
+  default     = "10.96.0.80"
+}
+
 provider "netbird" {
-  management_url = "https://netbird-api.example.invalid"
+  management_url = "https://netbird-api.${var.domain}"
   token          = var.netbird_token
 }
 
@@ -59,8 +83,8 @@ resource "netbird_policy" "default" {
 }
 
 resource "netbird_account_settings" "homelab" {
-  network_range                      = "100.64.0.0/16"
-  dns_domain                         = "peers.vpn.example.invalid"
+  network_range                      = var.client_cidr
+  dns_domain                         = "peers.vpn.${var.domain}"
   peer_login_expiration_enabled      = false
   peer_login_expiration              = 2592000
   peer_inactivity_expiration_enabled = false
@@ -72,9 +96,9 @@ resource "netbird_account_settings" "homelab" {
 }
 
 resource "netbird_identity_provider" "zitadel" {
-  name          = "Homelab"
+  name          = var.brand
   type          = "zitadel"
-  issuer        = "https://auth.cloud.example.invalid"
+  issuer        = "https://auth.cloud.${var.domain}"
   client_id     = var.netbird_client_id
   client_secret = var.netbird_client_secret
   depends_on    = [netbird_policy.default, netbird_account_settings.homelab]
@@ -107,8 +131,8 @@ resource "netbird_policy" "services" {
 
 resource "netbird_dns_zone" "operator" {
   # Operator 0.8.0 uses the name both for lookup and as the DNS suffix.
-  name                 = "vpn.example.invalid"
-  domain               = "vpn.example.invalid"
+  name                 = "vpn.${var.domain}"
+  domain               = "vpn.${var.domain}"
   enabled              = true
   enable_search_domain = false
   distribution_groups  = [data.netbird_group.all.id]
@@ -120,12 +144,12 @@ locals {
   ])
 }
 
-# Zones cover only service hosts; other example.invalid names stay on public/LAN DNS.
+# Zones cover only service hosts; other ${var.domain} names stay on public/LAN DNS.
 # With NetBird disconnected, LAN DNS resolves these names to the LAN gateway.
 resource "netbird_dns_zone" "service" {
   for_each             = local.service_hosts
   name                 = "Private service ${each.key}"
-  domain               = "${each.key}.example.invalid"
+  domain               = "${each.key}.${var.domain}"
   enabled              = true
   enable_search_domain = false
   distribution_groups  = [data.netbird_group.all.id]
@@ -134,8 +158,8 @@ resource "netbird_dns_zone" "service" {
 resource "netbird_dns_record" "service" {
   for_each = local.service_hosts
   zone_id  = netbird_dns_zone.service[each.key].id
-  name     = "${each.key}.example.invalid"
+  name     = "${each.key}.${var.domain}"
   type     = "A"
-  content  = "10.96.0.80"
+  content  = var.management_service_ip
   ttl      = 60
 }

@@ -170,6 +170,8 @@ kind: ConfigMap
 metadata:
   name: restore-qualification
   namespace: backup-qualification
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
 data:
   qualify.sh: |
     #!/bin/sh
@@ -262,7 +264,7 @@ data:
       name: RESTORE_NAME
       namespace: velero-v2
       labels:
-        backup.example.invalid/qualification: "true"
+        backup.homelab.internal/qualification: "true"
     spec:
       backupName: BACKUP_NAME
       includedNamespaces: [backup-qualification, games]
@@ -298,10 +300,10 @@ metadata:
   name: restore-qualification
   namespace: backup-qualification
   labels:
-    monitoring.example.invalid/dedicated-job-alerts: "true"
+    monitoring.homelab.internal/dedicated-job-alerts: "true"
 spec:
   schedule: 0 7 1 * *
-  timeZone: UTC
+  timeZone: ${CLUSTER_TIMEZONE}
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 3

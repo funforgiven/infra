@@ -101,7 +101,7 @@ metadata:
   namespace: backup-qualification
 spec:
   schedule: 0 7 1 * *
-  timeZone: UTC
+  timeZone: ${CLUSTER_TIMEZONE}
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 2
@@ -121,7 +121,7 @@ spec:
           - name: matrix-registry
           containers:
           - name: controller
-            image: harbor.cloud.example.invalid/matrix/runtime
+            image: matrix-runtime
             command:
             - python
             - /scripts/restore_controller.py

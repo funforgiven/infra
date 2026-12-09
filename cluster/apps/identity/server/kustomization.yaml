@@ -3,4 +3,3 @@ kind: Kustomization
 resources:
 - zitadel.yaml
 - routes.yaml
-- login-key.sops.yaml

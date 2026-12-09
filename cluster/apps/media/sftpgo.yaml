@@ -40,6 +40,9 @@ spec:
         command:
         - /bin/sh
         - /bootstrap/render.sh
+        env:
+        - name: MEDIA_OWNER_EMAIL
+          value: ${MEDIA_OWNER_EMAIL}
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
@@ -72,7 +75,7 @@ spec:
         - name: SFTPGO_HTTPD__BINDINGS__0__DISABLED_LOGIN_METHODS
           value: '168'
         - name: SFTPGO_HTTPD__BINDINGS__0__PROXY_ALLOWED
-          value: 10.244.0.0/16
+          value: ${CLUSTER_POD_CIDR}
         - name: SFTPGO_HTTPD__BINDINGS__0__CLIENT_IP_PROXY_HEADER
           value: X-Forwarded-For
         - name: SFTPGO_HTTPD__BINDINGS__0__CLIENT_IP_HEADER_DEPTH
@@ -85,9 +88,9 @@ spec:
         - name: SFTPGO_HTTPD__BINDINGS__0__OIDC__CLIENT_SECRET_FILE
           value: /run/secrets/sftpgo-oidc-client-secret
         - name: SFTPGO_HTTPD__BINDINGS__0__OIDC__CONFIG_URL
-          value: https://auth.cloud.example.invalid
+          value: https://auth.cloud.${CLUSTER_DOMAIN}
         - name: SFTPGO_HTTPD__BINDINGS__0__OIDC__REDIRECT_BASE_URL
-          value: https://upload.example.invalid
+          value: https://upload.${CLUSTER_DOMAIN}
         - name: SFTPGO_HTTPD__BINDINGS__0__OIDC__SCOPES
           value: openid,profile,email
         - name: SFTPGO_HTTPD__BINDINGS__0__OIDC__USERNAME_FIELD

@@ -99,7 +99,7 @@ def main():
             "delete",
             "jobs",
             "-l",
-            "matrix.example.invalid/qualification=true",
+            "matrix.homelab.internal/qualification=true",
             "--ignore-not-found=true",
         ]
     )
@@ -168,14 +168,14 @@ def main():
         "metadata": {
             "name": restore_name,
             "namespace": "matrix-restore",
-            "labels": {"matrix.example.invalid/qualification": "true"},
+            "labels": {"matrix.homelab.internal/qualification": "true"},
         },
         "spec": {
             "backoffLimit": 0,
             "activeDeadlineSeconds": 900,
             "template": {
                 "metadata": {
-                    "labels": {"matrix.example.invalid/restore-cohort": "matrix"}
+                    "labels": {"matrix.homelab.internal/restore-cohort": "matrix"}
                 },
                 "spec": {
                     "automountServiceAccountToken": False,
@@ -192,7 +192,7 @@ def main():
                                     "topologyKey": "kubernetes.io/hostname",
                                     "labelSelector": {
                                         "matchLabels": {
-                                            "matrix.example.invalid/restore-cohort": "matrix"
+                                            "matrix.homelab.internal/restore-cohort": "matrix"
                                         }
                                     },
                                 }

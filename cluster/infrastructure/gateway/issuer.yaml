@@ -4,7 +4,7 @@ metadata:
   name: letsencrypt-cloudflare
 spec:
   acme:
-    email: admin@example.invalid
+    email: ${ACME_EMAIL}
     server: https://acme-v02.api.letsencrypt.org/directory
     privateKeySecretRef:
       name: letsencrypt-cloudflare-account
@@ -16,4 +16,4 @@ spec:
             key: api-token
       selector:
         dnsZones:
-        - example.invalid
+        - ${CLUSTER_DOMAIN}

@@ -13,7 +13,7 @@ data:
     \        - '\"certificate_valid\"\\s*:\\s*true'\n        - '\"status\"\\s*:\\s*\"healthy\"|\"listeners\"\
     \\s*:\\s*null'\n  mail_jmap:\n    prober: http\n    timeout: 10s\n    http:\n      preferred_ip_protocol:\
     \ ip4\n      follow_redirects: true\n      fail_if_not_ssl: true\n      fail_if_body_not_matches_regexp:\n\
-    \        - '\"apiUrl\"\\s*:\\s*\"https://mail\\.homelab\\.com/jmap/\"'\n        - '\"urn:ietf:params:jmap:mail\"\
+    \        - '\"apiUrl\"\\s*:\\s*\"https://mail\\.${CLUSTER_DOMAIN_REGEX}/jmap/\"'\n        - '\"urn:ietf:params:jmap:mail\"\
     '\n        - '\"urn:ietf:params:jmap:submission\"'\n  mail_public_admin_denied:\n    prober: http\n\
     \    timeout: 10s\n    http:\n      preferred_ip_protocol: ip4\n      follow_redirects: false\n  \
     \    fail_if_not_ssl: true\n      valid_status_codes: [404]\n"

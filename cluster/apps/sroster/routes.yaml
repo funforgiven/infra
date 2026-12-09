@@ -9,7 +9,7 @@ spec:
     namespace: services-network
     sectionName: https-sroster
   hostnames:
-  - sroster.example.invalid
+  - sroster.${CLUSTER_DOMAIN}
   rules:
   - matches:
     - path:
@@ -77,7 +77,7 @@ spec:
     namespace: services-network
     sectionName: https-sroster-publisher
   hostnames:
-  - sroster-publisher.example.invalid
+  - sroster-publisher.${CLUSTER_DOMAIN}
   rules:
   - matches:
     - path:
@@ -112,4 +112,4 @@ spec:
     - action: Allow
       principal:
         clientCIDRs:
-        - 10.0.10.106/32
+        - ${CLUSTER_WINDOWS_HOST_IP}/32

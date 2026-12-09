@@ -65,8 +65,8 @@ class ResendKeySpec:
             output_file=output.secret_file,
             output_credential=output_credential,
         )
-        if spec.permission != "sending_access" or spec.domain != "example.invalid":
-            raise ReconcileError("Sending keys must use sending access scoped to example.invalid")
+        if spec.permission != "sending_access" or "." not in spec.domain:
+            raise ReconcileError("Sending keys must use sending access scoped to a valid domain")
         if len(spec.name) > 50:
             raise ReconcileError("Resend key name exceeds the provider limit")
         return spec

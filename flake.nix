@@ -1,5 +1,5 @@
 {
-  description = "Homelab NixOS, Kubernetes, network, and application infrastructure";
+  description = "Host-agnostic homelab NixOS, Kubernetes, network, and application infrastructure";
 
   outputs = inputs: import ./outputs.nix inputs;
 
@@ -54,10 +54,6 @@
     treefmt-nix = {
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
-    };
-    wallpaper = {
-      url = "path:/home/funforgiven/Pictures/Wallpapers/current.png";
-      flake = false;
     };
   };
 }

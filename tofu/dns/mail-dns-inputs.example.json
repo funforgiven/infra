@@ -1,0 +1,8 @@
+{
+  "domain": "example.invalid",
+  "mail_enabled": true,
+  "matrix_wan_ipv4_address": "198.51.100.10",
+  "resend_records_json": "[]",
+  "mail_ipv4_address": "198.51.100.20",
+  "mail_admin_via_iap": true
+}

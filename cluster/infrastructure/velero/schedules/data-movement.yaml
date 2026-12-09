@@ -22,7 +22,7 @@ spec:
     defaultVolumesToFsBackup: false
     itemOperationTimeout: 4h
 ---
-# Volumes opt in with backup.example.invalid/volume-snapshot=true.
+# Volumes opt in with backup.homelab.internal/volume-snapshot=true.
 apiVersion: velero.io/v1
 kind: Schedule
 metadata:
@@ -44,7 +44,7 @@ spec:
     - persistentvolumes
     labelSelector:
       matchLabels:
-        backup.example.invalid/volume-snapshot: "true"
+        backup.homelab.internal/volume-snapshot: "true"
     snapshotVolumes: true
     snapshotMoveData: true
     defaultVolumesToFsBackup: false
@@ -70,7 +70,7 @@ spec:
     - persistentvolumes
     labelSelector:
       matchLabels:
-        backup.example.invalid/harbor-state: "true"
+        backup.homelab.internal/harbor-state: "true"
     snapshotVolumes: true
     snapshotMoveData: true
     defaultVolumesToFsBackup: false

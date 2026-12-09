@@ -80,7 +80,7 @@ spec:
       image:
         sha: sha256:85108987d044b18a098126732f98602df408888c0f7d456241f5abefb9744bc1
       metricLabelsAllowlist:
-      - cronjobs=[monitoring.example.invalid/dedicated-job-alerts]
+      - cronjobs=[monitoring.homelab.internal/dedicated-job-alerts]
     crds:
       enabled: true
       upgradeJob:
@@ -196,8 +196,8 @@ spec:
           check_for_updates: false
           check_for_plugin_updates: false
         server:
-          domain: grafana.cloud.example.invalid
-          root_url: https://grafana.cloud.example.invalid
+          domain: grafana.cloud.${CLUSTER_DOMAIN}
+          root_url: https://grafana.cloud.${CLUSTER_DOMAIN}
         security:
           cookie_secure: true
           strict_transport_security: true
@@ -211,13 +211,13 @@ spec:
           allow_sign_up: true
           auto_login: false
           scopes: openid profile email offline_access
-          auth_url: https://auth.cloud.example.invalid/oauth/v2/authorize
-          token_url: https://auth.cloud.example.invalid/oauth/v2/token
-          api_url: https://auth.cloud.example.invalid/oidc/v1/userinfo
+          auth_url: https://auth.cloud.${CLUSTER_DOMAIN}/oauth/v2/authorize
+          token_url: https://auth.cloud.${CLUSTER_DOMAIN}/oauth/v2/token
+          api_url: https://auth.cloud.${CLUSTER_DOMAIN}/oidc/v1/userinfo
           use_refresh_token: true
-          groups_attribute_path: keys("urn:zitadel:iam:org:project:000000000000000001:roles")
+          groups_attribute_path: keys("urn:zitadel:iam:org:project:${ZITADEL_INFRA_PROJECT_ID}:roles")
           allowed_groups: infra-admin infra-viewer
-          role_attribute_path: contains(keys("urn:zitadel:iam:org:project:000000000000000001:roles"),
+          role_attribute_path: contains(keys("urn:zitadel:iam:org:project:${ZITADEL_INFRA_PROJECT_ID}:roles"),
             'infra-admin') && 'GrafanaAdmin' || 'Viewer'
           allow_assign_grafana_admin: true
           role_attribute_strict: true

@@ -1,9 +1,9 @@
 # Physical network automation
 
 This component contains the RouterOS Ansible playbook and the Omada API
-adapter. Both read desired state from `network/inventory/` and default
-to inspection only. The physical map, apply commands, and rescue paths are in
-the [RouterOS runbook](routeros.md).
+adapter. Both read desired state from `network/inventory/` (synthetic examples
+here; live inventory in `infra-private/network/inventory/`) and default to
+inspection only. See the [RouterOS runbook](routeros.md).
 
 Neither tool owns firmware upgrades, device resets, adoption, or controller
 objects absent from its input.
@@ -12,25 +12,21 @@ objects absent from its input.
 
 `reconcile-routeros.yaml` consumes `network-inventory.yaml` and manages:
 
-- CRS server bonds, bridge ports, and VLANs 20, 30, 40 and 50;
+- core-switch server bonds, bridge ports, and cluster VLANs;
 - server-port speed, FEC, LACP, and MTU settings;
-- CCR bridge VLAN membership, trunks on ports 2/15, and
-  PEER_LAN VLAN 70 with DHCP and internet access on ports 3/4;
-- the direct UniFi AP hybrid port on CCR port 5: native management VLAN 90
-  and tagged WLAN VLANs 10/50;
-- Steam transfers and discovery in both directions between PEER_LAN VLAN 70
-  and TRUSTED VLAN 10;
-- the VLAN-90 management DHCP server, declared static leases, and lease-scoped
-  UniFi controller discovery through DHCP option 43;
-- the private `cloud.example.invalid` DNS forward and exact `unifi` controller A record;
-- the `wg-admin` interface and its limited firewall rules;
-- the Factorio/Valheim UDP and Syncthing TCP/QUIC destination NAT and matching
-  destination-specific forward-filter rules;
-- the Factorio provider-to-WAN UDP discovery source-port pin, ordered before
-  the generic PPPoE masquerade; and
-- the VLAN-40 provider gateway and related forwarding/NAT rules.
+- core-router bridge VLAN membership, switch trunks, and isolated client VLAN
+  routing/DHCP;
+- direct AP hybrid ports (native management VLAN plus tagged WLAN VLANs);
+- bidirectional inter-VLAN peer allow rules declared in inventory;
+- management VLAN DHCP, declared static leases, and lease-scoped controller
+  discovery through DHCP option 43;
+- private split-DNS forwarding and controller A records;
+- admin WireGuard interface and firewall rules;
+- declared WAN destination NAT, NAT reflection, source-port pins, and matching
+  forward-filter rules; and
+- the services-VLAN provider gateway and related forwarding/NAT rules.
 
-The CRS bridge, the CCR VLAN-90 interface/address, and
+The core-switch bridge, core-router management VLAN interface/address, and
 `allow-remote-requests=yes` must already exist. The playbook checks those
 prerequisites but does not manage them. Removing an item from inventory does
 not delete the corresponding live RouterOS object.
@@ -39,13 +35,12 @@ RouterOS SSH passwords are read from user-owned mode-`0400` sops-nix files.
 Enroll WireGuard identities and PSKs over serial or a directly attached rescue
 port. The playbook compares the interface public key and a router-local SHA-512
 fingerprint of each enrolled PSK before applying public settings. Public SSH
-host keys come from
-`machines/ssh-host-keys.json`; automatic SSH host-key enrollment is
-disabled.
+host keys come from `infra-private/machines/ssh-host-keys.json`; automatic SSH
+host-key enrollment is disabled.
 
-RouterOS 7.21.5 sends a terminal-position query discarded by the upstream
-Ansible terminal filter. The local `homelab.routeros` adapter handles only
-that negotiation and delegates everything else to the pinned upstream plugin.
+RouterOS 7.x sends a terminal-position query discarded by the upstream Ansible
+terminal filter. The local `homelab.routeros` adapter handles only that
+negotiation and delegates everything else to the pinned upstream plugin.
 
 Run the component tests and syntax check with:
 
@@ -61,9 +56,8 @@ nix build .#checks.x86_64-linux.homelab-python \
 switch-only networks, profiles and port assignments for the exact configured
 site and switch. The version-2 `scope: switch-only` input never reads or mutates
 AP/WLAN objects. UniFi owns WLANs; see the
-[UniFi README](../cluster/apps/unifi/README.md). The
-controller UI owns the switch management interface because the public API does
-not expose it.
+[UniFi README](../cluster/apps/unifi/README.md). The controller UI owns the
+switch management interface because the public API does not expose it.
 
 The adapter:
 
@@ -75,16 +69,10 @@ The adapter:
 
 Use `--apply` only after reviewing the plan. The switch-only input does not
 access PSKs or configure SSIDs.
-The exact commands live in the RouterOS runbook so credential handling is
-documented in one place.
-
-If either tool is replaced by an OpenTofu provider, import and verify every
-live object before changing ownership. Do not let the old and new tools
-manage the same resource at the same time.
 
 ## Removing old network rows
 
-Inventory lists CRS VLANs 31–33 and four old API filter rules for removal;
+Inventory may list retired VLANs and legacy filter rules for explicit cleanup;
 dropping a desired row does not delete the live object. The `retire-legacy` tag
 deletes only rows whose captured identity matches and is never selected by
 `apply`:

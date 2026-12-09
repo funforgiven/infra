@@ -39,7 +39,7 @@ data:
           [
             {
               "name": "restore-sleeper",
-              "image": "harbor.cloud.example.invalid/matrix/runtime:1.0.0@sha256:9a2085fccc6c24252b545f0a1899542cf315d02c91d78171d389594753e8ddcc",
+              "image": "harbor.cloud.${CLUSTER_DOMAIN}/matrix/runtime:1.0.0@sha256:9a2085fccc6c24252b545f0a1899542cf315d02c91d78171d389594753e8ddcc",
               "command": [
                 "sleep",
                 "infinity"
@@ -81,10 +81,10 @@ data:
       - operation: add
         path: /spec/affinity
         value: '{"podAffinity": {"requiredDuringSchedulingIgnoredDuringExecution": [{"topologyKey":
-          "kubernetes.io/hostname", "labelSelector": {"matchLabels": {"matrix.example.invalid/restore-cohort":
+          "kubernetes.io/hostname", "labelSelector": {"matchLabels": {"matrix.homelab.internal/restore-cohort":
           "matrix"}}}]}}'
       - operation: add
-        path: /metadata/labels/matrix.example.invalid~1restore-cohort
+        path: /metadata/labels/matrix.homelab.internal~1restore-cohort
         value: '"matrix"'
       - operation: add
         path: /metadata/annotations

@@ -14,10 +14,19 @@ ha = state / 'home-assistant'
 for name, initial in [('automations.yaml', '[]\n'), ('scripts.yaml', '{}\n'), ('scenes.yaml', '[]\n')]:
     if not (ha / name).exists():
         (ha / name).write_text(initial)
+replacements = {
+    '__CLUSTER_DOMAIN__': os.environ.get('CLUSTER_DOMAIN', 'example.invalid'),
+    '__CLUSTER_TIMEZONE__': os.environ.get('CLUSTER_TIMEZONE', 'UTC'),
+    '__CLUSTER_COUNTRY__': os.environ.get('CLUSTER_COUNTRY', 'US'),
+    '__CLUSTER_CURRENCY__': os.environ.get('CLUSTER_CURRENCY', 'USD'),
+}
 for source, destination in [('configuration.yaml', ha / 'configuration.yaml'),
                             ('zigbee-configuration.yaml', state / 'zigbee2mqtt/configuration.yaml')]:
     if not destination.exists():
-        shutil.copyfile(Path('/bootstrap') / source, destination)
+        rendered = (Path('/bootstrap') / source).read_text()
+        for token, value in replacements.items():
+            rendered = rendered.replace(token, value)
+        destination.write_text(rendered)
 
 # Seed HTTP settings once in HA's 2026.9 storage schema; later changes belong to HA's UI.
 (ha / '.storage').mkdir(exist_ok=True)
@@ -29,7 +38,7 @@ if not http.exists():
             'stable': {
                 'server_port': 8123, 'cors_allowed_origins': [],
                 'use_x_forwarded_for': True,
-                'trusted_proxies': ['10.244.0.0/16'],
+                'trusted_proxies': [os.environ.get('CLUSTER_POD_CIDR', '10.244.0.0/16')],
                 'ip_ban_enabled': True, 'login_attempts_threshold': 5,
                 'ssl_profile': 'modern', 'use_x_frame_options': True,
                 'created_at': datetime.datetime.now(datetime.UTC).isoformat(),

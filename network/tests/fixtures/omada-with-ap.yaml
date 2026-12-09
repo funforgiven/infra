@@ -5,7 +5,7 @@ site: Homelab
 switch:
   name: 02-00-00-00-02-01
   mac: 02-00-00-00-02-01
-  model: access-switch-model
+  model: Example-Switch-8P v1.0
   profileTemplate: All
 
   # The controller UI owns this because the public OpenAPI does not expose it.
@@ -13,7 +13,7 @@ switch:
     vlan: 90
     addressMode: dhcp
     dhcpReservation: 10.0.90.5/24
-    fallbackAddress: 203.0.113.5/24
+    fallbackAddress: 192.0.2.5/24
     previousInterface: disabled
 
   networks:
@@ -51,8 +51,8 @@ switch:
     1: infra-ccr-trunk
     2: infra-trusted-access
     3: infra-management-access
-    4: infra-iot-access # zigbee-thread-dongle Zigbee coordinator
-    5: infra-iot-access # zigbee-thread-dongle Thread RCP
+    4: infra-iot-access # Zigbee coordinator
+    5: infra-iot-access # Thread RCP
     6: infra-ap-trunk
     8: infra-iot-access
     9: infra-crs-trunk
@@ -60,7 +60,7 @@ switch:
 accessPoint:
   name: 02-00-00-00-02-02
   mac: 02-00-00-00-02-02
-  model: legacy-ap-model
+  model: Example-AP v1.0
   address: 10.0.90.4/24
   gateway: 10.0.90.1
   dns: 10.0.90.1

@@ -5,7 +5,7 @@ metadata:
   namespace: games
   annotations:
     metallb.io/address-pool: services
-    metallb.io/loadBalancerIPs: 10.0.40.125
+    metallb.io/loadBalancerIPs: ${CLUSTER_BEAMNG_VIP}
 spec:
   type: LoadBalancer
   allocateLoadBalancerNodePorts: false
@@ -58,7 +58,7 @@ spec:
         image: ghcr.io/tecnagamer/beamng.earth-server:1.10.1-beta@sha256:8558688cbd4d265a7f9141f8397e7652c2c6fba6904b1d517fe211d059103998
         env:
         - name: BEAMMP_NAME
-          value: Homelab BeamNG.Earth
+          value: ${CLUSTER_BRAND} BeamNG.Earth
         - name: BEAMMP_PRIVATE
           value: 'true'
         - name: BEAMMP_AUTH_KEY

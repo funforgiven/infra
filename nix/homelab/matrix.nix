@@ -1,4 +1,9 @@
-_: {
+{ config, lib, ... }:
+let
+  homelab = config.dendritic.homelab;
+  domainRegex = lib.replaceStrings [ "." ] [ "\\." ] homelab.domain;
+in
+{
   perSystem =
     { pkgs, ... }:
     let
@@ -15,7 +20,10 @@ _: {
         mkdir -p "$out/etc"
         substitute ${source}/nginx.conf "$out/etc/matrix-nginx.conf" \
           --subst-var-by elementRoot ${pkgs.element-web} \
-          --subst-var-by mimeTypes ${pkgs.nginx}/conf/mime.types
+          --subst-var-by mimeTypes ${pkgs.nginx}/conf/mime.types \
+          --subst-var-by clusterDomain ${lib.escapeShellArg homelab.domain} \
+          --subst-var-by clusterDomainRegex ${lib.escapeShellArg domainRegex} \
+          --subst-var-by managementGatewayIp ${lib.escapeShellArg homelab.managementGatewayIp}
       '';
       root = pkgs.runCommand "matrix-container-root" { } ''
         mkdir -p "$out/etc" "$out/tmp" "$out/var/lib/matrix"
@@ -23,7 +31,7 @@ _: {
         printf '%s\n' 'matrix:x:1000:' > "$out/etc/group"
       '';
       image = pkgs.dockerTools.buildLayeredImage {
-        name = "harbor.cloud.example.invalid/matrix/runtime";
+        name = "harbor.cloud.${homelab.domain}/matrix/runtime";
         tag = "1.0.0";
         contents = [
           python
@@ -78,6 +86,7 @@ _: {
             ];
             text = ''
               export PYTHONPATH=${../../ops/tools}
+              export MATRIX_MAS_PROVIDER_ID=${lib.escapeShellArg homelab.matrixMasProviderId}
               exec ${python}/bin/python ${source}/admin.py "$@"
             '';
           }
@@ -94,8 +103,10 @@ _: {
               accessPython
             ];
             text = ''
-              export HOMELAB_INVENTORY=${../hosts/cluster/inventory.json}
-              export HOMELAB_HOST_KEYS=${../../machines/ssh-host-keys.json}
+              export HOMELAB_INVENTORY=${homelab.clusterInventoryFile}
+              ${lib.optionalString (
+                homelab.sshHostKeysFile != null
+              ) "export HOMELAB_HOST_KEYS=${homelab.sshHostKeysFile}"}
               exec ${accessPython}/bin/python ${source}/access.py "$@"
             '';
           }

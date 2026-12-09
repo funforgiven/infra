@@ -390,7 +390,7 @@ async def qualify(directory, pg_port, synapse_port, mas_port, proxy_port):
             "/_matrix/media/v3/download/matrix.org/test",
             "/_matrix/client/v1/media/download/matrix.org/test",
             "/_matrix/client/v1/media/download/matrix%2eorg/test",
-            "/_matrix/client/v1/media/download/matrix.example.invalid/../../download/matrix.org/test",
+            "/_matrix/client/v1/media/download/matrix.homelab.internal/../../download/matrix.org/test",
         ):
             assert http(f"http://127.0.0.1:{proxy_port}" + path)[0] in (403, 404), path
         for path in (
@@ -709,7 +709,7 @@ def main():
             )
             config = config.replace(
                 "/etc/ssl/certs/ca-bundle.crt", os.environ["SSL_CERT_FILE"]
-            )
+            ).replace("@managementGatewayIp@", "127.0.0.1")
             (directory / "nginx.conf").write_text(config)
             run(["nginx", "-t", "-c", str(directory / "nginx.conf")])
             start(

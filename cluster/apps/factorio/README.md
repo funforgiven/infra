@@ -8,8 +8,8 @@ on another node rather than running unsafe active replicas.
 | --- | --- |
 | Server version | Factorio 2.0.77 stable, digest-pinned rootless image |
 | Expansion | Space Age, Quality, and Elevated Rails enabled |
-| MetalLB VIP | `10.0.40.123:34197/udp` |
-| Internet path | core-router WAN `34197/udp` to the MetalLB VIP |
+| MetalLB VIP | `<factorio-vip>:34197/udp` |
+| Internet path | Core router WAN `34197/udp` to the MetalLB VIP |
 | Load-balancer policy | `externalTrafficPolicy: Cluster` from any node |
 | State | 20 GiB `ceph-block` volume |
 | Runtime | 2 CPU and 4 GiB requested; 8 GiB memory ceiling; no CPU throttle |
@@ -33,7 +33,7 @@ Grant persistent in-game administrator rights only as a reviewed operational
 change, even though player names are verified.
 
 From any local LAN, use the public game browser; the trusted VLAN may also
-direct-connect to `10.0.40.123:34197`. Remote friends use the public game
+direct-connect to `<factorio-vip>:34197`. Remote friends use the public game
 browser or direct-connect to the site's public IP on port `34197`. The WAN path
 forwards UDP 34197 to the MetalLB VIP. The CNI may randomize an outbound probe's
 source port, so a narrow CCR source-NAT rule pins only VIP-originated UDP

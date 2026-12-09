@@ -1,3 +1,4 @@
+import os
 #!/usr/bin/env python3
 """Enroll credentials for an AWS-to-GCP migration without logging or storing their values."""
 
@@ -31,7 +32,7 @@ def main(project, profile):
         else:
             value = subprocess.check_output([
                 "aws", "--region", "eu-central-1", "--profile", profile, "secretsmanager",
-                "get-secret-value", "--secret-id", f"homelab/stalwart/{name}",
+                "get-secret-value", "--secret-id", f"{os.environ.get('MAIL_SECRET_PREFIX', 'homelab')}/stalwart/{name}",
                 "--query", "SecretString", "--output", "text"]).strip()
         if not value or value == b"None":
             raise ValueError(f"No credential returned for {name}")

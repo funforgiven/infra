@@ -61,7 +61,7 @@ spec:
       port: 8080
   - to:
     - ipBlock:
-        cidr: 10.0.20.131/32
+        cidr: ${CLUSTER_MGMT_GW_VIP}/32
     ports:
     - protocol: TCP
       port: 443
@@ -163,7 +163,7 @@ spec:
       port: 8008
   - to:
     - ipBlock:
-        cidr: 10.0.20.131/32
+        cidr: ${CLUSTER_MGMT_GW_VIP}/32
     ports:
     - protocol: TCP
       port: 443

@@ -48,9 +48,9 @@ spec:
         externalTrafficPolicy: Cluster
         annotations:
           metallb.io/address-pool: management
-          metallb.io/loadBalancerIPs: 10.0.20.131
+          metallb.io/loadBalancerIPs: ${CLUSTER_MGMT_GW_VIP}
         labels:
-          infra.example.invalid/vip-purpose: management-gateway
+          infra.homelab.internal/vip-purpose: management-gateway
       envoyPDB:
         minAvailable: 1
 ---
@@ -78,8 +78,8 @@ spec:
     kind: ClusterIssuer
     name: letsencrypt-cloudflare
   dnsNames:
-  - grafana.cloud.example.invalid
-  - auth.cloud.example.invalid
+  - grafana.cloud.${CLUSTER_DOMAIN}
+  - auth.cloud.${CLUSTER_DOMAIN}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -97,7 +97,7 @@ spec:
         from: Selector
         selector:
           matchLabels:
-            gateway.example.invalid/management: allowed
+            gateway.homelab.internal/management: allowed
   - name: https
     protocol: HTTPS
     port: 443
@@ -111,7 +111,7 @@ spec:
         from: Selector
         selector:
           matchLabels:
-            gateway.example.invalid/management: allowed
+            gateway.homelab.internal/management: allowed
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -123,8 +123,8 @@ spec:
   - name: management
     sectionName: http
   hostnames:
-  - grafana.cloud.example.invalid
-  - auth.cloud.example.invalid
+  - grafana.cloud.${CLUSTER_DOMAIN}
+  - auth.cloud.${CLUSTER_DOMAIN}
   rules:
   - filters:
     - type: RequestRedirect

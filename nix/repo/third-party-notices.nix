@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ lib, ... }:
 {
   options.repository.thirdPartyNotices = lib.mkOption {
     type = lib.types.lines;
@@ -138,6 +138,4 @@
     ${builtins.readFile ../workstation/window-manager/quickshell/camera/icons/LICENSE}
     ```
   '';
-
-  config.perSystem.files.file."THIRD_PARTY_NOTICES.md".text = config.repository.thirdPartyNotices;
 }

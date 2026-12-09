@@ -3,5 +3,5 @@ kind: Namespace
 metadata:
   name: harbor
   labels:
-    gateway.example.invalid/harbor: allowed
+    gateway.homelab.internal/harbor: allowed
     pod-security.kubernetes.io/enforce: restricted

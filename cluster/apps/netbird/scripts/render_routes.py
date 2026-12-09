@@ -17,14 +17,14 @@ import yaml
 ROOT = Path(__file__).resolve().parents[4]
 SERVICES = ROOT / "cluster"
 HOSTS = frozenset(
-    f"{name}.example.invalid"
+    f"{name}.${{CLUSTER_DOMAIN}}"
     for name in (
         "audiomuse", "home", "music",
         "phbot", "unifi", "upload",
     )
 )
 SOURCES = (
-    "apps/unifi/route.yaml",
+    "apps/unifi/base/route.yaml",
     "apps/legion-party/routes.yaml",
     "apps/home-automation/routes.yaml",
     "apps/media/routes.yaml",
@@ -82,7 +82,7 @@ def transform(documents):
                     rule["action"] != "Allow"
                     or set(rule) - {"name", "action", "principal"}
                     or set(rule["principal"]) != {"clientCIDRs"}
-                    or "10.0.91.0/24" not in rule["principal"]["clientCIDRs"]
+                    or "${CLUSTER_VPN_ADMIN_CIDR}" not in rule["principal"]["clientCIDRs"]
                 ):
                     raise ValueError("Authorization requires explicit NetBird review")
             del policy["spec"]["authorization"]

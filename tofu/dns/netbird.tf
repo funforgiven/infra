@@ -1,6 +1,6 @@
 resource "cloudflare_dns_record" "netbird" {
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "netbird.example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = "netbird.${var.domain}"
   type    = "A"
   content = var.matrix_wan_ipv4_address
   ttl     = 300
@@ -9,8 +9,8 @@ resource "cloudflare_dns_record" "netbird" {
 }
 
 resource "cloudflare_dns_record" "netbird_stun" {
-  zone_id = data.cloudflare_zone.homelab.zone_id
-  name    = "netbird-stun.example.invalid"
+  zone_id = data.cloudflare_zone.primary.zone_id
+  name    = "netbird-stun.${var.domain}"
   type    = "A"
   content = var.matrix_wan_ipv4_address
   ttl     = 300

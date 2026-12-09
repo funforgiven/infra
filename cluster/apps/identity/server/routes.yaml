@@ -9,7 +9,7 @@ spec:
     namespace: network-services
     sectionName: https
   hostnames:
-  - auth.cloud.example.invalid
+  - auth.cloud.${CLUSTER_DOMAIN}
   rules:
   - matches:
     - path:
@@ -30,7 +30,7 @@ spec:
     namespace: network-services
     sectionName: https
   hostnames:
-  - auth.cloud.example.invalid
+  - auth.cloud.${CLUSTER_DOMAIN}
   rules:
   - backendRefs:
     - name: zitadel

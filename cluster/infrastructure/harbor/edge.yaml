@@ -77,7 +77,7 @@ spec:
   - name: services
     namespace: services-network
     sectionName: harbor
-  hostnames: [harbor.cloud.example.invalid]
+  hostnames: ['harbor.cloud.${CLUSTER_DOMAIN}']
   rules:
   - backendRefs:
     - name: harbor-edge

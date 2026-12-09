@@ -2,6 +2,6 @@
 {"OverviewOpenedOrClosed":{"is_open":true}}
 {"CastsChanged":{"casts":[]}}
 {"ScreenshotCaptured":{"path":null}}
-{"KeyboardLayoutsChanged":{"keyboard_layouts":{"names":["Primary"],"current_idx":0}}}
+{"KeyboardLayoutsChanged":{"keyboard_layouts":{"names":["English (US)"],"current_idx":0}}}
 {"KeyboardLayoutSwitched":{"idx":0}}
 {"EventAddedAfterThisReducer":{"new_field":{"nested":true}}}

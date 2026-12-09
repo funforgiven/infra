@@ -26,17 +26,20 @@ import time
 import urllib.request
 from urllib.parse import quote, urlsplit
 
-HOST = "mail.example.invalid"
-PANEL_HOST = "mail-admin-aws.example.invalid"
+DOMAIN = os.environ.get("MAIL_DOMAIN", "example.invalid")
+HOST = f"mail.{DOMAIN}"
+PANEL_HOST = f"mail-admin-aws.{DOMAIN}"
 PANEL_PORT = 8443
-DOMAIN = "example.invalid"
-CANARY = "mail-canary@example.invalid"
+CANARY = f"mail-canary@{DOMAIN}"
 STATE = Path("/var/lib/mail-operations")
 SECRETS = Path("/run/stalwart-secrets")
 REGION = "eu-central-1"
 GCP_PROJECT = os.environ.get("MAIL_GCP_PROJECT")
 BACKUP_HOST = "mail-gcp" if GCP_PROJECT else "mail-aws"
-REPOSITORY = "s3:https://s3.us-west-004.backblazeb2.com/homelab-recovery-example/services/hosts/mail-aws"
+OWNER = os.environ.get("MAIL_OWNER", "owner")
+SECRET_PREFIX = os.environ.get("MAIL_SECRET_PREFIX", "homelab")
+B2_BUCKET = os.environ.get("MAIL_B2_BUCKET", "homelab-recovery-example")
+REPOSITORY = f"s3:https://s3.us-west-004.backblazeb2.com/{B2_BUCKET}/services/hosts/mail-aws"
 ATTACHMENT = b"Stalwart readiness attachment v1\n"
 JMAP_CORE = "urn:ietf:params:jmap:core"
 JMAP_MAIL = "urn:ietf:params:jmap:mail"
@@ -164,11 +167,11 @@ def reconcile():
         password = secrets.token_hex(32)
         # Persist first: retries and replacement instances must use the same
         # credential even if account creation was interrupted.
-        sm.put_secret_value(SecretId="homelab/stalwart/canary", SecretString=password)
+        sm.put_secret_value(SecretId=f"{SECRET_PREFIX}/stalwart/canary", SecretString=password)
     domains = objects("Domain", "id,name")
     domain_id = next(d["id"] for d in domains if d["name"] == DOMAIN)
     accounts = objects("Account", "id,name,aliases,roles,credentials")
-    owner = next(a for a in accounts if a["name"] == "homelab")
+    owner = next(a for a in accounts if a["name"] == OWNER)
     aliases = dict(owner.get("aliases", {}))
     for name in ("postmaster", "abuse", "dmarc", "tls-reports"):
         if not any(a.get("name") == name and a.get("domainId") == domain_id for a in aliases.values()):
@@ -199,7 +202,7 @@ def reconcile():
                 "if": "listener != 'management' && (contains(['admin', 'account'], split(path, '/')[1]) || (split(path, '/')[1] == 'api' && !contains(['auth', 'discover'], split(path, '/')[2])))",
                 "then": "404"}}, "else": "200"}}},
         {"@type": "update", "object": "Domain", "id": domain_id,
-         "value": {"reportAddressUri": "mailto:tls-reports@example.invalid"}},
+         "value": {"reportAddressUri": f"mailto:tls-reports@{DOMAIN}"}},
         {"@type": "update", "object": "MtaSts", "value": {
             "mode": "enforce", "maxAge": 604800000, "mxHosts": {HOST: True}}},
     ]
@@ -264,7 +267,7 @@ def secret(name):
     if GCP_PROJECT:
         return (SECRETS / name).read_text().strip()
     return client("secretsmanager").get_secret_value(
-        SecretId=f"homelab/stalwart/{name}")["SecretString"].strip()
+        SecretId=f"{SECRET_PREFIX}/stalwart/{name}")["SecretString"].strip()
 
 
 def queue_health(messages, now=None):
@@ -426,9 +429,9 @@ def backup():
         raise OperationError("Insufficient free space for mailbox backup")
     env = os.environ.copy()
     env["VANDELAY_PASSWORD"] = (SECRETS / "mailbox-password").read_text().strip()
-    archive = payload / "homelab.sqlite"
+    archive = payload / f"{OWNER}.sqlite"
     run(["vandelay", "import", "jmap", "--url", f"https://{HOST}", "--auth-basic",
-         f"homelab@{DOMAIN}", "--account-name", f"homelab@{DOMAIN}", str(archive)], env=env, timeout=3600)
+         f"{OWNER}@{DOMAIN}", "--account-name", f"{OWNER}@{DOMAIN}", str(archive)], env=env, timeout=3600)
     validate_archive(archive)
     # The portable account archive restores without AWS. A
     # PostgreSQL dump additionally holds the full server registry/metadata
@@ -449,7 +452,7 @@ def backup():
         with path.open("rb") as stream:
             files[path.name] = hashlib.file_digest(stream, "sha256").hexdigest()
     manifest = {"format": 1, "created_at": dt.datetime.now(dt.timezone.utc).isoformat(),
-                "mailbox": f"homelab@{DOMAIN}", "files": files}
+                "mailbox": f"{OWNER}@{DOMAIN}", "files": files}
     (payload / "manifest.json").write_text(json.dumps(manifest, indent=2))
     restic_env = backup_environment()
     # Initialization is a separate operator action; an inaccessible or missing
@@ -465,13 +468,13 @@ def backup():
 
 def verify_payload(payload):
     manifest = json.loads((payload / "manifest.json").read_text())
-    if manifest.get("format") != 1 or set(manifest["files"]) != {"homelab.sqlite", "database.dump"}:
+    if manifest.get("format") != 1 or set(manifest["files"]) != {f"{OWNER}.sqlite", "database.dump"}:
         raise OperationError("Unexpected recovery manifest")
     for name, digest in manifest["files"].items():
         with (payload / name).open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
                 raise OperationError("Restored backup checksum mismatch")
-    validate_archive(payload / "homelab.sqlite")
+    validate_archive(payload / f"{OWNER}.sqlite")
     run(["pg_restore", "--list", str(payload / "database.dump")])
 
 

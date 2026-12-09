@@ -14,7 +14,7 @@ frontend:
   port: 8080
   host: 0.0.0.0
   base_url: /zigbee2mqtt
-  url: https://home.example.invalid/zigbee2mqtt/
+  url: https://home.__CLUSTER_DOMAIN__/zigbee2mqtt/
 availability:
   enabled: true
 advanced:

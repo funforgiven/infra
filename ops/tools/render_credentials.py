@@ -8,6 +8,16 @@ import sys
 import yaml
 from encrypted_inputs import decrypt,values,save,secret
 
+def cluster_domain(root: Path) -> str:
+    for rel in ('cluster/waves/cluster-vars.yaml', 'cluster/cluster-vars.yaml'):
+        vars_file = root / rel
+        if vars_file.is_file():
+            doc = yaml.safe_load(vars_file.read_text())
+            if isinstance(doc, dict) and isinstance(doc.get('data'), dict) and doc['data'].get('CLUSTER_DOMAIN'):
+                return str(doc['data']['CLUSTER_DOMAIN'])
+    return os.environ.get('CLUSTER_DOMAIN', 'example.invalid')
+
+
 OIDC_APPS = ("grafana", "sftpgo", "navidrome", "audiomuse", "matrix", "netbird")
 
 
@@ -37,7 +47,7 @@ def update_identity(root, outputs, update):
     data = values(document)
     config = yaml.safe_load(data["mas.yaml"])
     matches = [provider for provider in config["upstream_oauth2"]["providers"]
-               if provider.get("issuer", "").rstrip("/") == "https://auth.cloud.example.invalid"]
+               if provider.get("issuer", "").rstrip("/") == f"https://auth.cloud.{cluster_domain(root)}"]
     if len(matches) != 1:
         raise ValueError("ambiguous Matrix upstream identity; diagnostics suppressed")
     for field in ("id", "secret"):

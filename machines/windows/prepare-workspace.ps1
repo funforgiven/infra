@@ -3,8 +3,8 @@
 param([switch]$OpenAutologon)
 
 $ErrorActionPreference = 'Stop'
-if ($env:COMPUTERNAME -ne 'WINDOWS-HOST' -or $env:USERNAME -ne 'funforgiven') {
-    throw 'Run as the local funforgiven administrator on WINDOWS-HOST.'
+if ($env:COMPUTERNAME -ne 'WINDOWS_HOST' -or $env:USERNAME -ne 'funforgiven') {
+    throw 'Run as the local funforgiven administrator on WINDOWS_HOST.'
 }
 $bootstrap = 'C:\ProgramData\infra\windows-host\bootstrap'
 New-Item -ItemType Directory -Force $bootstrap | Out-Null

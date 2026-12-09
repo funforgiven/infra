@@ -1,0 +1,63 @@
+{
+  "cluster": {
+    "apiVip": "10.0.20.128",
+    "apiName": "cluster-api.mgmt.cloud.example.invalid",
+    "managementPrefixLength": 24,
+    "managementGateway": "10.0.20.1",
+    "clusterCidr": "10.244.0.0/16",
+    "serviceCidr": "10.96.0.0/13",
+    "clusterDns": "10.96.0.10",
+    "fabricDriver": "ice",
+    "vlans": {
+      "management": 20,
+      "ceph": 30,
+      "services": 40,
+      "iot": 50
+    }
+  },
+  "hosts": {
+    "node-1": {
+      "bootstrap": true,
+      "management": "10.0.20.10",
+      "ceph": "10.0.30.10",
+      "cpu": "intel",
+      "priority": 120,
+      "osDisks": [
+        "/dev/disk/by-path/pci-0000:00:17.0-ata-1.0",
+        "/dev/disk/by-path/pci-0000:00:17.0-ata-2.0"
+      ],
+      "cephDisks": [
+        "/dev/disk/by-path/pci-0000:00:01.0-nvme-1",
+        "/dev/disk/by-path/pci-0000:00:02.0-nvme-1"
+      ]
+    },
+    "node-2": {
+      "management": "10.0.20.11",
+      "ceph": "10.0.30.11",
+      "cpu": "intel",
+      "priority": 110,
+      "osDisks": [
+        "/dev/disk/by-path/pci-0000:00:17.0-ata-1.0",
+        "/dev/disk/by-path/pci-0000:00:17.0-ata-2.0"
+      ],
+      "cephDisks": [
+        "/dev/disk/by-path/pci-0000:00:01.0-nvme-1",
+        "/dev/disk/by-path/pci-0000:00:02.0-nvme-1"
+      ]
+    },
+    "node-3": {
+      "management": "10.0.20.12",
+      "ceph": "10.0.30.12",
+      "cpu": "amd",
+      "priority": 100,
+      "osDisks": [
+        "/dev/disk/by-path/pci-0000:00:17.0-ata-1.0",
+        "/dev/disk/by-path/pci-0000:00:17.0-ata-2.0"
+      ],
+      "cephDisks": [
+        "/dev/disk/by-path/pci-0000:00:01.0-nvme-1",
+        "/dev/disk/by-path/pci-0000:00:02.0-nvme-1"
+      ]
+    }
+  }
+}

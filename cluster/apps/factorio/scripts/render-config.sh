@@ -21,10 +21,12 @@ jq \
   --rawfile username "$credentials/FACTORIO_USERNAME" \
   --rawfile token "$credentials/FACTORIO_TOKEN" \
   --rawfile game_password "$credentials/FACTORIO_GAME_PASSWORD" \
+  --arg server_name "${FACTORIO_SERVER_NAME:-Homelab Space Age}" \
+  --arg server_tag "${FACTORIO_SERVER_TAG:-homelab}" \
   '{
-    name: "Homelab Space Age",
+    name: $server_name,
     description: "A private, backed-up Space Age factory for friends.",
-    tags: ["space-age", "friends", "homelab"],
+    tags: ["space-age", "friends", $server_tag],
     max_players: 12,
     visibility: {
       public: true,

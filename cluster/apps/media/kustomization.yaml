@@ -6,16 +6,13 @@ resources:
 - beets.yaml
 - navidrome.yaml
 - koito.yaml
-- koito.sops.yaml
 - koito-sync.yaml
-- koito-sync.sops.yaml
 - audiomuse-config.yaml
 - audiomuse.yaml
 - discord-music.yaml
 - routes.yaml
 - monitoring.yaml
 - network-policy.yaml
-- runtime.sops.yaml
 patches:
 - path: audiomuse-pod.yaml
   target:
@@ -31,10 +28,16 @@ images:
 configMapGenerator:
 - name: sftpgo-bootstrap
   namespace: media
+  options:
+    annotations:
+      kustomize.toolkit.fluxcd.io/substitute: disabled
   files:
   - render.sh=scripts/render-initial-data.sh
 - name: beets-config
   namespace: media
+  options:
+    annotations:
+      kustomize.toolkit.fluxcd.io/substitute: disabled
   files:
   - config.yaml=beets-config.yaml
   - import.sh=scripts/import.sh

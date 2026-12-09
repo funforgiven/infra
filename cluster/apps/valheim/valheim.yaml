@@ -7,7 +7,7 @@ metadata:
     app.kubernetes.io/name: valheim
   annotations:
     metallb.io/address-pool: services
-    metallb.io/loadBalancerIPs: 10.0.40.124
+    metallb.io/loadBalancerIPs: ${CLUSTER_VALHEIM_VIP}
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Cluster
@@ -74,9 +74,9 @@ spec:
         - name: HOME
           value: /data/home
         - name: SERVER_NAME
-          value: Homelab Valheim
+          value: ${CLUSTER_BRAND} Valheim
         - name: WORLD_NAME
-          value: Homelab
+          value: ${CLUSTER_BRAND}
         resources:
           requests:
             cpu: 100m
@@ -116,9 +116,9 @@ spec:
         - name: HOME
           value: /data/home
         - name: SERVER_NAME
-          value: Homelab Valheim
+          value: ${CLUSTER_BRAND} Valheim
         - name: WORLD_NAME
-          value: Homelab
+          value: ${CLUSTER_BRAND}
         ports:
         - name: game
           protocol: UDP

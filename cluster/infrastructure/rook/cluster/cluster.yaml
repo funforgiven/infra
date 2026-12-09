@@ -29,7 +29,7 @@ spec:
     provider: host
     addressRanges:
       public:
-      - 10.0.30.0/24
+      - ${CLUSTER_CEPH_CIDR}
     connections:
       requireMsgr2: true
   resources:

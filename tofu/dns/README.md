@@ -4,7 +4,7 @@ This OpenTofu root manages the public Cloudflare records for self-hosted
 services and mail.
 
 Application records resolve to the routed-LAN services Gateway at
-`10.0.40.122`; that address is not reachable from the public Internet. Mail
+`<services-gateway-vip>`; that address is not reachable from the public Internet. Mail
 records resolve to the GCP mail origin (inputs in `mail-dns-inputs.json`) and
 include the Stalwart TLS, autoconfiguration, MX, SPF, DKIM, and DMARC records.
 
@@ -26,7 +26,7 @@ TXT records; the Resend administration key never enters provider state.
 
 Before accepting a DNS change, review the complete plan and verify:
 
-- the services Gateway still owns `10.0.40.122`;
+- the services Gateway still owns `<services-gateway-vip>`;
 - private application names resolve to the routed-LAN address;
 - mail A, MX, SPF, DKIM, DMARC, and autoconfiguration records match the active
   GCP mail origin; and

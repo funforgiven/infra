@@ -99,14 +99,27 @@ enroll_backup() {
   read_sops_value application_key "$application_key_key" \
     '^[A-Za-z0-9/+_-]+={0,2}$' 20 128
   prepare_directory /var/lib/backup-bootstrap
-  printf 's3:https://s3.us-west-004.backblazeb2.com/homelab-recovery-example/%s' \
-    "$prefix" | install_stream /var/lib/backup-bootstrap/repository
+  local contract_file="$repository_root/ops/contracts/backup-destination.yaml"
+  local b2_bucket=""
+  local b2_endpoint=""
+  local b2_region=""
+  local line
+  while IFS= read -r line; do
+    case "$line" in
+      '  name: '*) b2_bucket="${line#  name: }" ;;
+      '  s3Endpoint: '*) b2_endpoint="${line#  s3Endpoint: }" ;;
+      '  region: '*) b2_region="${line#  region: }" ;;
+    esac
+  done < "$contract_file"
+  test -n "$b2_bucket" && test -n "$b2_endpoint" && test -n "$b2_region"
+  printf 's3:%s/%s/%s' "$b2_endpoint" "$b2_bucket" "$prefix" \
+    | install_stream /var/lib/backup-bootstrap/repository
   printf '%s' "$restic_password" | \
     install_stream /var/lib/backup-bootstrap/password
   {
     printf 'AWS_ACCESS_KEY_ID=%s\n' "$application_key_id"
     printf 'AWS_SECRET_ACCESS_KEY=%s\n' "$application_key"
-    printf 'AWS_DEFAULT_REGION=us-west-004\n'
+    printf 'AWS_DEFAULT_REGION=%s\n' "$b2_region"
   } | install_stream /var/lib/backup-bootstrap/environment
   unset restic_password application_key_id application_key
 }

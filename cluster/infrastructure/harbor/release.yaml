@@ -79,7 +79,7 @@ spec:
                 - name: hybrid-cert
                   secret: {secretName: harbor-core-tls, defaultMode: 0440}
   values:
-    externalURL: https://harbor.cloud.example.invalid
+    externalURL: https://harbor.cloud.${CLUSTER_DOMAIN}
     expose:
       # Only the separate TLS passthrough edge accepts clients.
       type: ingress
@@ -88,7 +88,7 @@ spec:
       ingress:
         className: harbor-private
         hosts:
-          core: harbor.cloud.example.invalid
+          core: harbor.cloud.${CLUSTER_DOMAIN}
     internalTLS:
       enabled: true
       strong_ssl_ciphers: true
@@ -116,7 +116,7 @@ spec:
       secretName: harbor-token-signing
       # Kubernetes subPath mounts pick up a signing-key change on pod creation.
       podAnnotations:
-        harbor.example.invalid/token-key-encoding: pkcs1
+        harbor.homelab.internal/token-key-encoding: pkcs1
       configureUserSettings: '{"self_registration":false,"project_creation_restriction":"adminonly"}'
       image: {tag: 'v2.15.5@sha256:f7c0ad9b8bae40d4a6460e80be88b6c7d624eebdfbb5690b5b7ae13b4c1bd862'}
       resources:

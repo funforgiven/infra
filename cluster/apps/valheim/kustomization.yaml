@@ -4,10 +4,12 @@ resources:
 - valheim.yaml
 - network-policy.yaml
 - monitoring.yaml
-- runtime.sops.yaml
 configMapGenerator:
 - name: valheim-bootstrap
   namespace: games
+  options:
+    annotations:
+      kustomize.toolkit.fluxcd.io/substitute: disabled
   files:
   - scripts/install.sh
   - scripts/prepare-identity.sh

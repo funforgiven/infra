@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $(uname -r) != *microsoft-standard-WSL2* ]]; then
-  echo 'This bootstrap is for the Windows-Host Ubuntu WSL2 instance.' >&2
+  echo 'This bootstrap is for the the Windows host Ubuntu WSL2 instance.' >&2
   exit 1
 fi
 
@@ -32,7 +32,7 @@ fi
 
 [[ $(id -un) == funforgiven && ${1:-} == --user ]]
 git config --global user.name funforgiven
-git config --global user.email admin@example.invalid
+git config --global user.email "${GIT_USER_EMAIL:?set GIT_USER_EMAIL}"
 git config --global init.defaultBranch main
 git config --global pull.rebase true
 git config --global fetch.prune true

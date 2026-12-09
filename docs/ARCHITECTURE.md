@@ -66,14 +66,14 @@ and `/etc/cni/net.d`. Recheck this when upgrading K3s. Router/switch VLAN
 tables live in `network/inventory`. NixOS hosts create VLANs 20, 30,
 40 and 50.
 
-Home Assistant uses `10.0.40.120`, a dedicated HTTP-only MetalLB Service on
+Home Assistant uses a dedicated HTTP-only MetalLB Service (`CLUSTER_HA_VIP`) on
 port 8123. The internal Service carries Zigbee UI and metrics ports for
 gateway/monitoring access. LAN access is restricted to the trusted VLAN and the
 workstation's administrative WireGuard address; the IoT attachment keeps its
 separate static macvlan address and firewall.
 
-Pod CIDR is `10.244.0.0/16`; application reverse proxies trust that range. UniFi probes use its `.127` services NIC.
+Pod CIDR is deployment-configured (`CLUSTER_POD_CIDR`); application reverse proxies trust that range. UniFi probes reach the VM's dedicated services NIC.
 
 The GCP mail VM binds its administration listener to loopback. Administrators
-reach it through an IAP SSH tunnel with OS Login. The core-router disables the
+reach it through an IAP SSH tunnel with OS Login. The core router disables the
 retired AWS mail peer's public key. [GCP mail administration](../machines/mail-gcp/README.md)

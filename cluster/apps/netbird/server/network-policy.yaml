@@ -77,11 +77,11 @@ spec:
       port: 5432
   - to:
     - ipBlock:
-        cidr: 10.0.20.131/32
+        cidr: ${CLUSTER_MGMT_GW_VIP}/32
     - ipBlock:
-        cidr: 198.51.100.10/32
+        cidr: ${HOME_WAN_IPV4}/32
     - ipBlock:
-        cidr: 10.0.40.128/32
+        cidr: ${CLUSTER_PUBLIC_GW_VIP}/32
     ports:
     - protocol: TCP
       port: 443

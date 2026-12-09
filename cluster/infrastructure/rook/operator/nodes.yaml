@@ -3,7 +3,7 @@ kind: Node
 metadata:
   name: node-1
   labels:
-    example.invalid.node-restriction.kubernetes.io/iot: 'true'
+    homelab.internal.node-restriction.kubernetes.io/iot: 'true'
   annotations:
     network.rook.io/mon-ip: 10.0.30.10
     kustomize.toolkit.fluxcd.io/prune: disabled
@@ -13,7 +13,7 @@ kind: Node
 metadata:
   name: node-2
   labels:
-    example.invalid.node-restriction.kubernetes.io/iot: 'true'
+    homelab.internal.node-restriction.kubernetes.io/iot: 'true'
   annotations:
     network.rook.io/mon-ip: 10.0.30.11
     kustomize.toolkit.fluxcd.io/prune: disabled
@@ -23,7 +23,7 @@ kind: Node
 metadata:
   name: node-3
   labels:
-    example.invalid.node-restriction.kubernetes.io/iot: 'true'
+    homelab.internal.node-restriction.kubernetes.io/iot: 'true'
   annotations:
     network.rook.io/mon-ip: 10.0.30.12
     kustomize.toolkit.fluxcd.io/prune: disabled

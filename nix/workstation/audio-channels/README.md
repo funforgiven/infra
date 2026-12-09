@@ -223,8 +223,8 @@ MIDI under **Settings → System → MIDI**, then configure three SMART pads as
 
 CC **103** (formerly Game) is unassigned and ignored so existing Voice and Music
 pads do not need reprogramming. Two additional [home-control pads](../home-midi/README.md) use the same channel:
-CC **106** toggles the Primary Room light, and CC **107** alternates the room
-Daikin's vertical Comfort Airflow and Swing modes. They run through a separate
+CC **106** toggles the room light, and CC **107** alternates the room HVAC's
+vertical airflow modes. They run through a separate
 listener and do not need a focused application or active audio.
 
 These controls are separate from the Duo's default fader and button MIDI

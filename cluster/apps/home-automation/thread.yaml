@@ -7,7 +7,7 @@ spec:
   config: "{\n  \"cniVersion\": \"0.3.1\",\n  \"name\": \"thread-lan\",\n  \"plugins\": [\n    {\n   \
     \   \"type\": \"macvlan\",\n      \"master\": \"iot0\",\n      \"mode\": \"bridge\",\n      \"ipam\"\
     : {\n        \"type\": \"static\",\n        \"addresses\": [\n          {\n            \"address\"\
-    : \"10.0.50.11/24\"\n          }\n        ]\n      }\n    },\n    {\n      \"type\": \"tuning\",\n\
+    : \"${CLUSTER_IOT_THREAD_IP}/24\"\n          }\n        ]\n      }\n    },\n    {\n      \"type\": \"tuning\",\n\
     \      \"sysctl\": {\n        \"net.ipv6.conf.all.disable_ipv6\": \"0\",\n        \"net.ipv6.conf.IFNAME.disable_ipv6\"\
     : \"0\",\n        \"net.ipv6.conf.all.forwarding\": \"1\",\n        \"net.ipv6.conf.IFNAME.accept_ra\"\
     : \"2\",\n        \"net.ipv6.conf.IFNAME.accept_ra_rt_info_max_plen\": \"64\"\n      }\n    }\n  ]\n\
@@ -19,7 +19,7 @@ metadata:
   name: thread-state
   namespace: home-automation
   labels:
-    backup.example.invalid/volume-snapshot: "true"
+    backup.homelab.internal/volume-snapshot: "true"
 spec:
   accessModes:
   - ReadWriteOnce
@@ -34,7 +34,7 @@ metadata:
   name: thread-backups
   namespace: home-automation
   labels:
-    backup.example.invalid/verify: automation
+    backup.homelab.internal/verify: automation
 spec:
   accessModes:
   - ReadWriteOnce
@@ -59,7 +59,7 @@ spec:
       labels:
         app.kubernetes.io/name: openthread-border-router
         app.kubernetes.io/part-of: home-automation
-        backup.example.invalid/verify: automation
+        backup.homelab.internal/verify: automation
       annotations:
         k8s.v1.cni.cncf.io/networks: '[{"name":"thread-lan","interface":"net1"}]'
         backup.velero.io/backup-volumes: backups
@@ -75,7 +75,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       nodeSelector:
-        example.invalid.node-restriction.kubernetes.io/iot: 'true'
+        homelab.internal.node-restriction.kubernetes.io/iot: 'true'
       terminationGracePeriodSeconds: 90
       initContainers:
       - name: iot-firewall

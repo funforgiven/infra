@@ -1,16 +1,32 @@
 {
   config,
+  homelab,
   lib,
   pkgs,
   ...
 }:
 let
-  inventory = builtins.fromJSON (builtins.readFile ./inventory.json);
+  inventory = builtins.fromJSON (builtins.readFile homelab.clusterInventoryFile);
   inherit (inventory) cluster;
+  vlans =
+    cluster.vlans or {
+      management = 20;
+      ceph = 30;
+      services = 40;
+      iot = 50;
+    };
+  mgmtVlanIf = "bond0.${toString vlans.management}";
+  cephVlanIf = "bond0.${toString vlans.ceph}";
+  servicesVlanIf = "bond0.${toString vlans.services}";
+  fabricDriver = cluster.fabricDriver or "ice";
+  clusterCidr = cluster.clusterCidr or "10.244.0.0/16";
+  serviceCidr = cluster.serviceCidr or "10.96.0.0/13";
+  clusterDns = cluster.clusterDns or "10.96.0.10";
   name = config.networking.hostName;
   host = inventory.hosts.${name};
   bootstrap = host.bootstrap or false;
-  nodeSecrets = ./. + "/${name}.sops.yaml";
+  hasSecrets = homelab.clusterSecretsDir != null;
+  nodeSecrets = if hasSecrets then homelab.clusterSecretsDir + "/${name}.sops.yaml" else null;
   prefix = toString cluster.managementPrefixLength;
   peers = map (item: item.management) (
     lib.attrValues (lib.filterAttrs (peer: _: peer != name) inventory.hosts)
@@ -36,7 +52,24 @@ let
   };
 in
 {
-  imports = [ ./_backup.nix ];
+  imports = [
+    (
+      {
+        config,
+        lib,
+        pkgs,
+        ...
+      }:
+      import ./_backup.nix {
+        inherit
+          config
+          homelab
+          lib
+          pkgs
+          ;
+      }
+    )
+  ];
   assertions = [
     {
       assertion = lib.count (peer: peer.bootstrap or false) (lib.attrValues inventory.hosts) == 1;
@@ -77,7 +110,7 @@ in
   };
   hardware.enableRedistributableFirmware = true;
   hardware.cpu.${if host.cpu == "intel" then "intel" else "amd"}.updateMicrocode = true;
-  time.timeZone = "UTC";
+  time.timeZone = homelab.timeZone;
   networking = {
     useDHCP = false;
     useNetworkd = true;
@@ -90,7 +123,7 @@ in
         "cilium_vxlan"
       ];
       interfaces = {
-        "bond0.20" = {
+        ${mgmtVlanIf} = {
           allowedTCPPorts = [
             22
             2379
@@ -105,7 +138,7 @@ in
             7946
           ];
         };
-        "bond0.30" = {
+        ${cephVlanIf} = {
           allowedTCPPorts = [
             3300
             6789
@@ -141,16 +174,16 @@ in
           MinLinks = 1;
         };
       };
-      "20-management" = vlan 20 1500;
-      "20-ceph" = vlan 30 9000;
-      "20-services" = vlan 40 1500;
+      "20-management" = vlan vlans.management 1500;
+      "20-ceph" = vlan vlans.ceph 9000;
+      "20-services" = vlan vlans.services 1500;
       "20-iot" = {
         netdevConfig = {
           Kind = "vlan";
           Name = "iot0";
           MTUBytes = "1500";
         };
-        vlanConfig.Id = 50;
+        vlanConfig.Id = vlans.iot;
       };
       "30-service-bridge".netdevConfig = {
         Kind = "bridge";
@@ -160,7 +193,7 @@ in
     };
     networks = {
       "10-fabric" = {
-        matchConfig.Driver = "ice";
+        matchConfig.Driver = fabricDriver;
         linkConfig.MTUBytes = "9000";
         networkConfig = {
           Bond = "bond0";
@@ -171,16 +204,16 @@ in
         matchConfig.Name = "bond0";
         networkConfig = {
           VLAN = [
-            "bond0.20"
-            "bond0.30"
-            "bond0.40"
+            mgmtVlanIf
+            cephVlanIf
+            servicesVlanIf
             "iot0"
           ];
           LinkLocalAddressing = "no";
         };
       };
       "20-management" = {
-        matchConfig.Name = "bond0.20";
+        matchConfig.Name = mgmtVlanIf;
         address = [ "${host.management}/${prefix}" ];
         gateway = [ cluster.managementGateway ];
         dns = [ cluster.managementGateway ];
@@ -191,7 +224,7 @@ in
         linkConfig.RequiredForOnline = "routable";
       };
       "20-ceph" = {
-        matchConfig.Name = "bond0.30";
+        matchConfig.Name = cephVlanIf;
         address = [ "${host.ceph}/24" ];
         networkConfig = {
           LinkLocalAddressing = "no";
@@ -199,7 +232,7 @@ in
         };
       };
       "20-services" = {
-        matchConfig.Name = "bond0.40";
+        matchConfig.Name = servicesVlanIf;
         networkConfig = {
           Bridge = "br-services";
           LinkLocalAddressing = "no";
@@ -276,9 +309,9 @@ in
       test "$count" -eq 2
     '';
   };
-  sops = {
+  sops = lib.mkIf hasSecrets {
     useSystemdActivation = true;
-    defaultSopsFile = ./secrets.sops.yaml;
+    defaultSopsFile = homelab.clusterSecretsDir + "/secrets.sops.yaml";
     age = {
       keyFile = "/var/lib/sops-nix/age-pq.txt";
       sshKeyPaths = [ ];
@@ -305,7 +338,7 @@ in
     };
   };
   users.users.root = {
-    hashedPasswordFile = config.sops.secrets.console-password-hash.path;
+    hashedPasswordFile = lib.mkIf hasSecrets config.sops.secrets.console-password-hash.path;
     openssh.authorizedKeys.keys =
       config.users.users.${config.dendritic.primaryUser.username}.openssh.authorizedKeys.keys;
   };
@@ -326,35 +359,35 @@ in
       PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519";
     };
   };
-  systemd.services.sshd = {
+  systemd.services.sshd = lib.mkIf hasSecrets {
     after = [ "sops-install-secrets.service" ];
     requires = [ "sops-install-secrets.service" ];
   };
-  environment.etc."kubernetes/authentication.yaml".source = ./authentication.yaml;
+  environment.etc."kubernetes/authentication.yaml".source = homelab.clusterAuthConfigFile;
   services.k3s = {
     enable = true;
     package = pkgs.k3s;
     role = "server";
     clusterInit = bootstrap;
     serverAddr = if bootstrap then "" else "https://${cluster.apiVip}:6443";
-    tokenFile = config.sops.secrets.k3s-token.path;
+    tokenFile = if hasSecrets then config.sops.secrets.k3s-token.path else "/run/secrets/k3s-token";
     disable = [
       "traefik"
       "servicelb"
       "local-storage"
     ];
     nodeLabel = [
-      "homelab.example.invalid/hypervisor=${name}"
-      "homelab.example.invalid/ci-node=true"
+      "homelab.internal/hypervisor=${name}"
+      "homelab.internal/ci-node=true"
     ];
     extraFlags = [
       "--node-ip=${host.management}"
       "--advertise-address=${host.management}"
       "--tls-san=${cluster.apiVip}"
       "--tls-san=${cluster.apiName}"
-      "--cluster-cidr=10.244.0.0/16"
-      "--service-cidr=10.96.0.0/13"
-      "--cluster-dns=10.96.0.10"
+      "--cluster-cidr=${clusterCidr}"
+      "--service-cidr=${serviceCidr}"
+      "--cluster-dns=${clusterDns}"
       "--flannel-backend=none"
       "--disable-network-policy"
       "--disable-kube-proxy"
@@ -387,10 +420,10 @@ in
   systemd.services.k3s = {
     environment.TZ = "UTC";
     after = [
-      "sops-install-secrets.service"
       "systemd-networkd-wait-online.service"
-    ];
-    requires = [ "sops-install-secrets.service" ];
+    ]
+    ++ lib.optionals hasSecrets [ "sops-install-secrets.service" ];
+    requires = lib.optionals hasSecrets [ "sops-install-secrets.service" ];
   };
   services.keepalived = {
     enable = true;
@@ -404,7 +437,7 @@ in
       user = "root";
     };
     vrrpInstances.kubernetes-api = {
-      interface = "bond0.20";
+      interface = mgmtVlanIf;
       state = "BACKUP";
       virtualRouterId = 128;
       inherit (host) priority;
@@ -414,7 +447,7 @@ in
       virtualIps = [
         {
           addr = "${cluster.apiVip}/${prefix}";
-          dev = "bond0.20";
+          dev = mgmtVlanIf;
         }
       ];
     };

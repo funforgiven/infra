@@ -44,7 +44,7 @@ regenerating the Matrix values and host producer configurations.
 The custom job rules clear a failed CronJob incident when a newer execution
 succeeds. CronJobs with service-specific
 failure alerts opt out of the generic `KubeJobFailed` rule with the
-`monitoring.example.invalid/dedicated-job-alerts: "true"` label. UniFi AP
+`monitoring.homelab.internal/dedicated-job-alerts: "true"` label. UniFi AP
 telemetry distinguishes missing metrics/scrape failure from ordinary node
 targets. Runtime Grafana/Matrix credentials stay SOPS-encrypted.
 

@@ -2,7 +2,7 @@
 # RouterOS can print script errors without failing the SSH command. Require
 # a completion marker, assembled at runtime so terminal echo cannot satisfy it.
 # A single attempt also prevents a failed mutation from being retried blindly.
-- name: Validate the CCR LAN port inventory
+- name: Validate the core router LAN port inventory
   ansible.builtin.assert:
     that:
       - routeros_lan.bridge == routeros_provider_network.bridge
@@ -10,48 +10,48 @@
         routeros_lan.trunk_ports | unique | length == routeros_lan.trunk_ports |
         length
       - >-
-        routeros_peerlan.ports | unique | length == routeros_peerlan.ports |
+        routeros_isolated_lan.ports | unique | length == routeros_isolated_lan.ports |
         length
       - >-
-        routeros_lan.trunk_ports | intersect(routeros_peerlan.ports) | length
+        routeros_lan.trunk_ports | intersect(routeros_isolated_lan.ports) | length
         == 0
       - routeros_lan.ap_ports | unique | length == routeros_lan.ap_ports | length
       - >-
         routeros_lan.ap_ports |
-        intersect(routeros_lan.trunk_ports + routeros_peerlan.ports +
-        ['ether1', 'ether8', 'ether16']) | length == 0
-      - routeros_lan.ap_management_vlan == 90
-      - routeros_lan.ap_tagged_vlans | sort == [10, 50]
+        intersect(routeros_lan.trunk_ports + routeros_isolated_lan.ports +
+        routeros_lan.reserved_ap_ports | default([])) | length == 0
+      - routeros_lan.ap_management_vlan | int > 1
+      - routeros_lan.ap_tagged_vlans | length > 0
       - >-
-        (routeros_lan.trunk_ports + routeros_peerlan.ports) |
-        intersect(['ether1', 'ether8']) | length == 0
-      - routeros_peerlan.vlan_id | int > 1
-      - routeros_peerlan.vlan_id | int < 4095
-      - routeros_peerlan.vlan_id not in [10, 20, 40, 50, 60, 90]
+        (routeros_lan.trunk_ports + routeros_isolated_lan.ports) |
+        intersect(routeros_lan.reserved_ports | default([])) | length == 0
+      - routeros_isolated_lan.vlan_id | int > 1
+      - routeros_isolated_lan.vlan_id | int < 4095
+      - routeros_isolated_lan.vlan_id not in (routeros_lan.reserved_vlans | default([]))
       - >-
         routeros_lan.bridge_vlans | map(attribute='id') | unique | length ==
         routeros_lan.bridge_vlans | length
       - >-
         routeros_lan.bridge_vlans | selectattr('id', 'equalto',
-        routeros_peerlan.vlan_id) | map(attribute='untagged') | first ==
-        routeros_peerlan.ports
+        routeros_isolated_lan.vlan_id) | map(attribute='untagged') | first ==
+        routeros_isolated_lan.ports
       - >-
         routeros_lan.bridge_vlans | selectattr('id', 'equalto',
-        routeros_peerlan.vlan_id) | map(attribute='tagged') | first ==
+        routeros_isolated_lan.vlan_id) | map(attribute='tagged') | first ==
         [routeros_lan.bridge]
     fail_msg: >-
-      The CCR trunk, AP, peerlan, WAN, and rescue ports must remain distinct.
+      The core router trunk, AP, isolated client, WAN, and rescue ports must remain distinct.
   tags: [always, inventory-contract]
 
-- name: Validate each CCR bridge VLAN membership
+- name: Validate each core router bridge VLAN membership
   ansible.builtin.assert:
     that:
       - item.tagged | intersect(item.untagged) | length == 0
       - >-
-        item.id == routeros_peerlan.vlan_id or (item.tagged + item.untagged) |
-        intersect(routeros_peerlan.ports) | length == 0
+        item.id == routeros_isolated_lan.vlan_id or (item.tagged + item.untagged) |
+        intersect(routeros_isolated_lan.ports) | length == 0
       - >-
-        item.id == routeros_peerlan.vlan_id or routeros_lan.trunk_ports |
+        item.id == routeros_isolated_lan.vlan_id or routeros_lan.trunk_ports |
         difference( item.untagged if item.id == 1 else item.tagged) | length ==
         0
       - >-
@@ -71,7 +71,7 @@
     label: "VLAN {{ item.id }}"
   tags: [always, inventory-contract]
 
-- name: Require available CCR LAN ports
+- name: Require available core router LAN ports
   community.routeros.command:
     commands:
       - >-
@@ -86,7 +86,7 @@
     wait_for:
       - result[0] contains "__infra_lan_ok__"
     retries: 1
-  loop: "{{ routeros_lan.trunk_ports + routeros_peerlan.ports + routeros_lan.ap_ports }}"
+  loop: "{{ routeros_lan.trunk_ports + routeros_isolated_lan.ports + routeros_lan.ap_ports }}"
   changed_when: false
   tags: [always]
 
@@ -108,7 +108,7 @@
   changed_when: false
   tags: [always]
 
-- name: Refuse conflicting CCR bridge VLAN rows
+- name: Refuse conflicting core router bridge VLAN rows
   community.routeros.command:
     commands:
       - >-
@@ -127,7 +127,7 @@
   changed_when: false
   tags: [always]
 
-- name: Require the peerlan network firewall prerequisites
+- name: Require the isolated client LAN firewall prerequisites
   community.routeros.command:
     commands:
       - >-
@@ -146,9 +146,9 @@
         "drop" or [/ip firewall filter get $row disabled] != false) do={ :error
         "forward final drop mismatch" }; :if ([:len [/interface vlan find where
         interface="{{ routeros_lan.bridge }}" and
-        vlan-id={{ routeros_peerlan.vlan_id }} and
-        name!="{{ routeros_peerlan.interface }}"]] > 0) do={ :error
-        "peerlan VLAN already has another interface" }; :put ("__infra_" .
+        vlan-id={{ routeros_isolated_lan.vlan_id }} and
+        name!="{{ routeros_isolated_lan.interface }}"]] > 0) do={ :error
+        "isolated client VLAN already has another interface" }; :put ("__infra_" .
         "lan_ok__")
     wait_for:
       - result[0] contains "__infra_lan_ok__"
@@ -168,124 +168,124 @@
   changed_when: false
   tags: [always]
 
-- name: Refuse conflicting peerlan service objects
+- name: Refuse conflicting isolated client LAN service objects
   community.routeros.command:
     commands:
       - >-
         :local row [{{ item.path }} find where {{ item.match }}]; :if ([:len
-        $row] > 1) do={ :error "duplicate peerlan service object" }; :if
+        $row] > 1) do={ :error "duplicate isolated client LAN service object" }; :if
         ([:len $row] = 1) do={ :if ([{{ item.path }} get $row comment] !=
-        "infra: PEER_LAN") do={ :error
-        "peerlan service object has another owner" } }; :put ("__infra_" .
+        "{{ routeros_isolated_lan.comment | default('infra: PEER_LAN') }}") do={ :error
+        "isolated client LAN service object has another owner" } }; :put ("__infra_" .
         "lan_ok__")
     wait_for:
       - result[0] contains "__infra_lan_ok__"
     retries: 1
   loop:
     - path: /interface vlan
-      match: 'name="{{ routeros_peerlan.interface }}"'
+      match: 'name="{{ routeros_isolated_lan.interface }}"'
     - path: /ip address
-      match: 'address="{{ routeros_peerlan.address }}"'
+      match: 'address="{{ routeros_isolated_lan.address }}"'
     - path: /ip dhcp-server
-      match: 'name="{{ routeros_peerlan.dhcp_server }}"'
+      match: 'name="{{ routeros_isolated_lan.dhcp_server }}"'
     - path: /ip dhcp-server network
-      match: 'address="{{ routeros_peerlan.network }}"'
+      match: 'address="{{ routeros_isolated_lan.network }}"'
     - path: /interface list member
-      match: 'list=INFRA-LAN and interface="{{ routeros_peerlan.interface }}"'
+      match: 'list=INFRA-LAN and interface="{{ routeros_isolated_lan.interface }}"'
     - path: /ip firewall address-list
-      match: 'list=INFRA-LAN-NAT and address="{{ routeros_peerlan.network }}"'
+      match: 'list=INFRA-LAN-NAT and address="{{ routeros_isolated_lan.network }}"'
     - path: /ip firewall filter
-      match: 'comment="infra: PEER_LAN"'
+      match: 'comment="{{ routeros_isolated_lan.comment | default(''infra: PEER_LAN'') }}"'
   loop_control:
     label: "{{ item.path }}"
   changed_when: false
   tags: [always]
 
-- name: Read the CCR LAN ports and VLANs
+- name: Read the core router LAN ports and VLANs
   community.routeros.command:
     commands:
       - /interface bridge port print detail without-paging
       - /interface bridge vlan print detail without-paging
       - >-
         /interface vlan print detail without-paging where
-        name="{{ routeros_peerlan.interface }}"
+        name="{{ routeros_isolated_lan.interface }}"
       - >-
         /ip pool print detail without-paging where
-        name="{{ routeros_peerlan.pool }}"
+        name="{{ routeros_isolated_lan.pool }}"
       - >-
         /ip dhcp-server print detail without-paging where
-        name="{{ routeros_peerlan.dhcp_server }}"
+        name="{{ routeros_isolated_lan.dhcp_server }}"
   register: routeros_lan_preflight
   changed_when: false
   tags: [always]
 
-- name: Show the CCR LAN preflight
+- name: Show the core router LAN preflight
   ansible.builtin.debug:
     var: routeros_lan_preflight.stdout_lines
   tags: [always]
 
-- name: Reconcile peerlan routing and DHCP before enabling access ports
+- name: Reconcile isolated client LAN routing and DHCP before enabling access ports
   community.routeros.command:
     commands:
       - >-
         :local row [/interface vlan find where
-        name="{{ routeros_peerlan.interface }}"]; :if ([:len $row] = 0) do={
-        :set row [/interface vlan add name="{{ routeros_peerlan.interface }}"
+        name="{{ routeros_isolated_lan.interface }}"]; :if ([:len $row] = 0) do={
+        :set row [/interface vlan add name="{{ routeros_isolated_lan.interface }}"
         interface="{{ routeros_lan.bridge }}"
-        vlan-id={{ routeros_peerlan.vlan_id }}] }; /interface vlan set $row
-        comment="infra: PEER_LAN" disabled=no
+        vlan-id={{ routeros_isolated_lan.vlan_id }}] }; /interface vlan set $row
+        comment="{{ routeros_isolated_lan.comment | default('infra: PEER_LAN') }}" disabled=no
         interface="{{ routeros_lan.bridge }}"
-        vlan-id={{ routeros_peerlan.vlan_id }}; :set row [/ip address find
-        where address="{{ routeros_peerlan.address }}"]; :if ([:len $row] = 0)
+        vlan-id={{ routeros_isolated_lan.vlan_id }}; :set row [/ip address find
+        where address="{{ routeros_isolated_lan.address }}"]; :if ([:len $row] = 0)
         do={ :set row [/ip address add
-        address="{{ routeros_peerlan.address }}"
-        interface="{{ routeros_peerlan.interface }}"] }; /ip address set $row
-        comment="infra: PEER_LAN" disabled=no
-        interface="{{ routeros_peerlan.interface }}"; :set row [/ip pool find
-        where name="{{ routeros_peerlan.pool }}"]; :if ([:len $row] = 0) do={
-        :set row [/ip pool add name="{{ routeros_peerlan.pool }}"
-        ranges={{ routeros_peerlan.pool_range }}] }; /ip pool set $row
-        ranges={{ routeros_peerlan.pool_range }}; :set row [/ip dhcp-server
-        network find where address="{{ routeros_peerlan.network }}"]; :if
+        address="{{ routeros_isolated_lan.address }}"
+        interface="{{ routeros_isolated_lan.interface }}"] }; /ip address set $row
+        comment="{{ routeros_isolated_lan.comment | default('infra: PEER_LAN') }}" disabled=no
+        interface="{{ routeros_isolated_lan.interface }}"; :set row [/ip pool find
+        where name="{{ routeros_isolated_lan.pool }}"]; :if ([:len $row] = 0) do={
+        :set row [/ip pool add name="{{ routeros_isolated_lan.pool }}"
+        ranges={{ routeros_isolated_lan.pool_range }}] }; /ip pool set $row
+        ranges={{ routeros_isolated_lan.pool_range }}; :set row [/ip dhcp-server
+        network find where address="{{ routeros_isolated_lan.network }}"]; :if
         ([:len $row] = 0) do={ :set row [/ip dhcp-server network add
-        address="{{ routeros_peerlan.network }}"] }; /ip dhcp-server network
-        set $row comment="infra: PEER_LAN"
-        gateway="{{ routeros_peerlan.gateway }}"
-        dns-server="{{ routeros_peerlan.gateway }}"; :set row [/ip dhcp-server
-        find where name="{{ routeros_peerlan.dhcp_server }}"]; :if ([:len
+        address="{{ routeros_isolated_lan.network }}"] }; /ip dhcp-server network
+        set $row comment="{{ routeros_isolated_lan.comment | default('infra: PEER_LAN') }}"
+        gateway="{{ routeros_isolated_lan.gateway }}"
+        dns-server="{{ routeros_isolated_lan.gateway }}"; :set row [/ip dhcp-server
+        find where name="{{ routeros_isolated_lan.dhcp_server }}"]; :if ([:len
         $row] = 0) do={ :set row [/ip dhcp-server add
-        name="{{ routeros_peerlan.dhcp_server }}"
-        interface="{{ routeros_peerlan.interface }}"] }; /ip dhcp-server set
-        $row comment="infra: PEER_LAN" disabled=no
-        interface="{{ routeros_peerlan.interface }}"
-        address-pool="{{ routeros_peerlan.pool }}"
-        lease-time={{ routeros_peerlan.lease_time }}; :put ("__infra_" .
+        name="{{ routeros_isolated_lan.dhcp_server }}"
+        interface="{{ routeros_isolated_lan.interface }}"] }; /ip dhcp-server set
+        $row comment="{{ routeros_isolated_lan.comment | default('infra: PEER_LAN') }}" disabled=no
+        interface="{{ routeros_isolated_lan.interface }}"
+        address-pool="{{ routeros_isolated_lan.pool }}"
+        lease-time={{ routeros_isolated_lan.lease_time }}; :put ("__infra_" .
         "lan_ok__")
     wait_for:
       - result[0] contains "__infra_lan_ok__"
     retries: 1
   tags: [never, apply, lan-ports]
 
-- name: Reconcile peerlan internet access
+- name: Reconcile isolated client LAN internet access
   community.routeros.command:
     commands:
       - >-
         :local row [/interface list member find where list=INFRA-LAN and
-        interface="{{ routeros_peerlan.interface }}"]; :if ([:len $row] = 0)
+        interface="{{ routeros_isolated_lan.interface }}"]; :if ([:len $row] = 0)
         do={ :set row [/interface list member add list=INFRA-LAN
-        interface="{{ routeros_peerlan.interface }}"] }; /interface list
-        member set $row comment="infra: PEER_LAN" disabled=no; :set row [/ip
+        interface="{{ routeros_isolated_lan.interface }}"] }; /interface list
+        member set $row comment="{{ routeros_isolated_lan.comment | default('infra: PEER_LAN') }}" disabled=no; :set row [/ip
         firewall address-list find where list=INFRA-LAN-NAT and
-        address="{{ routeros_peerlan.network }}"]; :if ([:len $row] = 0) do={
+        address="{{ routeros_isolated_lan.network }}"]; :if ([:len $row] = 0) do={
         :set row [/ip firewall address-list add list=INFRA-LAN-NAT
-        address="{{ routeros_peerlan.network }}"] }; /ip firewall address-list
-        set $row comment="infra: PEER_LAN" disabled=no; :set row [/ip firewall
-        filter find where comment="infra: PEER_LAN"]; :if ([:len $row] = 0)
+        address="{{ routeros_isolated_lan.network }}"] }; /ip firewall address-list
+        set $row comment="{{ routeros_isolated_lan.comment | default('infra: PEER_LAN') }}" disabled=no; :set row [/ip firewall
+        filter find where comment="{{ routeros_isolated_lan.comment | default('infra: PEER_LAN') }}"]; :if ([:len $row] = 0)
         do={ :set row [/ip firewall filter add chain=infra-forward action=accept
-        comment="infra: PEER_LAN"] }; /ip firewall filter set $row
+        comment="{{ routeros_isolated_lan.comment | default('infra: PEER_LAN') }}"] }; /ip firewall filter set $row
         chain=infra-forward action=accept disabled=no
-        in-interface="{{ routeros_peerlan.interface }}"
-        src-address="{{ routeros_peerlan.network }}"
+        in-interface="{{ routeros_isolated_lan.interface }}"
+        src-address="{{ routeros_isolated_lan.network }}"
         out-interface-list=INFRA-WAN; /ip firewall filter move $row
         destination=[find where chain=infra-forward and
         comment="infra: forward final drop"]; :put ("__infra_" . "lan_ok__")
@@ -294,7 +294,7 @@
     retries: 1
   tags: [never, apply, lan-ports]
 
-- name: Reconcile the CCR bridge VLAN table
+- name: Reconcile the core router bridge VLAN table
   community.routeros.command:
     commands:
       - >-
@@ -348,24 +348,24 @@
   loop: "{{ routeros_lan.trunk_ports }}"
   tags: [never, apply, lan-ports]
 
-- name: Reconcile the peerlan access ports
+- name: Reconcile the isolated client LAN access ports
   community.routeros.command:
     commands:
       - >-
         :local row [/interface bridge port find where interface="{{ item }}"];
         :if ([:len $row] = 0) do={ :set row [/interface bridge port add
         bridge="{{ routeros_lan.bridge }}" interface="{{ item }}" disabled=yes]
-        }; /interface bridge port set $row comment="infra: PEER_LAN access"
-        disabled=no hw=no edge=auto pvid={{ routeros_peerlan.vlan_id }}
+        }; /interface bridge port set $row comment="{{ routeros_isolated_lan.access_port_comment | default('infra: PEER_LAN access') }}"
+        disabled=no hw=no edge=auto pvid={{ routeros_isolated_lan.vlan_id }}
         frame-types=admit-only-untagged-and-priority-tagged
         ingress-filtering=yes; :put ("__infra_" . "lan_ok__")
     wait_for:
       - result[0] contains "__infra_lan_ok__"
     retries: 1
-  loop: "{{ routeros_peerlan.ports }}"
+  loop: "{{ routeros_isolated_lan.ports }}"
   tags: [never, apply, lan-ports]
 
-- name: Prove every CCR bridge VLAN membership
+- name: Prove every core router bridge VLAN membership
   community.routeros.command:
     commands:
       - >-
@@ -419,62 +419,62 @@
   changed_when: false
   tags: [never, apply, lan-ports]
 
-- name: Prove the peerlan access ports
+- name: Prove the isolated client LAN access ports
   community.routeros.command:
     commands:
       - >-
         :if ([:len [/interface bridge port find where
         bridge="{{ routeros_lan.bridge }}" and interface="{{ item }}" and
-        disabled=no and pvid={{ routeros_peerlan.vlan_id }} and
+        disabled=no and pvid={{ routeros_isolated_lan.vlan_id }} and
         ingress-filtering=yes and
         frame-types=admit-only-untagged-and-priority-tagged]] != 1) do={ :error
-        "incorrect peerlan access port" }; :put ("__infra_" . "lan_ok__")
+        "incorrect isolated client LAN access port" }; :put ("__infra_" . "lan_ok__")
     wait_for:
       - result[0] contains "__infra_lan_ok__"
     retries: 1
-  loop: "{{ routeros_peerlan.ports }}"
+  loop: "{{ routeros_isolated_lan.ports }}"
   changed_when: false
   tags: [never, apply, lan-ports]
 
-- name: Prove peerlan routing and DHCP
+- name: Prove isolated client LAN routing and DHCP
   community.routeros.command:
     commands:
       - >-
         :if ([:len [/interface vlan find where
-        name="{{ routeros_peerlan.interface }}" and
+        name="{{ routeros_isolated_lan.interface }}" and
         interface="{{ routeros_lan.bridge }}" and
-        vlan-id={{ routeros_peerlan.vlan_id }} and disabled=no]] != 1) do={
-        :error "peerlan VLAN missing" }; :if ([:len [/ip address find where
-        address="{{ routeros_peerlan.address }}" and
-        interface="{{ routeros_peerlan.interface }}" and disabled=no]] != 1)
-        do={ :error "peerlan gateway missing" }; :if ([:len [/ip pool find
-        where name="{{ routeros_peerlan.pool }}" and
-        ranges="{{ routeros_peerlan.pool_range }}"]] != 1) do={ :error
-        "peerlan pool mismatch" }; :if ([:len [/ip dhcp-server find where
-        name="{{ routeros_peerlan.dhcp_server }}" and
-        interface="{{ routeros_peerlan.interface }}" and disabled=no and
-        address-pool="{{ routeros_peerlan.pool }}" and
-        lease-time={{ routeros_peerlan.lease_time }}]] != 1) do={ :error
-        "peerlan DHCP mismatch" }; :if ([:len [/ip dhcp-server network find
-        where address="{{ routeros_peerlan.network }}" and
-        gateway="{{ routeros_peerlan.gateway }}" and
-        dns-server="{{ routeros_peerlan.gateway }}"]] != 1) do={ :error
-        "peerlan DHCP network mismatch" }; :if ([:len [/interface list member
+        vlan-id={{ routeros_isolated_lan.vlan_id }} and disabled=no]] != 1) do={
+        :error "isolated client VLAN missing" }; :if ([:len [/ip address find where
+        address="{{ routeros_isolated_lan.address }}" and
+        interface="{{ routeros_isolated_lan.interface }}" and disabled=no]] != 1)
+        do={ :error "isolated client gateway missing" }; :if ([:len [/ip pool find
+        where name="{{ routeros_isolated_lan.pool }}" and
+        ranges="{{ routeros_isolated_lan.pool_range }}"]] != 1) do={ :error
+        "isolated client pool mismatch" }; :if ([:len [/ip dhcp-server find where
+        name="{{ routeros_isolated_lan.dhcp_server }}" and
+        interface="{{ routeros_isolated_lan.interface }}" and disabled=no and
+        address-pool="{{ routeros_isolated_lan.pool }}" and
+        lease-time={{ routeros_isolated_lan.lease_time }}]] != 1) do={ :error
+        "isolated client DHCP mismatch" }; :if ([:len [/ip dhcp-server network find
+        where address="{{ routeros_isolated_lan.network }}" and
+        gateway="{{ routeros_isolated_lan.gateway }}" and
+        dns-server="{{ routeros_isolated_lan.gateway }}"]] != 1) do={ :error
+        "isolated client DHCP network mismatch" }; :if ([:len [/interface list member
         find where list=INFRA-LAN and
-        interface="{{ routeros_peerlan.interface }}" and disabled=no]] != 1)
-        do={ :error "peerlan LAN membership missing" }; :if ([:len [/ip
+        interface="{{ routeros_isolated_lan.interface }}" and disabled=no]] != 1)
+        do={ :error "isolated client LAN membership missing" }; :if ([:len [/ip
         firewall address-list find where list=INFRA-LAN-NAT and
-        address="{{ routeros_peerlan.network }}" and disabled=no]] != 1) do={
-        :error "peerlan NAT membership missing" }; :local row [/ip firewall
-        filter find where comment="infra: PEER_LAN"]; :if ([:len $row] != 1)
-        do={ :error "peerlan WAN rule missing" }; :if ([/ip firewall filter
+        address="{{ routeros_isolated_lan.network }}" and disabled=no]] != 1) do={
+        :error "isolated client NAT membership missing" }; :local row [/ip firewall
+        filter find where comment="{{ routeros_isolated_lan.comment | default('infra: PEER_LAN') }}"]; :if ([:len $row] != 1)
+        do={ :error "isolated client WAN rule missing" }; :if ([/ip firewall filter
         get $row chain] != "infra-forward" or [/ip firewall filter get $row
         action] != "accept" or [/ip firewall filter get $row disabled] != false
         or [/ip firewall filter get $row in-interface] !=
-        "{{ routeros_peerlan.interface }}" or [:tostr [/ip firewall filter get
-        $row src-address]] != "{{ routeros_peerlan.network }}" or [/ip
+        "{{ routeros_isolated_lan.interface }}" or [:tostr [/ip firewall filter get
+        $row src-address]] != "{{ routeros_isolated_lan.network }}" or [/ip
         firewall filter get $row out-interface-list] != "INFRA-WAN") do={ :error
-        "peerlan WAN rule mismatch" }; :put ("__infra_" . "lan_ok__")
+        "isolated client WAN rule mismatch" }; :put ("__infra_" . "lan_ok__")
     wait_for:
       - result[0] contains "__infra_lan_ok__"
     retries: 1

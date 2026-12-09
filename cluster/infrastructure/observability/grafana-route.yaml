@@ -9,7 +9,7 @@ spec:
     namespace: network-services
     sectionName: https
   hostnames:
-  - grafana.cloud.example.invalid
+  - grafana.cloud.${CLUSTER_DOMAIN}
   rules:
   - backendRefs:
     - name: kube-prometheus-stack-grafana

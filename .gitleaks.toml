@@ -7,12 +7,6 @@ paths = ['''tofu/identity/main\.tf''', '''components/cloud/identity/tofu/main\.t
 regexTarget = "line"
 regexes = ['''password_check_lifetime\s*=\s*"[0-9]+h[0-9]+m[0-9]+s"''']
 
-[[allowlists]]
-description = "Nix verified-fetches requires the repository's public SSH signing key"
-paths = ['''tofu/mail-aws/user-data\.sh\.tftpl''', '''components/cloud/services/mail-aws/tofu/user-data\.sh\.tftpl''', '''components/homelab/providers/mail-aws/user-data\.sh\.tftpl''']
-regexTarget = "line"
-regexes = ['''key\s*=\s*"AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]+"''']
-
 [[rules]]
 id = "backblaze-application-key-assignment"
 description = "Backblaze B2 application key assigned as plaintext"

@@ -13,6 +13,6 @@ spec:
   targets:
     staticConfig:
       static:
-      - https://home.example.invalid
-      - https://upload.example.invalid/web/client/
-      - https://music.example.invalid/ping
+      - https://home.${CLUSTER_DOMAIN}
+      - https://upload.${CLUSTER_DOMAIN}/web/client/
+      - https://music.${CLUSTER_DOMAIN}/ping

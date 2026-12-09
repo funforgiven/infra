@@ -1,15 +1,19 @@
-_:
+{ config, lib, ... }:
 let
-  homelabHostKeys = builtins.fromJSON (builtins.readFile ../../machines/ssh-host-keys.json);
+  hostKeysFile = config.dendritic.homelab.sshHostKeysFile;
+  homelabHostKeys =
+    if hostKeysFile != null then builtins.fromJSON (builtins.readFile hostKeysFile) else { };
 in
 {
   dendritic.nixpkgs.allowUnfreePackages = [ "winbox" ];
 
   nixos.modules.homelab-management = _: {
     # Ansible and interactive OpenSSH both use the standard global trust file.
-    programs.ssh.knownHosts = builtins.mapAttrs (_: hostKey: {
-      inherit (hostKey) hostNames publicKey;
-    }) homelabHostKeys;
+    programs.ssh.knownHosts = lib.mkIf (hostKeysFile != null) (
+      builtins.mapAttrs (_: hostKey: {
+        inherit (hostKey) hostNames publicKey;
+      }) homelabHostKeys
+    );
 
     programs.winbox.enable = true;
 

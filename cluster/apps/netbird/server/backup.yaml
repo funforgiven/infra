@@ -6,7 +6,7 @@ metadata:
 spec:
   retentionPolicy: 30d
   configuration:
-    destinationPath: s3://homelab-recovery-example/services/kubernetes/plugins/netbird/postgresql/nixos-v1/
+    destinationPath: s3://${B2_BUCKET}/services/kubernetes/plugins/netbird/postgresql/nixos-v1/
     endpointURL: https://s3.us-west-004.backblazeb2.com
     s3Credentials:
       accessKeyId:

@@ -24,7 +24,7 @@ The readout includes HP, MP, level progress, XP/min, equipment, masteries, buffs
 
 ## Homelab deployment
 
-Open https://phbot.example.invalid on the workstation LAN or from an authorized NetBird device. Both shared gateways terminate HTTPS and route to the same viewer Service. The application and plugin use standard HTTP interfaces and also work behind other reverse proxies. Windows-Host posts through the private Kubernetes API, using a service account with `create` on the single named ingestion proxy. The dashboard pod has no Kubernetes service-account mount.
+Open https://phbot.example.invalid on the workstation LAN or from an authorized NetBird device. Both shared gateways terminate HTTPS and route to the same viewer Service. The application and plugin use standard HTTP interfaces and also work behind other reverse proxies. the Windows host posts through the private Kubernetes API, using a service account with `create` on the single named ingestion proxy. The dashboard pod has no Kubernetes service-account mount.
 
 ### Enroll a managed Windows publisher
 
@@ -43,7 +43,7 @@ Deliver the encrypted envelope and the signed repository copy of `scripts/instal
 age.exe -d -i "%LOCALAPPDATA%\phBotPartyStats\publisher-enroll.agekey" E:\publisher-enroll.age | powershell.exe -NoProfile -NonInteractive -File E:\install-publisher.ps1
 ```
 
-For a Windows SSH listener with a pinned composite host key and a provisioned composite user key, substitute `--ssh-config /path/to/pinned-config --host host-alias` for the age and output options. The December 6 Windows-Host Windows OpenSSH 9.5 listener offered classical exchanges. Console enrollment preserves the existing Windows account and running phBot sessions. Both enrollment paths keep the new token out of process arguments and restrict its local directory to the enrolling SID and SYSTEM.
+For a Windows SSH listener with a pinned composite host key and a provisioned composite user key, substitute `--ssh-config /path/to/pinned-config --host host-alias` for the age and output options. The December 6 the Windows host Windows OpenSSH 9.5 listener offered classical exchanges. Console enrollment preserves the existing Windows account and running phBot sessions. Both enrollment paths keep the new token out of process arguments and restrict its local directory to the enrolling SID and SYSTEM.
 
 Each new plugin instance prefers `Config/PartyStats.pq.json`. The installer uses separate v2 credential and CA files and an absolute, hash-pinned curl executable. The plugin requires TLS 1.3 with X25519MLKEM768, authenticates the API using the supplied private CA, disables redirects and proxies, and fails closed if the strict configuration or transport fails. Existing loaded plugin code continues reading `Config/PartyStats.json`. Reload one instance at a time and check its next report before reloading another.
 

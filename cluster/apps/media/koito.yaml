@@ -5,7 +5,7 @@ metadata:
   namespace: media
   labels:
     app.kubernetes.io/name: koito
-    backup.example.invalid/volume-snapshot: "true"
+    backup.homelab.internal/volume-snapshot: "true"
 spec:
   accessModes:
   - ReadWriteOnce

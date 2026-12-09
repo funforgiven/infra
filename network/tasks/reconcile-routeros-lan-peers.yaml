@@ -2,25 +2,23 @@
 - name: Validate the client VLAN peer rules
   ansible.builtin.assert:
     that:
-      - routeros_lan_peer_rules | length == 4
+      - routeros_lan_peer_rules | length > 0
       - >-
         routeros_lan_peer_rules | map(attribute='comment') | unique | length
         == routeros_lan_peer_rules | length
       - >-
-        item.comment is match('^infra: ') and
-        item.comment is search(' Steam (transfer|discovery)$')
-      - >-
-        (item.protocol == 'tcp' and item.destination_port == '27040') or
-        (item.protocol == 'udp' and item.destination_port == '27031-27036')
+        item.comment is match('^infra: ')
+      - item.protocol in ['tcp', 'udp']
+      - item.destination_port | string | length > 0
       - item.source_interface != item.destination_interface
       - >-
         [item.source_interface, item.destination_interface] | sort ==
         [routeros_provider_network.trusted_interface,
-        routeros_peerlan.interface] | sort
+        routeros_isolated_lan.interface] | sort
       - item.source_network != item.destination_network
       - >-
         [item.source_network, item.destination_network] | sort ==
-        ['10.0.10.0/24', routeros_peerlan.network] | sort
+        [routeros_provider_network.trusted_network, routeros_isolated_lan.network] | sort
   loop: "{{ routeros_lan_peer_rules }}"
   loop_control:
     label: "{{ item.comment }}"
@@ -68,7 +66,7 @@
   changed_when: false
   tags: [always]
 
-- name: Reconcile Steam access between trusted and peerlan devices
+- name: Reconcile peer access rules between trusted and isolated client VLANs
   community.routeros.command:
     commands:
       - >-

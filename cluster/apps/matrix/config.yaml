@@ -4,7 +4,7 @@ metadata:
   name: matrix-element
   namespace: matrix
 data:
-  element.json: '{"default_server_config":{"m.homeserver":{"base_url":"https://matrix.example.invalid","server_name":"matrix.example.invalid"}},"disable_custom_urls":true,"disable_guests":true,"default_federate":false,"default_theme":"dark","brand":"Homelab","room_directory":{"servers":[]},"integrations_ui_url":"","integrations_rest_url":"","integrations_widgets_urls":[],"setting_defaults":{"UIFeature.urlPreviews":false}}'
+  element.json: '{"default_server_config":{"m.homeserver":{"base_url":"https://matrix.${CLUSTER_DOMAIN}","server_name":"matrix.${CLUSTER_DOMAIN}"}},"disable_custom_urls":true,"disable_guests":true,"default_federate":false,"default_theme":"dark","brand":"${CLUSTER_BRAND}","room_directory":{"servers":[]},"integrations_ui_url":"","integrations_rest_url":"","integrations_widgets_urls":[],"setting_defaults":{"UIFeature.urlPreviews":false}}'
 ---
 apiVersion: v1
 kind: ConfigMap

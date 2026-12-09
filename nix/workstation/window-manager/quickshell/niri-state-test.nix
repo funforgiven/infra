@@ -1,6 +1,6 @@
 { config, lib, ... }:
 let
-  hostSystem = config.dendritic.hosts.workstation.system;
+  hostSystem = config.dendritic.hosts.${config.dendritic.workstationCheckHost}.system;
 in
 {
   perSystem =

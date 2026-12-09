@@ -1,19 +1,12 @@
 {
   config,
-  inputs,
-  lib,
   ...
 }:
+let
+  configuredWallpaper = config.dendritic.wallpaper.image;
+in
 {
-  options.dendritic.wallpaper.path = lib.mkOption {
-    type = lib.types.strMatching "/.*";
-    readOnly = true;
-    description = "Absolute path of the personal wallpaper locked by the flake.";
-  };
-
   config = {
-    dendritic.wallpaper.path = "${config.users.funforgiven.homeDirectory}/Pictures/Wallpapers/current.png";
-
     dendritic.stylix.commonModule =
       {
         config,
@@ -54,6 +47,8 @@
           freeformType = lib.types.attrsOf materialColorType;
           options = lib.genAttrs requiredMaterialRoles (_: lib.mkOption { type = materialColorType; });
         };
+        resolvedWallpaper =
+          if configuredWallpaper != null then configuredWallpaper else ./default-wallpaper.png;
         materialPaletteJson =
           pkgs.runCommandLocal "material-you-palette.json"
             {
@@ -156,8 +151,8 @@
 
           assertions = [
             {
-              assertion = toString config.stylix.image == toString inputs.wallpaper;
-              message = "Stylix and swaybg must use the locked XDG Pictures wallpaper input.";
+              assertion = "${config.stylix.image}" == "${resolvedWallpaper}";
+              message = "Stylix and swaybg must use the configured wallpaper image.";
             }
             {
               assertion = config.stylix.polarity == "dark";
@@ -180,7 +175,7 @@
             # nixos-unstable rollover to 27.05; remove once upstream bumps it.
             enableReleaseChecks = false;
             autoEnable = false;
-            image = inputs.wallpaper;
+            image = resolvedWallpaper;
             imageScalingMode = "fill";
             base16Scheme = materialBase16;
             polarity = "dark";

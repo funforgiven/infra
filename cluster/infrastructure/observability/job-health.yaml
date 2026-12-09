@@ -18,13 +18,13 @@ spec:
         \   unless on (namespace, cronjob)\n   max by (namespace, cronjob) (kube_cronjob_status_last_successful_time))\n\
         ) and on (namespace, cronjob) (max by (namespace, cronjob) (kube_cronjob_spec_suspend) == 0)"
     # CronJobs with service-specific failure alerts opt out with the label
-    # monitoring.example.invalid/dedicated-job-alerts=true (allowlisted in
+    # monitoring.homelab.internal/dedicated-job-alerts=true (allowlisted in
     # kube-state-metrics).
     - alert: KubeJobFailed
       expr: >-
         services_cronjob_unrecovered_failure
         unless on (namespace, cronjob)
-        kube_cronjob_labels{label_monitoring_homelab_com_dedicated_job_alerts="true"}
+        kube_cronjob_labels{label_monitoring_homelab_internal_dedicated_job_alerts="true"}
       for: 15m
       labels:
         severity: warning

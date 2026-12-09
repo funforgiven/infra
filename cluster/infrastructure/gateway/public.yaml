@@ -59,7 +59,7 @@ spec:
             metadata:
               annotations: {}
             spec:
-              loadBalancerIP: 10.0.40.128
+              loadBalancerIP: ${CLUSTER_PUBLIC_GW_VIP}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
@@ -85,12 +85,12 @@ spec:
     kind: ClusterIssuer
     name: letsencrypt-cloudflare
   dnsNames:
-  - matrix.example.invalid
-  - matrix-auth.example.invalid
-  - element.example.invalid
-  - chat.example.invalid
-  - auth.cloud.example.invalid
-  - netbird.example.invalid
+  - matrix.${CLUSTER_DOMAIN}
+  - matrix-auth.${CLUSTER_DOMAIN}
+  - element.${CLUSTER_DOMAIN}
+  - chat.${CLUSTER_DOMAIN}
+  - auth.cloud.${CLUSTER_DOMAIN}
+  - netbird.${CLUSTER_DOMAIN}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -113,9 +113,9 @@ spec:
         from: Selector
         selector:
           matchLabels:
-            gateway.example.invalid/matrix: allowed
+            gateway.homelab.internal/matrix: allowed
   - name: https-sroster
-    hostname: sroster.example.invalid
+    hostname: sroster.${CLUSTER_DOMAIN}
     protocol: HTTPS
     port: 443
     tls:
@@ -128,4 +128,4 @@ spec:
         from: Selector
         selector:
           matchLabels:
-            gateway.example.invalid/sroster: allowed
+            gateway.homelab.internal/sroster: allowed

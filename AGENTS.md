@@ -2,22 +2,20 @@
 
 ## Docs and validation
 
-- Read `README.md`, `docs/ARCHITECTURE.md`, `secrets/README.md`, and the nearest local `README.md` before changing a subsystem.
+- Read `README.md`, `docs/ARCHITECTURE.md`, and the nearest local `README.md` before changing a subsystem.
 - Run `nix fmt` and the matching validation checks from `README.md` (plus any co-located subsystem checks under `nix/`) for touched areas.
+
+## Public vs. private boundary
+
+- This public repository is owner- and host-agnostic. Never commit SOPS secrets, public keys, personal domains/emails, WAN IPs, Wi-Fi SSIDs/MACs, or concrete host-to-hardware bindings here; those belong in the companion private deployment repo (`infra-private`).
+- Run `nix run .#repository-secret-scan --accept-flake-config` before committing to enforce both `gitleaks` and privacy-pattern guards.
 
 ## Nix and generated files
 
 - Never hand-edit generated files (`AGENTS.md`, `flake.nix`, `.gitignore`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `.pre-commit-config.yaml`); edit their Nix sources under `nix/` and regenerate via `write-flake`, `write-files`, or `nix develop`.
-- `outputs.nix` auto-imports every `.nix` file under `nix/` (except files prefixed with `_`) as a flake-parts module via `import-tree`.
+- `outputs.nix` auto-imports every `.nix` file under `nix/` (except paths prefixed with `_`) into `flakeModules.default` via `import-tree`, and loads public-only fixture hosts and repo generators from `nix/_public/`.
 - Nix flakes ignore untracked files; use `git add -N <path>` so new files evaluate without staging them.
 - Pass `--accept-flake-config` to `nix` commands; `abort-on-warn = true` treats Nix evaluation warnings as errors.
-
-## Secrets
-
-- Never print or pass decrypted values in chat, logs, or CLI arguments, and never decrypt to tracked or predictable paths.
-- Edit encrypted files only with the pinned CLI (`nix run .#sops -- <path>`).
-- Run `nix run .#repository-secret-scan` before committing secret or config changes.
-- Follow `secrets/README.md` and `.sops.yaml` for procedures and recipient rules.
 
 ## Git
 

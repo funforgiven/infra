@@ -1,35 +1,51 @@
-{ inputs, lib, ... }:
+{
+  config,
+  inputs,
+  lib,
+  ...
+}:
 let
-  inherit (builtins.fromJSON (builtins.readFile ./inventory.json))
-    hosts
-    ;
+  homelab = config.dendritic.homelab;
 in
 {
-  dendritic.hosts = lib.mapAttrs (_: _: {
-    system = "x86_64-linux";
-    stateVersion = "26.05";
-    user = "funforgiven";
-    homeProfiles = [ ];
-    features = [
-      "services-server-common"
-      "homelab-cluster-host"
-    ];
-  }) hosts;
-  flake.diskoConfigurations = lib.mapAttrs (
-    name: _:
-    let
-      configuration = import ./_disks.nix {
-        config.networking.hostName = name;
-        inherit lib;
-      };
-    in
+  dendritic.homelab.mkClusterDisko =
     {
-      inherit (configuration) disko;
-    }
-  ) hosts;
+      hostName,
+      inventoryFile ? homelab.clusterInventoryFile,
+    }:
+    import ./_disks.nix {
+      config.networking.hostName = hostName;
+      inherit inventoryFile lib;
+    };
+
   nixos.modules.homelab-cluster-host.imports = [
     inputs.disko.nixosModules.disko
-    ./_common.nix
-    ./_disks.nix
+    (
+      {
+        config,
+        lib,
+        pkgs,
+        ...
+      }:
+      import ./_common.nix {
+        inherit
+          config
+          homelab
+          lib
+          pkgs
+          ;
+      }
+    )
+    (
+      {
+        config,
+        lib,
+        ...
+      }:
+      import ./_disks.nix {
+        inherit config lib;
+        inventoryFile = homelab.clusterInventoryFile;
+      }
+    )
   ];
 }

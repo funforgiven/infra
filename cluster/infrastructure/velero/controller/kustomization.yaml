@@ -3,10 +3,7 @@ kind: Kustomization
 resources:
 - velero.yaml
 - runtime-values.yaml
-- credentials.sops.yaml
 - v2.yaml
-- v2-object-storage.sops.yaml
-- v2-repository.sops.yaml
 configMapGenerator:
 - name: velero-controller-values
   namespace: velero

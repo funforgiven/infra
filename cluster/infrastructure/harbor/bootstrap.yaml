@@ -30,7 +30,7 @@ static_resources:
             name: harbor
             virtual_hosts:
             - name: harbor
-              domains: [harbor.cloud.example.invalid, 'harbor.cloud.example.invalid:443']
+              domains: ['harbor.cloud.${CLUSTER_DOMAIN}', 'harbor.cloud.${CLUSTER_DOMAIN}:443']
               routes:
               - match: {path_separated_prefix: /service/notifications}
                 direct_response: {status: 404}

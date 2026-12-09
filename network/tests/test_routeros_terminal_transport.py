@@ -216,7 +216,7 @@ class RouterOSTerminalTransportTests(unittest.TestCase):
                 self.assertEqual(1, module["retries"])
                 condition = Conditional(module["wait_for"][0])
                 command = module["commands"][0]
-                for response in (command, command + "\npeerlan gateway missing"):
+                for response in (command, command + "\nisolated LAN gateway missing"):
                     self.assertFalse(condition([response]))
                 self.assertTrue(condition([command + "\n__infra_lan_ok__"]))
 

@@ -9,11 +9,11 @@ spec:
     namespace: services-network
     sectionName: https
   hostnames:
-  - matrix.example.invalid
-  - matrix-auth.example.invalid
-  - element.example.invalid
-  - chat.example.invalid
-  - auth.cloud.example.invalid
+  - matrix.${CLUSTER_DOMAIN}
+  - matrix-auth.${CLUSTER_DOMAIN}
+  - element.${CLUSTER_DOMAIN}
+  - chat.${CLUSTER_DOMAIN}
+  - auth.cloud.${CLUSTER_DOMAIN}
   rules:
   - backendRefs:
     - name: matrix-client
@@ -30,7 +30,7 @@ spec:
     namespace: services-network
     sectionName: https
   hostnames:
-  - matrix-alerts.example.invalid
+  - matrix-alerts.${CLUSTER_DOMAIN}
   rules:
   - matches:
     - path:

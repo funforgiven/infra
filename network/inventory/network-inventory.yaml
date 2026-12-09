@@ -1,0 +1,309 @@
+# Example RouterOS inventory fixture for standalone public validation.
+# Live hardware, VLANs, subnets, DHCP reservations, WireGuard keys, and WAN
+# port forwards are maintained in infra-private/network/inventory/network-inventory.yaml.
+all:
+  vars:
+    ansible_user: admin
+  children:
+    core_switch:
+      hosts:
+        core-switch:
+          ansible_host: 10.0.90.2
+          ansible_connection: ansible.netcommon.network_cli
+          ansible_network_os: homelab.routeros
+          routeros_login_password_file: /run/secrets/homelab-routeros-core-switch-login-password
+          crs_cloud_fabric:
+            bridge: bridge-fabric
+            bond_policy:
+              mode: 802.3ad
+              lacp_rate: 1sec
+              transmit_hash_policy: layer-3-and-4
+              mii_interval: 100ms
+              mtu: 9000
+              l2_mtu: 9216
+            port_policy:
+              auto_negotiation: false
+              speed: 25G-baseCR
+              fec_mode: fec91
+              l2_mtu: 9216
+            server_bonds:
+            - name: bond-node-1
+              comment: 'infra: node-1 server fabric'
+              members:
+              - switch_port: sfp28-3
+                comment: 'infra: node-1 fabric A'
+              - switch_port: sfp28-4
+                comment: 'infra: node-1 fabric B'
+            - name: bond-node-2
+              comment: 'infra: node-2 server fabric'
+              members:
+              - switch_port: sfp28-5
+                comment: 'infra: node-2 fabric A'
+              - switch_port: sfp28-6
+                comment: 'infra: node-2 fabric B'
+            - name: bond-node-3
+              comment: 'infra: node-3 server fabric'
+              members:
+              - switch_port: sfp28-7
+                comment: 'infra: node-3 fabric A'
+              - switch_port: sfp28-8
+                comment: 'infra: node-3 fabric B'
+            uplink_ports:
+            - sfp28-1
+            - sfp28-2
+            vlans:
+            - id: 20
+              name: SERVERS
+              tagged:
+              - bridge-fabric
+              - sfp28-1
+              - sfp28-2
+              - bond-node-1
+              - bond-node-2
+              - bond-node-3
+            - id: 30
+              name: CEPH
+              tagged:
+              - bond-node-1
+              - bond-node-2
+              - bond-node-3
+            - id: 40
+              name: CLOUD-EXTERNAL
+              tagged:
+              - sfp28-1
+              - sfp28-2
+              - bond-node-1
+              - bond-node-2
+              - bond-node-3
+            - id: 50
+              name: IOT
+              tagged:
+              - sfp28-1
+              - sfp28-2
+              - bond-node-1
+              - bond-node-2
+              - bond-node-3
+            retired_vlans: []
+    core_router:
+      hosts:
+        core-router:
+          ansible_host: 10.0.10.1
+          ansible_connection: ansible.netcommon.network_cli
+          ansible_network_os: homelab.routeros
+          routeros_login_password_file: /run/secrets/homelab-routeros-core-router-login-password
+          routeros_lan:
+            bridge: bridge-lan
+            trunk_ports:
+            - ether2
+            ap_ports:
+            - ether5
+            reserved_ports:
+            - ether1
+            - ether8
+            reserved_ap_ports:
+            - ether1
+            - ether8
+            reserved_vlans:
+            - 10
+            - 20
+            - 40
+            - 50
+            - 60
+            - 90
+            ap_management_vlan: 90
+            ap_tagged_vlans:
+            - 10
+            - 50
+            bridge_vlans:
+            - id: 1
+              tagged: []
+              untagged:
+              - bridge-lan
+              - ether2
+            - id: 10
+              tagged:
+              - bridge-lan
+              - ether2
+              - ether5
+              untagged: []
+            - id: 20
+              tagged:
+              - bridge-lan
+              - ether2
+              untagged: []
+            - id: 40
+              tagged:
+              - bridge-lan
+              - ether2
+              untagged: []
+            - id: 50
+              tagged:
+              - bridge-lan
+              - ether2
+              - ether5
+              untagged: []
+            - id: 60
+              tagged:
+              - bridge-lan
+              - ether2
+              untagged: []
+            - id: 90
+              tagged:
+              - bridge-lan
+              - ether2
+              untagged:
+              - ether5
+            - id: 70
+              tagged:
+              - bridge-lan
+              untagged:
+              - ether3
+          routeros_isolated_lan:
+            vlan_id: 70
+            interface: vlan70-peerlan
+            comment: 'infra: PEER_LAN'
+            access_port_comment: 'infra: PEER_LAN access'
+            ports:
+            - ether3
+            address: 10.0.70.1/24
+            network: 10.0.70.0/24
+            gateway: 10.0.70.1
+            dhcp_server: dhcp-peerlan
+            pool: pool-peerlan
+            pool_range: 10.0.70.100-10.0.70.199
+            lease_time: 1d
+          routeros_lan_peer_rules:
+          - comment: 'infra: TRUSTED to PEER_LAN example transfer'
+            source_interface: vlan10-trusted
+            source_network: 10.0.10.0/24
+            destination_interface: vlan70-peerlan
+            destination_network: 10.0.70.0/24
+            protocol: tcp
+            destination_port: '27040'
+          - comment: 'infra: PEER_LAN to TRUSTED example transfer'
+            source_interface: vlan70-peerlan
+            source_network: 10.0.70.0/24
+            destination_interface: vlan10-trusted
+            destination_network: 10.0.10.0/24
+            protocol: tcp
+            destination_port: '27040'
+          routeros_management_dhcp:
+            name: dhcp-management
+            interface: vlan90-mgmt
+            network: 10.0.90.0/24
+            gateway: 10.0.90.1
+            dns_server: 10.0.90.1
+            lease_time: 1d
+          routeros_dhcp_options:
+          - name: infra-unifi-inform
+            code: 43
+            value: '0x01040a00287f'
+            force: true
+          routeros_private_dns_forward:
+            name: cloud.example.invalid
+            type: FWD
+            forward_to: 10.0.20.129
+            match_subdomain: true
+            comment: 'infra: private cloud split DNS'
+          routeros_unifi_dns:
+            name: unifi
+            address: 10.0.40.127
+            ttl: 1h
+            comment: 'infra: UniFi inform DNS'
+          routeros_wireguard:
+            name: wg-admin
+            address: 10.0.91.1/24
+            network: 10.0.91.0/24
+            listen_port: 51820
+            mtu: 1420
+            private_key_file: /run/secrets/homelab-routeros-core-router-wireguard-private-key
+            public_key: ExampleWireGuardPublicKeyRouterAAAAAAAAAAAA=
+            wan_interface_list: INFRA-WAN
+            input_chain: infra-input
+            input_final_drop_comment: 'infra: input final drop'
+            forward_chain: infra-forward
+            forward_final_drop_comment: 'infra: forward final drop'
+            peers:
+            - name: workstation
+              public_key: ExampleWireGuardPublicKeyClientAAAAAAAAAAAA=
+              allowed_address: 10.0.91.2/32
+              persistent_keepalive: 25s
+              preshared_key_file: /run/secrets/homelab-routeros-core-router-wireguard-workstation-preshared-key
+            retired_public_keys: []
+            retired_mail_admin:
+              destination: 10.0.91.3
+              destination_port: '8080'
+              grants: []
+          routeros_provider_network:
+            name: CLOUD-EXTERNAL
+            interface: vlan40-external
+            vlan_id: 40
+            bridge: bridge-lan
+            address: 10.0.40.1/24
+            network: 10.0.40.0/24
+            nat_address_list: INFRA-LAN-NAT
+            wan_interface_list: INFRA-WAN
+            wan_masquerade_comment: 'infra: PPPoE masquerade'
+            lan_interface_list: INFRA-LAN
+            trusted_interface: vlan10-trusted
+            trusted_network: 10.0.10.0/24
+            forward_chain: infra-forward
+            final_drop_comment: 'infra: forward final drop'
+          routeros_retired_access_rules: []
+          routeros_access_rules:
+          - comment: 'infra: TRUSTED to private services HTTPS'
+            chain: infra-forward
+            final_drop_comment: 'infra: forward final drop'
+            source_interface: vlan10-trusted
+            destination: 10.0.40.122
+            protocol: tcp
+            destination_port: '443'
+          routeros_port_forwards:
+          - comment: 'infra: WAN public HTTPS gateway'
+            in_interface_list: INFRA-WAN
+            protocol: tcp
+            destination_port: '443'
+            to_address: 10.0.40.128
+            to_port: '443'
+            forward_comment: 'infra: WAN to public HTTPS gateway'
+            out_interface: vlan40-external
+          - comment: 'infra: WAN Factorio UDP'
+            in_interface_list: INFRA-WAN
+            protocol: udp
+            destination_port: '34197'
+            to_address: 10.0.40.123
+            to_port: '34197'
+            forward_comment: 'infra: WAN to Factorio UDP'
+            out_interface: vlan40-external
+          routeros_nat_reflections:
+          - comment: 'infra: LAN reflection public HTTPS gateway'
+            in_interface_list: INFRA-LAN
+            source_address_list: INFRA-LAN-NAT
+            protocol: tcp
+            destination_port: '443'
+            to_address: 10.0.40.128
+            to_port: '443'
+            hairpin_comment: 'infra: LAN hairpin public HTTPS gateway'
+            out_interface: vlan40-external
+          routeros_source_port_pins:
+          - comment: 'infra: Factorio outbound UDP source port pin'
+            out_interface_list: INFRA-WAN
+            protocol: udp
+            source_address: 10.0.40.123
+            source_port: '34197'
+            to_ports: '34197'
+            before_comment: 'infra: PPPoE masquerade'
+          routeros_static_leases:
+          - comment: 'infra: workstation'
+            server: dhcp-trusted
+            address: 10.0.10.20
+            mac_address: 02:00:00:00:01:01
+          - comment: 'infra: access-switch'
+            server: dhcp-management
+            address: 10.0.90.5
+            mac_address: 02:00:00:00:02:01
+          - comment: 'infra: ap-1'
+            server: dhcp-management
+            address: 10.0.90.6
+            mac_address: 02:00:00:00:01:0A
+            dhcp_option: infra-unifi-inform

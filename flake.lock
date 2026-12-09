@@ -504,8 +504,7 @@
         "nixpkgs": "nixpkgs",
         "sops-nix": "sops-nix",
         "stylix": "stylix",
-        "treefmt-nix": "treefmt-nix_2",
-        "wallpaper": "wallpaper"
+        "treefmt-nix": "treefmt-nix_2"
       }
     },
     "sops-nix": {
@@ -680,19 +679,6 @@
         "owner": "numtide",
         "repo": "treefmt-nix",
         "type": "github"
-      }
-    },
-    "wallpaper": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1782079895,
-        "narHash": "sha256-E9RQGI8XJjhK5MgoRn8y0LsiueROzIoJuLbSJkofCZg=",
-        "path": "/home/funforgiven/Pictures/Wallpapers/current.png",
-        "type": "path"
-      },
-      "original": {
-        "path": "/home/funforgiven/Pictures/Wallpapers/current.png",
-        "type": "path"
       }
     },
     "xwayland-satellite-stable": {

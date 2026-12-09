@@ -1,13 +1,13 @@
 ---
-- name: Preflight the core-switch cloud VLAN state
+- name: Preflight the core switch cloud VLAN state
   hosts: core_switch
   gather_facts: false
   pre_tasks:
-    - name: Load the core-switch controller credential
+    - name: Load the core switch controller credential
       ansible.builtin.import_tasks: tasks/load-routeros-login-password.yaml
       tags: [always]
   tasks:
-    - name: Validate the structured core-switch fabric inventory
+    - name: Validate the structured core switch fabric inventory
       ansible.builtin.assert:
         that:
           - crs_cloud_fabric.schema_version == 1
@@ -40,7 +40,7 @@
             crs_cloud_fabric.bond_policy.transmit_hash_policy ==
             'layer-3-and-4'
         fail_msg: >-
-          Refusing to inspect or change the core-switch: its structured fabric
+          Refusing to inspect or change the core switch: its structured fabric
           inventory is incomplete or violates the qualified common policy.
       tags:
         - always
@@ -53,7 +53,7 @@
           - cloud_bond.host | length > 0
           - cloud_bond.members | length == 2
         fail_msg: >-
-          Refusing the core-switch inventory entry for {{ cloud_bond.name }}: every
+          Refusing the core switch inventory entry for {{ cloud_bond.name }}: every
           bond needs a host and two members.
       loop: "{{ crs_cloud_fabric.server_bonds }}"
       loop_control:
@@ -127,7 +127,7 @@
       changed_when: false
       tags: [always]
 
-    - name: Show the core-switch preflight without credentials
+    - name: Show the core switch preflight without credentials
       ansible.builtin.debug:
         msg: >-
           {{ crs_identity_preflight.stdout_lines
@@ -408,15 +408,15 @@
       ansible.builtin.import_tasks: tasks/retire-server-vlans.yaml
       tags: [never, retire-legacy]
 
-- name: Reconcile current core-router routed services
+- name: Reconcile current core router routed services
   hosts: core_router
   gather_facts: false
   pre_tasks:
-    - name: Load the core-router controller credential
+    - name: Load the core router controller credential
       ansible.builtin.import_tasks: tasks/load-routeros-login-password.yaml
       tags: [always]
   tasks:
-    - name: Validate the current core-router inventory
+    - name: Validate the current core router inventory
       ansible.builtin.assert:
         that:
           - routeros_management_dhcp.name | length > 0
@@ -485,7 +485,7 @@
             routeros_static_leases | map(attribute='address') | list |
             unique | length == routeros_static_leases | length
         fail_msg: >-
-          Refusing core-router access: provider routing, management DHCP, private
+          Refusing core router access: provider routing, management DHCP, private
           DNS, and static leases must be complete and unique.
       tags:
         - always
@@ -735,7 +735,7 @@
       changed_when: false
       tags: [always]
 
-    - name: Read current core-router static leases
+    - name: Read current core router static leases
       community.routeros.command:
         commands:
           - /system identity print
@@ -785,18 +785,18 @@
       changed_when: false
       tags: [always]
 
-    - name: Show the core-router preflight without credentials
+    - name: Show the core router preflight without credentials
       ansible.builtin.debug:
         var: ccr_preflight.stdout_lines
       tags: [always]
 
-    - name: Reconcile the core-router LAN ports and peerlan network
+    - name: Reconcile the core router LAN ports and isolated client network
       ansible.builtin.import_tasks: tasks/reconcile-routeros-lan.yaml
 
     - name: Reconcile the UniFi inform DNS record
       ansible.builtin.import_tasks: tasks/reconcile-routeros-unifi-dns.yaml
 
-    - name: Reconcile Steam access between the trusted and peerlan networks
+    - name: Reconcile peer access rules between the trusted and isolated client networks
       ansible.builtin.import_tasks: tasks/reconcile-routeros-lan-peers.yaml
 
     - name: Reconcile the WireGuard admin boundary

@@ -12,7 +12,7 @@ data:
   RCLONE_CONFIG_B_NO_CHECK_BUCKET: 'true'
   RCLONE_CONFIG_B_SERVER_SIDE_ENCRYPTION: AES256
   RCLONE_CONFIG_C_TYPE: crypt
-  RCLONE_CONFIG_C_REMOTE: b:homelab-recovery-example/undercloud/zitadel/client-encrypted-v2/
+  RCLONE_CONFIG_C_REMOTE: b:${B2_BUCKET}/undercloud/zitadel/client-encrypted-v2/
 ---
 apiVersion: cert-manager.io/v1
 kind: Issuer

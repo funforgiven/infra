@@ -1,0 +1,426 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cilium
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/cilium
+  wait: false
+  dependsOn: []
+  healthChecks:
+  - apiVersion: helm.toolkit.fluxcd.io/v2
+    kind: HelmRelease
+    name: cilium
+    namespace: kube-system
+  - apiVersion: apps/v1
+    kind: DaemonSet
+    name: cilium
+    namespace: kube-system
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: cilium-operator
+    namespace: kube-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: metallb
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/metallb/install
+  wait: true
+  dependsOn:
+  - name: cilium
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: load-balancers
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/metallb/pools
+  wait: false
+  dependsOn:
+  - name: metallb
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: controllers
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/controllers
+  wait: true
+  dependsOn:
+  - name: cilium
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: rook
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/rook/operator
+  wait: true
+  dependsOn:
+  - name: cilium
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: ceph
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/infrastructure/rook/cluster
+  wait: true
+  dependsOn:
+  - name: rook
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: storage
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/rook/storage
+  wait: false
+  dependsOn:
+  - name: ceph
+  - name: controllers
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: observability
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/infrastructure/observability
+  wait: true
+  dependsOn:
+  - name: storage
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: databases
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/databases
+  wait: true
+  dependsOn:
+  - name: observability
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dns
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/dns
+  wait: true
+  dependsOn:
+  - name: load-balancers
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/gateway
+  wait: true
+  dependsOn:
+  - name: controllers
+  - name: load-balancers
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: multus
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/multus
+  wait: true
+  dependsOn:
+  - name: cilium
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: velero
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/velero/controller
+  wait: true
+  dependsOn:
+  - name: storage
+  - name: observability
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: backups
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/velero/schedules
+  wait: false
+  dependsOn:
+  - name: velero
+  - name: databases
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: identity-database
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/identity/database
+  wait: true
+  dependsOn:
+  - name: databases
+  - name: storage
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: identity
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/identity/server
+  wait: true
+  dependsOn:
+  - name: identity-database
+  - name: gateway
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kubevirt
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/kubevirt
+  wait: true
+  dependsOn:
+  - name: cilium
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: unifi
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/unifi
+  wait: false
+  dependsOn:
+  - name: gateway
+  - name: observability
+  - name: kubevirt
+  - name: multus
+  - name: storage
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-automation
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/home-automation
+  wait: true
+  dependsOn:
+  - name: gateway
+  - name: backups
+  - name: multus
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: media
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/media
+  wait: true
+  dependsOn:
+  - name: gateway
+  - name: backups
+  - name: identity
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: matrix
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/matrix
+  wait: true
+  dependsOn:
+  - name: gateway
+  - name: backups
+  - name: identity
+  - name: harbor
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: factorio
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/factorio
+  wait: true
+  dependsOn:
+  - name: backups
+  - name: load-balancers
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: valheim
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/valheim
+  wait: true
+  dependsOn:
+  - name: backups
+  - name: load-balancers
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: beamng-earth
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/beamng-earth
+  wait: true
+  dependsOn:
+  - name: backups
+  - name: load-balancers
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: netbird
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/netbird/server
+  wait: true
+  dependsOn:
+  - name: databases
+  - name: gateway
+  - name: identity
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: netbird-operator
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/netbird/operator
+  wait: true
+  dependsOn:
+  - name: netbird
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: netbird-access
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/netbird/access
+  wait: true
+  dependsOn:
+  - name: netbird-operator
+  - name: gateway
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: synthetic-monitoring
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/infrastructure/synthetic-monitoring
+  wait: true
+  dependsOn:
+  - name: home-automation
+  - name: media
+  - name: factorio
+  - name: valheim
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: legion-dashboard
+  namespace: flux-system
+spec:
+  path: ./cluster/apps/legion-party
+  wait: true
+  dependsOn:
+  - name: gateway
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sroster
+  namespace: flux-system
+spec:
+  path: ./cluster/apps/sroster
+  wait: true
+  dependsOn:
+  - name: ceph
+  - name: gateway
+  - name: harbor
+  - name: backups
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: image-registry
+  namespace: flux-system
+spec:
+  path: ./cluster/infrastructure/image-registry
+  wait: true
+  dependsOn:
+  - name: gateway
+  - name: ceph
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: harbor
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/infrastructure/harbor
+  wait: true
+  dependsOn:
+  - name: gateway
+  - name: ceph

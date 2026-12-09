@@ -5,14 +5,14 @@ metadata:
   namespace: netbird-routing
 spec:
   dnsZoneRef:
-    name: vpn.example.invalid
+    name: vpn.${CLUSTER_DOMAIN}
   image: netbirdio/netbird:0.80.0@sha256:4976692ea44bb93871743d0b742b4a8f97f6425bfc458ca2d78e28fdb8bdf4ad
   workloadOverride:
     replicas: 3
     podTemplate:
       metadata:
         labels:
-          access.example.invalid/netbird-router: services
+          access.homelab.internal/netbird-router: services
       spec:
         affinity:
           podAntiAffinity:
@@ -22,7 +22,7 @@ spec:
               - pod-template-hash
               labelSelector:
                 matchLabels:
-                  access.example.invalid/netbird-router: services
+                  access.homelab.internal/netbird-router: services
         topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -30,7 +30,7 @@ spec:
           nodeTaintsPolicy: Honor
           labelSelector:
             matchLabels:
-              access.example.invalid/netbird-router: services
+              access.homelab.internal/netbird-router: services
         initContainers:
         - name: network-sysctls
           image: netbirdio/netbird:0.80.0@sha256:4976692ea44bb93871743d0b742b4a8f97f6425bfc458ca2d78e28fdb8bdf4ad
@@ -56,12 +56,12 @@ spec:
             limits:
               memory: 64Mi
         hostAliases:
-        - ip: 10.0.40.128
+        - ip: ${CLUSTER_PUBLIC_GW_VIP}
           hostnames:
-          - netbird.example.invalid
-        - ip: 10.0.40.129
+          - netbird.${CLUSTER_DOMAIN}
+        - ip: ${CLUSTER_NETBIRD_STUN_VIP}
           hostnames:
-          - netbird-stun.example.invalid
+          - netbird-stun.${CLUSTER_DOMAIN}
         containers:
         - name: netbird
           readinessProbe:
@@ -89,7 +89,7 @@ spec:
                 name: netbird-service-router-psk-v1
                 key: preshared-key
           - name: NB_MANAGEMENT_URL
-            value: https://netbird.example.invalid
+            value: https://netbird.${CLUSTER_DOMAIN}
           - name: NB_DISABLE_UPDATE_SETTINGS
             value: 'false'
           - name: XDG_CONFIG_HOME
@@ -130,7 +130,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      access.example.invalid/netbird-router: services
+      access.homelab.internal/netbird-router: services
   policyTypes:
   - Ingress
   - Egress

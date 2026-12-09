@@ -16,7 +16,7 @@ DATABASE = "statefulset/harbor-database"
 WRITERS = ("deployment/harbor-core", "deployment/harbor-jobservice", "deployment/harbor-registry")
 RELEASE = "helmrelease.helm.toolkit.fluxcd.io/harbor"
 BACKUPS = "velero-v2"
-LOCK = "backup.example.invalid/harbor-capture"
+LOCK = "backup.homelab.internal/harbor-capture"
 
 
 def kubectl(*args, namespace="harbor", body=None):
@@ -124,9 +124,9 @@ def backup_spec():
     spec = get("schedules.velero.io/harbor-state", namespace=BACKUPS)["spec"]["template"]
     if (spec["includedNamespaces"] != ["harbor"] or set(spec["includedResources"]) !=
             {"persistentvolumeclaims", "persistentvolumes"} or not spec["snapshotMoveData"] or
-            spec["labelSelector"] != {"matchLabels": {"backup.example.invalid/harbor-state": "true"}}):
+            spec["labelSelector"] != {"matchLabels": {"backup.homelab.internal/harbor-state": "true"}}):
         raise RuntimeError("Unexpected Harbor backup schedule")
-    claims = get("pvc", "-l", "backup.example.invalid/harbor-state=true")["items"]
+    claims = get("pvc", "-l", "backup.homelab.internal/harbor-state=true")["items"]
     if {c["metadata"]["name"] for c in claims} != CLAIMS or any(c["status"]["phase"] != "Bound" for c in claims):
         raise RuntimeError("Expected two bound Harbor state volumes")
     return spec
@@ -137,7 +137,8 @@ def capture():
     if kubectl("get", f"backups.velero.io/{options.backup}", "--ignore-not-found", "-o", "name", namespace=BACKUPS):
         raise RuntimeError("Choose a new backup name")
     release = get(RELEASE)
-    if release["spec"]["values"]["externalURL"] != "https://harbor.cloud.example.invalid":
+    expected_url = f"https://harbor.cloud.{os.environ.get('CLUSTER_DOMAIN', 'example.invalid')}"
+    if release["spec"]["values"]["externalURL"] != expected_url:
         raise RuntimeError("Unexpected Harbor release URL")
     if any(c["type"] == "Reconciling" and c["status"] == "True" for c in release.get("status", {}).get("conditions", [])):
         raise RuntimeError("Wait for the current Harbor Helm reconciliation to finish")

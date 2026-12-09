@@ -8,8 +8,8 @@ kind: Namespace
 metadata:
   name: netbird
   labels:
-    gateway.example.invalid/services: allowed
-    gateway.example.invalid/matrix: allowed
+    gateway.homelab.internal/services: allowed
+    gateway.homelab.internal/matrix: allowed
     pod-security.kubernetes.io/enforce: restricted
 ---
 apiVersion: v1

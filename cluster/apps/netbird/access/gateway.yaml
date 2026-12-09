@@ -55,7 +55,7 @@ spec:
           type: StrategicMerge
           value:
             spec:
-              clusterIP: 10.96.0.80
+              clusterIP: ${CLUSTER_NETBIRD_SERVICE_IP}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
@@ -90,7 +90,7 @@ spec:
         from: Selector
         selector:
           matchLabels:
-            gateway.example.invalid/services: allowed
+            gateway.homelab.internal/services: allowed
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -111,7 +111,7 @@ spec:
           kubernetes.io/metadata.name: netbird-routing
       podSelector:
         matchLabels:
-          access.example.invalid/netbird-router: services
+          access.homelab.internal/netbird-router: services
     ports:
     - protocol: TCP
       port: 10443
