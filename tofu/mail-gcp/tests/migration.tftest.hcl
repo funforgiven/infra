@@ -33,6 +33,8 @@ run "foundation_is_private_and_waits_for_restore" {
   }
   assert {
     condition = (
+      google_compute_instance.mail.metadata["mail-domain"] == "example.invalid" &&
+      google_compute_instance.mail.metadata["mail-owner"] == "owner" &&
       google_compute_instance.mail.metadata["mail-runtime"] == "false" &&
       google_compute_instance.mail.metadata["mail-monitor"] == "false" &&
       length(google_monitoring_uptime_check_config.jmap) == 0 &&

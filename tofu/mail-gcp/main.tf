@@ -31,6 +31,12 @@ variable "domain" {
   default     = "example.invalid"
 }
 
+variable "owner" {
+  description = "Primary mailbox local-part owner"
+  type        = string
+  default     = "owner"
+}
+
 variable "vpc_subnet_cidr" {
   description = "Private VPC subnet CIDR for the mail VM"
   type        = string
@@ -187,6 +193,8 @@ resource "google_compute_instance" "mail" {
     enable-oslogin         = "TRUE"
     block-project-ssh-keys = "TRUE"
     mail-project           = var.project_id
+    mail-domain            = var.domain
+    mail-owner             = var.owner
     mail-sql               = google_sql_database_instance.mail.connection_name
     mail-db-user           = google_sql_user.mail.name
     mail-bucket            = google_storage_bucket.blobs.name
@@ -197,7 +205,7 @@ resource "google_compute_instance" "mail" {
   metadata_startup_script = <<-SCRIPT
     #!/bin/bash
     set -euo pipefail
-    # Revision ${sha256(jsonencode([local.host_files, var.enable_runtime]))}
+    # Revision ${sha256(jsonencode([local.host_files, var.enable_runtime, var.domain, var.owner]))}
     install -d /usr/local/lib/mail
     for file in mail-setup mail-configure mail-operations; do
       curl --fail --silent --show-error --retry 5 -H 'Metadata-Flavor: Google' \

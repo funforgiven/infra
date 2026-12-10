@@ -6,6 +6,8 @@ metadata() {
   curl -fsS --retry 5 -H 'Metadata-Flavor: Google' "http://metadata.google.internal/computeMetadata/v1/instance/attributes/$1"
 }
 project=$(metadata mail-project)
+domain=$(metadata mail-domain)
+owner=$(metadata mail-owner)
 instance=$(metadata mail-sql)
 db_user=$(metadata mail-db-user)
 bucket=$(metadata mail-bucket)
@@ -78,6 +80,8 @@ WantedBy=multi-user.target
 UNIT
 cat >/etc/mail-runtime.env <<ENV
 MAIL_GCP_PROJECT=$project
+MAIL_DOMAIN=$domain
+MAIL_OWNER=$owner
 MAIL_DB_USER=$db_user
 MAIL_BLOB_BUCKET=$bucket
 ENV
