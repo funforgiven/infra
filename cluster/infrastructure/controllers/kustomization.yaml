@@ -3,4 +3,6 @@ kind: Kustomization
 resources:
 - cert-manager.yaml
 - envoy-gateway.yaml
+- external-secrets.yaml
 - monitoring-crds
+- tofu-controller.yaml

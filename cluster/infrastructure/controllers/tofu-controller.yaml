@@ -1,0 +1,77 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: tofu-controller-chart
+  namespace: tofu-system
+spec:
+  interval: 24h
+  url: oci://ghcr.io/flux-iac/charts/tofu-controller
+  ref:
+    digest: sha256:d18189aa9ef11d5134eb9198bbb350856d53e78eb23193e57de96aeab2d8795d
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tofu-controller
+  namespace: tofu-system
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: tofu-controller
+  chartRef:
+    kind: OCIRepository
+    name: tofu-controller-chart
+  driftDetection:
+    mode: enabled
+  install:
+    crds: Create
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  values:
+    allowCrossNamespaceRefs: true
+    watchAllNamespaces: true
+    awsPackage:
+      install: false
+    replicaCount: 1
+    image:
+      repository: ghcr.io/flux-iac/tofu-controller
+      tag: v0.17.0@sha256:0bda307fe93e9707d66224be44fbcc0e050c6c4533f449390b9ad81ed2201331
+    resources:
+      requests:
+        cpu: 50m
+        memory: 96Mi
+      limits:
+        cpu: '1'
+        memory: 512Mi
+    podSecurityContext:
+      fsGroup: 65532
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      runAsUser: 65532
+      seccompProfile:
+        type: RuntimeDefault
+    runner:
+      image:
+        repository: ghcr.io/flux-iac/tf-runner
+        tag: v0.17.0@sha256:f355a568c4f803ee4276122f8b661382d058d7dc5cded285fd4616f824295516
+      serviceAccount:
+        create: true
+        allowedNamespaces:
+        - tofu-system
+        namespacedRoleBindings: true
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: false

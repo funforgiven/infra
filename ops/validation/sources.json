@@ -24,7 +24,7 @@
         {
           "file": "values.schema.json",
           "originalSHA256": "7c841b1e6f0d3ef3dbabca1f394d9e7e0e7c4c3f2ffda146048587a8537a957a",
-          "derivedSHA256": "8d158e341fb1affdbf61c0a0c731abbbb82d2d8281c006eb9c9e2eadaafdd9b7",
+          "derivedSHA256": "83738ac940ebb1f34090619c62307cc62fbfec383bbf99d763b9d9dfc31e8c8e",
           "externalSources": [
             {
               "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/817113f21a2643311cbc3e992bb44ffe1c416c54/v1.30.0/_definitions.json",
@@ -55,6 +55,16 @@
       "ref": "sha256:cfb34ff4266c87a394cd6be5c13607a2dd47083aef771368302eaeaa99c4a0a9",
       "archiveSHA256": "4bb4e46f4d13d234b0ce785bee691c821b39ebd6884d80bdd69205bea9939d71"
     },
+    "external-secrets/external-secrets": {
+      "url": "oci://ghcr.io/external-secrets/charts/external-secrets",
+      "ref": "sha256:839666a0c7dd395b4c6bdc616e31b3a839407afbedf33620696578ab6f2268cb",
+      "archiveSHA256": "ed94d41cc67e392ea45e370345eb491b0fdc21387f1aaaefcf8e2e6c85089e1d"
+    },
+    "tofu-system/tofu-controller": {
+      "url": "oci://ghcr.io/flux-iac/charts/tofu-controller",
+      "ref": "sha256:d18189aa9ef11d5134eb9198bbb350856d53e78eb23193e57de96aeab2d8795d",
+      "archiveSHA256": "051466292cedb3fdca989a27add7a377c1f0a3b8fc0644c0bf5f2f96633e05e3"
+    },
     "cnpg-system/barman-cloud": {
       "url": "https://codeload.github.com/cloudnative-pg/charts/tar.gz/b111f4a8eddc6c66bd61524e3bf0ec06387b78ab",
       "ref": "b111f4a8eddc6c66bd61524e3bf0ec06387b78ab",
@@ -71,6 +81,11 @@
           "archiveSHA256": "6a464dac4267bb1a3699c08ef3ecf17ad5d5b77ed7b717e36282a6ac0d3d73dd"
         }
       ]
+    },
+    "harbor/harbor": {
+      "url": "https://helm.goharbor.io/harbor-1.19.5.tgz",
+      "ref": "1.19.5",
+      "archiveSHA256": "ee2a33740216ef8bd79f994b6b81fbedf0c64480ff40bb146f83475beffa9eb0"
     },
     "services-observability/fluent-bit-collector": {
       "url": "oci://ghcr.io/fluent/helm-charts/fluent-bit-collector",
@@ -101,11 +116,6 @@
       "url": "https://github.com/vmware-tanzu/helm-charts/releases/download/velero-12.1.0/velero-12.1.0.tgz",
       "ref": "12.1.0",
       "archiveSHA256": "cd23589ad1b2d25cdd3220f6866b3f6f4c5683c4c09494e76a14700b33f81f83"
-    },
-    "harbor/harbor": {
-      "url": "https://helm.goharbor.io/harbor-1.19.5.tgz",
-      "ref": "1.19.5",
-      "archiveSHA256": "ee2a33740216ef8bd79f994b6b81fbedf0c64480ff40bb146f83475beffa9eb0"
     }
   },
   "vendors": {
@@ -318,40 +328,68 @@
   },
   "entrypoints": [
     {
-      "path": "cluster/apps/factorio",
-      "resources": 7
-    },
-    {
-      "path": "cluster/apps/forge",
+      "path": "cluster/apps/beamng-earth",
       "resources": 3
     },
     {
+      "path": "cluster/apps/factorio",
+      "resources": 6
+    },
+    {
       "path": "cluster/apps/home-automation",
-      "resources": 28
+      "resources": 27
+    },
+    {
+      "path": "cluster/apps/identity/database/encrypted-archive/gateway",
+      "resources": 2
+    },
+    {
+      "path": "cluster/apps/identity/database/encrypted-archive",
+      "resources": 13
+    },
+    {
+      "path": "cluster/apps/identity/database/encrypted-archive/reader",
+      "resources": 2
+    },
+    {
+      "path": "cluster/apps/identity/database/encrypted-archive/writer",
+      "resources": 2
     },
     {
       "path": "cluster/apps/identity/database",
-      "resources": 12
+      "resources": 22
     },
     {
       "path": "cluster/apps/identity/server",
       "resources": 5
     },
     {
+      "path": "cluster/apps/legion-party",
+      "resources": 12
+    },
+    {
       "path": "cluster/apps/media",
-      "resources": 42
+      "resources": 46
     },
     {
       "path": "cluster/apps/netbird/access",
-      "resources": 19
+      "resources": 16
     },
     {
       "path": "cluster/apps/netbird/operator",
-      "resources": 3
+      "resources": 2
     },
     {
       "path": "cluster/apps/netbird/server",
-      "resources": 24
+      "resources": 21
+    },
+    {
+      "path": "cluster/apps/sroster",
+      "resources": 12
+    },
+    {
+      "path": "cluster/apps/unifi/base",
+      "resources": 12
     },
     {
       "path": "cluster/apps/unifi",
@@ -359,11 +397,15 @@
     },
     {
       "path": "cluster/apps/valheim",
-      "resources": 6
+      "resources": 5
     },
     {
       "path": "cluster/bootstrap/flux",
-      "resources": 35
+      "resources": 34
+    },
+    {
+      "path": "cluster/core",
+      "resources": 23
     },
     {
       "path": "cluster/infrastructure/cilium",
@@ -371,11 +413,19 @@
     },
     {
       "path": "cluster/infrastructure/controllers",
-      "resources": 13
+      "resources": 19
+    },
+    {
+      "path": "cluster/infrastructure/controllers/monitoring-crds",
+      "resources": 10
     },
     {
       "path": "cluster/infrastructure/databases",
       "resources": 7
+    },
+    {
+      "path": "cluster/infrastructure/dns/base",
+      "resources": 5
     },
     {
       "path": "cluster/infrastructure/dns",
@@ -383,11 +433,15 @@
     },
     {
       "path": "cluster/infrastructure/gateway",
-      "resources": 21
+      "resources": 20
     },
     {
       "path": "cluster/infrastructure/harbor",
-      "resources": 28
+      "resources": 26
+    },
+    {
+      "path": "cluster/infrastructure/image-registry",
+      "resources": 2
     },
     {
       "path": "cluster/infrastructure/kubevirt",
@@ -407,27 +461,35 @@
     },
     {
       "path": "cluster/infrastructure/observability",
-      "resources": 17
+      "resources": 16
     },
     {
       "path": "cluster/infrastructure/rook/cluster",
       "resources": 3
     },
     {
-      "path": "cluster/infrastructure/rook/operator",
+      "path": "cluster/infrastructure/rook/operator/base",
       "resources": 14
     },
     {
-      "path": "cluster/infrastructure/rook/operator/snapshots",
+      "path": "cluster/infrastructure/rook/operator/base/snapshots",
       "resources": 9
     },
     {
+      "path": "cluster/infrastructure/rook/operator",
+      "resources": 17
+    },
+    {
       "path": "cluster/infrastructure/rook/storage",
-      "resources": 2
+      "resources": 3
+    },
+    {
+      "path": "cluster/infrastructure/secret-stores",
+      "resources": 6
     },
     {
       "path": "cluster/infrastructure/synthetic-monitoring",
-      "resources": 5
+      "resources": 2
     },
     {
       "path": "cluster/infrastructure/velero/controller",
@@ -435,16 +497,28 @@
     },
     {
       "path": "cluster/infrastructure/velero/schedules",
-      "resources": 25
+      "resources": 34
+    },
+    {
+      "path": "cluster/infrastructure/velero/schedules/velero-access/base",
+      "resources": 5
+    },
+    {
+      "path": "cluster/infrastructure/velero/schedules/velero-access/protected",
+      "resources": 5
     },
     {
       "path": "cluster",
-      "resources": 90
+      "resources": 89
     },
     {
       "path": "cluster/recovery",
-      "resources": 90
+      "resources": 89
+    },
+    {
+      "path": "cluster/waves",
+      "resources": 32
     }
   ],
-  "schemaCount": 480
+  "schemaCount": 510
 }
