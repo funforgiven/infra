@@ -94,7 +94,7 @@ spec:
               type: RuntimeDefault
           containers:
           - name: watchdog
-            image: docker.io/alpine/k8s:1.35.4@sha256:d9aeef2665287b9918bc57c539ba95382ba4c8d52c8b1310df5666a89d9a3d04
+            image: docker.io/nicolaka/netshoot:v0.14@sha256:7f08c4aff13ff61a35d30e30c5c1ea8396eac6ab4ce19fd02d5a4b3b5d0d09a2
             command:
             - /bin/sh
             - /scripts/heartbeat.sh
