@@ -1,0 +1,108 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: harbor-sroster-pull
+  namespace: flux-system
+spec:
+  refreshInterval: 15m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: tofu-outputs
+  target:
+    name: harbor-sroster-pull
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: '{{ .dockerconfigjson }}'
+  data:
+  - secretKey: dockerconfigjson
+    remoteRef:
+      key: tofu-harbor-outputs
+      property: sroster_pull_dockerconfigjson
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: sroster-api
+  namespace: flux-system
+spec:
+  image: harbor.cloud.${CLUSTER_DOMAIN}/sroster/api
+  interval: 1m
+  secretRef:
+    name: harbor-sroster-pull
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: sroster-web
+  namespace: flux-system
+spec:
+  image: harbor.cloud.${CLUSTER_DOMAIN}/sroster/web
+  interval: 1m
+  secretRef:
+    name: harbor-sroster-pull
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: sroster-api
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: sroster-api
+  digestReflectionPolicy: Always
+  interval: 2m
+  filterTags:
+    pattern: '^(?P<ts>[0-9]{14})-[0-9a-f]{7,}$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: sroster-web
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: sroster-web
+  digestReflectionPolicy: Always
+  interval: 2m
+  filterTags:
+    pattern: '^(?P<ts>[0-9]{14})-[0-9a-f]{7,}$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: infra-private
+  namespace: flux-system
+spec:
+  interval: 2m
+  sourceRef:
+    kind: GitRepository
+    name: infra-private-image-write
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: flux-image-automation
+        email: flux-image-automation@homelab.internal
+      messageTemplate: |
+        chore(sroster): update container images
+
+        {{range $resource, $changes := .Changed.Objects}}{{range $changes}}- {{.OldValue}} -> {{.NewValue}}
+        {{end}}{{end}}
+    push:
+      branch: main
+  update:
+    path: ./cluster/apps/sroster
+    strategy: Setters

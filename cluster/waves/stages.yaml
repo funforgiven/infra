@@ -471,3 +471,19 @@ spec:
   - name: secret-stores
   - name: tofu-reconcilers
   - name: attic
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: argo-pipelines
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/infrastructure/argo-pipelines
+  wait: true
+  dependsOn:
+  - name: argo
+  - name: tofu-reconcilers
+  - name: harbor
+  - name: attic

@@ -1,0 +1,24 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: sroster
+  namespace: flux-system
+spec:
+  interval: 2m
+  url: https://github.com/${GITHUB_OWNER}/sroster.git
+  ref:
+    branch: main
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: infra-private-image-write
+  namespace: flux-system
+spec:
+  interval: 5m
+  provider: github
+  url: https://github.com/${GITHUB_OWNER}/infra-private.git
+  ref:
+    branch: main
+  secretRef:
+    name: flux-image-automation-auth

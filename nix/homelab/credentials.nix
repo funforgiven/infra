@@ -3,7 +3,12 @@ _: {
     { pkgs, ... }:
     {
       packages = {
-        inherit (pkgs) age sops ssh-to-age;
+        inherit (pkgs)
+          age
+          attic-client
+          sops
+          ssh-to-age
+          ;
       };
     };
 }

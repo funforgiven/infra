@@ -1,0 +1,120 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: infra-ci
+  namespace: argo
+spec:
+  serviceAccountName: argo-ci-runner
+  activeDeadlineSeconds: 3600
+  synchronization:
+    mutexes:
+    - name: infra-nix-ci
+  entrypoint: ci
+  arguments:
+    parameters:
+    - name: revision
+      value: main
+  volumes:
+  - name: git-auth
+    secret:
+      secretName: argo-git-auth
+      defaultMode: 256
+  - name: attic-push
+    secret:
+      secretName: argo-attic-push
+      defaultMode: 256
+  - name: work
+    emptyDir: {}
+  templates:
+  - name: ci
+    container:
+      image: nixos/nix:2.36.0@sha256:746280551ddc1c72177d1a597c05eacac86dfaa18d5d649bf86411278bcd5470
+      command:
+      - bash
+      - -euo
+      - pipefail
+      - -c
+      args:
+      - |
+        umask 077
+        mkdir -p /etc/nix /work /tmp/attic-cfg/attic
+
+        cat > /etc/nix/nix.conf <<EOF
+        experimental-features = nix-command flakes
+        sandbox = false
+        filter-syscalls = false
+        accept-flake-config = true
+        substituters = https://attic.cloud.$CLUSTER_DOMAIN/homelab https://cache.nixos.org/
+        trusted-public-keys = $ATTIC_PUBLIC_KEY cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+        connect-timeout = 5
+        fallback = true
+        max-jobs = auto
+        EOF
+
+        export GIT_SSH_COMMAND="ssh -i /etc/argo-git/identity -o UserKnownHostsFile=/etc/argo-git/known_hosts -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
+        git clone --depth 20 "git@github.com:$GITHUB_OWNER/infra-private.git" /work/repo
+        cd /work/repo
+
+        REV="$TARGET_REVISION"
+        if [ -n "$REV" ] && [ "$REV" != "main" ]; then
+          SHA=$(printf '%s' "$REV" | sed 's/.*@sha1://')
+          git fetch --depth 1 origin "$SHA" || true
+          git checkout "$SHA"
+        fi
+        echo "Running infra-ci at $(git rev-parse HEAD)"
+
+        echo "=== 1/3: Running homelab-configuration check ==="
+        nix build .#checks.x86_64-linux.homelab-configuration --no-link --accept-flake-config
+
+        echo "=== 2/3: Building cluster NixOS host closures ==="
+        HOSTS=$(nix eval --raw --impure --expr 'builtins.concatStringsSep " " (builtins.attrNames (builtins.fromJSON (builtins.readFile ./nix/hosts/cluster/inventory.json)).hosts)')
+        TARGETS=""
+        for h in $HOSTS; do
+          TARGETS="$TARGETS .#nixosConfigurations.$h.config.system.build.toplevel"
+        done
+        echo "Building closures for hosts: $HOSTS"
+        # shellcheck disable=SC2086
+        nix build $TARGETS --no-link --print-out-paths --accept-flake-config > /tmp/closures.txt
+        cat /tmp/closures.txt
+
+        echo "=== 3/3: Pushing closures to Attic binary cache ==="
+        ATTIC_SERVER=$(tr -d '\r\n' < /etc/argo-attic/ATTIC_SERVER)
+        ATTIC_CACHE=$(tr -d '\r\n' < /etc/argo-attic/ATTIC_CACHE)
+        {
+          printf 'default-server = "homelab"\n\n[servers.homelab]\n'
+          printf 'endpoint = "%s"\n' "$ATTIC_SERVER"
+          printf 'token = "'
+          tr -d '\r\n' < /etc/argo-attic/ATTIC_TOKEN
+          printf '"\n'
+        } > /tmp/attic-cfg/attic/config.toml
+        chmod 600 /tmp/attic-cfg/attic/config.toml
+        export XDG_CONFIG_HOME=/tmp/attic-cfg
+        # shellcheck disable=SC2046
+        nix run .#attic-client --accept-flake-config -- push "$ATTIC_CACHE" $(cat /tmp/closures.txt)
+        rm -rf /tmp/attic-cfg
+        echo "infra-ci completed cleanly"
+      env:
+      - name: CLUSTER_DOMAIN
+        value: ${CLUSTER_DOMAIN}
+      - name: GITHUB_OWNER
+        value: ${GITHUB_OWNER}
+      - name: ATTIC_PUBLIC_KEY
+        value: ${ATTIC_PUBLIC_KEY}
+      - name: TARGET_REVISION
+        value: '{{workflow.parameters.revision}}'
+      resources:
+        requests:
+          cpu: 500m
+          memory: 2Gi
+        limits:
+          cpu: '8'
+          memory: 16Gi
+      volumeMounts:
+      - name: git-auth
+        mountPath: /etc/argo-git
+        readOnly: true
+      - name: attic-push
+        mountPath: /etc/argo-attic
+        readOnly: true
+      - name: work
+        mountPath: /work

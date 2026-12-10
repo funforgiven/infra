@@ -1,0 +1,164 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: sroster-build
+  namespace: argo
+spec:
+  serviceAccountName: argo-ci-runner
+  activeDeadlineSeconds: 3600
+  synchronization:
+    mutexes:
+    - name: sroster-build
+  entrypoint: pipeline
+  arguments:
+    parameters:
+    - name: revision
+      value: main
+  volumes:
+  - name: harbor-push
+    secret:
+      secretName: argo-harbor-push
+      items:
+      - key: config.json
+        path: config.json
+  - name: buildkit-cache
+    emptyDir: {}
+  templates:
+  - name: pipeline
+    dag:
+      tasks:
+      - name: resolve
+        template: resolve-tag
+      - name: build-api
+        dependencies:
+        - resolve
+        template: build-image
+        arguments:
+          parameters:
+          - name: component
+            value: api
+          - name: subdir
+            value: backend
+          - name: sha
+            value: '{{tasks.resolve.outputs.parameters.sha}}'
+          - name: tag
+            value: '{{tasks.resolve.outputs.parameters.tag}}'
+      - name: build-web
+        dependencies:
+        - resolve
+        template: build-image
+        arguments:
+          parameters:
+          - name: component
+            value: web
+          - name: subdir
+            value: frontend
+          - name: sha
+            value: '{{tasks.resolve.outputs.parameters.sha}}'
+          - name: tag
+            value: '{{tasks.resolve.outputs.parameters.tag}}'
+  - name: resolve-tag
+    container:
+      image: nixos/nix:2.36.0@sha256:746280551ddc1c72177d1a597c05eacac86dfaa18d5d649bf86411278bcd5470
+      command:
+      - bash
+      - -euo
+      - pipefail
+      - -c
+      args:
+      - |
+        REV="$TARGET_REVISION"
+        if printf '%s' "$REV" | grep -Eq '@sha1:[0-9a-f]{40}$'; then
+          SHA=$(printf '%s' "$REV" | sed 's/.*@sha1://')
+        elif printf '%s' "$REV" | grep -Eq '^[0-9a-f]{40}$'; then
+          SHA="$REV"
+        else
+          SHA=$(git ls-remote "https://github.com/$GITHUB_OWNER/sroster.git" refs/heads/main | awk '{print $1}')
+        fi
+        SHORT=$(printf '%s' "$SHA" | cut -c1-7)
+        TS=$(date -u +%Y%m%d%H%M%S)
+        TAG="$TS-$SHORT"
+        printf '%s' "$SHA" > /tmp/sha
+        printf '%s' "$TAG" > /tmp/tag
+        echo "Resolved sroster sha=$SHA tag=$TAG"
+      env:
+      - name: GITHUB_OWNER
+        value: ${GITHUB_OWNER}
+      - name: TARGET_REVISION
+        value: '{{workflow.parameters.revision}}'
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+    outputs:
+      parameters:
+      - name: sha
+        valueFrom:
+          path: /tmp/sha
+      - name: tag
+        valueFrom:
+          path: /tmp/tag
+  - name: build-image
+    inputs:
+      parameters:
+      - name: component
+      - name: subdir
+      - name: sha
+      - name: tag
+    container:
+      image: moby/buildkit:v0.35.2-rootless@sha256:0d706fe3ed5604c894881c3c2b15a15f786f90520c3e40d3954b93c03db52585
+      command:
+      - sh
+      - -ceu
+      args:
+      - |
+        IMAGE="harbor.cloud.$CLUSTER_DOMAIN/sroster/$COMPONENT:$TAG"
+        CACHE="harbor.cloud.$CLUSTER_DOMAIN/sroster/$COMPONENT:buildcache"
+        CONTEXT="https://github.com/$GITHUB_OWNER/sroster.git#$SHA:$SUBDIR"
+        echo "Building $IMAGE from $CONTEXT"
+        buildctl-daemonless.sh build \
+          --frontend dockerfile.v0 \
+          --opt context="$CONTEXT" \
+          --opt platform=linux/amd64 \
+          --import-cache "type=registry,ref=$CACHE" \
+          --export-cache "type=registry,ref=$CACHE,mode=max" \
+          --output "type=image,name=$IMAGE,push=true"
+      env:
+      - name: BUILDKITD_FLAGS
+        value: --oci-worker-no-process-sandbox
+      - name: DOCKER_CONFIG
+        value: /home/user/.docker
+      - name: CLUSTER_DOMAIN
+        value: ${CLUSTER_DOMAIN}
+      - name: GITHUB_OWNER
+        value: ${GITHUB_OWNER}
+      - name: COMPONENT
+        value: '{{inputs.parameters.component}}'
+      - name: SUBDIR
+        value: '{{inputs.parameters.subdir}}'
+      - name: SHA
+        value: '{{inputs.parameters.sha}}'
+      - name: TAG
+        value: '{{inputs.parameters.tag}}'
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: Unconfined
+      resources:
+        requests:
+          cpu: 500m
+          memory: 1Gi
+        limits:
+          cpu: '8'
+          memory: 12Gi
+      volumeMounts:
+      - name: harbor-push
+        mountPath: /home/user/.docker
+        readOnly: true
+      - name: buildkit-cache
+        mountPath: /home/user/.local/share/buildkit

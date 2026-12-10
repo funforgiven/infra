@@ -1,0 +1,84 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argo-events-provider
+  namespace: flux-system
+spec:
+  refreshInterval: 15m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: argo-trigger-token
+  target:
+    name: argo-events-provider
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      data:
+        address: http://argo-workflows-server.argo.svc.cluster.local:2746/api/v1/events/argo/flux-git
+        headers: 'Authorization: Bearer {{ .token }}'
+  data:
+  - secretKey: token
+    remoteRef:
+      key: argo-flux-trigger-token
+      property: token
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: argo-workflows-events
+  namespace: flux-system
+spec:
+  type: generic
+  secretRef:
+    name: argo-events-provider
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: argo-ci-triggers
+  namespace: flux-system
+spec:
+  providerRef:
+    name: argo-workflows-events
+  eventSeverity: info
+  eventSources:
+  - kind: GitRepository
+    name: flux-system
+  - kind: GitRepository
+    name: sroster
+  inclusionList:
+  - '^stored artifact for commit '
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowEventBinding
+metadata:
+  name: flux-infra-ci
+  namespace: argo
+spec:
+  event:
+    selector: discriminator == "flux-git" && payload.involvedObject.kind == "GitRepository" && payload.involvedObject.name == "flux-system" && payload.reason == "NewArtifact"
+  submit:
+    workflowTemplateRef:
+      name: infra-ci
+    arguments:
+      parameters:
+      - name: revision
+        valueFrom:
+          event: payload.metadata.revision
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowEventBinding
+metadata:
+  name: flux-sroster-build
+  namespace: argo
+spec:
+  event:
+    selector: discriminator == "flux-git" && payload.involvedObject.kind == "GitRepository" && payload.involvedObject.name == "sroster" && payload.reason == "NewArtifact"
+  submit:
+    workflowTemplateRef:
+      name: sroster-build
+    arguments:
+      parameters:
+      - name: revision
+        valueFrom:
+          event: payload.metadata.revision
