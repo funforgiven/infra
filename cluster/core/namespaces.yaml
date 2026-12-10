@@ -1,24 +1,6 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: matrix
-  labels:
-    gateway.homelab.internal/services: allowed
-    gateway.homelab.internal/matrix: allowed
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: v1.35
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: matrix-restore
-  labels:
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: v1.35
----
-apiVersion: v1
-kind: Namespace
-metadata:
   name: backup-qualification
   labels:
     pod-security.kubernetes.io/enforce: restricted
@@ -139,6 +121,7 @@ metadata:
     pod-security.kubernetes.io/enforce: baseline
     gateway.homelab.internal/private: allowed
     gateway.homelab.internal/management: allowed
+    gateway.homelab.internal/matrix: allowed
 ---
 apiVersion: v1
 kind: Namespace

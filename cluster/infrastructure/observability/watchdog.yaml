@@ -1,0 +1,137 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gcp-watchdog-script
+  namespace: services-observability
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+data:
+  heartbeat.sh: |
+    #!/bin/sh
+    set -eu
+    umask 077
+
+    # Confirm Prometheus rule evaluation and Alertmanager routing are both alive.
+    curl -fsS --max-time 10 \
+      "http://kube-prometheus-stack-alertmanager.services-observability.svc.cluster.local:9093/api/v2/alerts?active=true&filter=alertname%3DWatchdog" \
+      | jq -e 'length >= 1' >/dev/null
+
+    b64url() {
+      openssl base64 -A | tr '+/' '-_' | tr -d '='
+    }
+
+    KEY_FILE="/run/watchdog/key.json"
+    PEM_FILE="/tmp/watchdog.pem"
+    trap 'rm -f "$PEM_FILE"' EXIT
+
+    CLIENT_EMAIL="$(jq -r '.client_email' "$KEY_FILE")"
+    jq -r '.private_key' "$KEY_FILE" > "$PEM_FILE"
+
+    NOW="$(date -u +%s)"
+    EXP="$((NOW + 60))"
+    HEADER="$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)"
+    CLAIMS="$(jq -nc \
+      --arg iss "$CLIENT_EMAIL" \
+      --arg scope "https://www.googleapis.com/auth/monitoring.write" \
+      --arg aud "https://oauth2.googleapis.com/token" \
+      --argjson iat "$NOW" \
+      --argjson exp "$EXP" \
+      '{iss:$iss,scope:$scope,aud:$aud,iat:$iat,exp:$exp}' | b64url)"
+    SIG="$(printf '%s.%s' "$HEADER" "$CLAIMS" | openssl dgst -binary -sha256 -sign "$PEM_FILE" | b64url)"
+    JWT="${HEADER}.${CLAIMS}.${SIG}"
+
+    ACCESS_TOKEN="$(curl -fsS --max-time 15 -X POST https://oauth2.googleapis.com/token \
+      --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer" \
+      --data-urlencode "assertion=${JWT}" \
+      | jq -r '.access_token')"
+    test -n "$ACCESS_TOKEN" && test "$ACCESS_TOKEN" != "null"
+
+    END_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    PAYLOAD="$(jq -nc --arg end "$END_TIME" '{
+      timeSeries: [{
+        metric: {type: "custom.googleapis.com/homelab/watchdog"},
+        resource: {type: "global"},
+        metricKind: "GAUGE",
+        valueType: "DOUBLE",
+        points: [{
+          interval: {endTime: $end},
+          value: {doubleValue: 1.0}
+        }]
+      }]
+    }')"
+
+    curl -fsS --max-time 15 -X POST \
+      -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+      -H "Content-Type: application/json" \
+      -d "$PAYLOAD" \
+      "https://monitoring.googleapis.com/v3/projects/${GCP_MONITORING_PROJECT_ID}/timeSeries" >/dev/null
+    echo "Watchdog heartbeat recorded at ${END_TIME}"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: gcp-watchdog-heartbeat
+  namespace: services-observability
+spec:
+  schedule: "*/3 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 60
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+          - name: watchdog
+            image: docker.io/alpine/k8s:1.35.4@sha256:d9aeef2665287b9918bc57c539ba95382ba4c8d52c8b1310df5666a89d9a3d04
+            command:
+            - /bin/sh
+            - /scripts/heartbeat.sh
+            env:
+            - name: GCP_MONITORING_PROJECT_ID
+              value: ${GCP_MONITORING_PROJECT_ID}
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 64Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                - ALL
+            volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+            - name: credentials
+              mountPath: /run/watchdog
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          volumes:
+          - name: script
+            configMap:
+              name: gcp-watchdog-script
+              defaultMode: 0555
+          - name: credentials
+            secret:
+              secretName: gcp-watchdog-credentials
+              defaultMode: 0400
+          - name: tmp
+            emptyDir:
+              medium: Memory
+              sizeLimit: 8Mi

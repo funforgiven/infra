@@ -10,3 +10,4 @@ resources:
 - postgres-archiving.yaml
 - grafana-route.yaml
 - etcd-backups.yaml
+- watchdog.yaml

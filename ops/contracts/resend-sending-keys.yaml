@@ -3,12 +3,12 @@ document: homelab-cloud-resend-sending-keys
 lastReviewed: "2026-09-05"
 
 keys:
-  matrix:
-    name: homelab-matrix-alerts
+  alerts:
+    name: homelab-alertmanager-smtp
     permission: sending_access
     domain: example.invalid
     administrationCredential: RESEND_ADMIN_API_KEY
-    outputCredential: MATRIX_RESEND_API_KEY
+    outputCredential: ALERTMANAGER_RESEND_API_KEY
   stalwart:
     name: homelab-stalwart-smtp
     permission: sending_access

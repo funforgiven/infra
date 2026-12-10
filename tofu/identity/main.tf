@@ -32,12 +32,6 @@ variable "owner_user_id" {
   type        = string
 }
 
-variable "matrix_mas_upstream_provider_id" {
-  description = "ULID of the Matrix Authentication Service upstream OIDC provider"
-  type        = string
-  default     = "01EXAMPLE00000000000000000"
-}
-
 locals {
   org_id             = var.org_id
   breakglass_user_id = var.breakglass_user_id
@@ -140,11 +134,6 @@ resource "zitadel_machine_key" "identity_controller" {
 # granted to the break-glass and owner accounts, and one web OIDC client.
 locals {
   app_projects = {
-    matrix = {
-      name              = "Matrix"
-      role_key          = "matrix-member"
-      role_display_name = "Matrix member"
-    }
     netbird = {
       name              = "NetBird"
       role_key          = "netbird-services"
@@ -213,12 +202,6 @@ locals {
       name         = "AudioMuse"
       redirect_uri = "https://audiomuse.${var.domain}/oauth2/callback"
       post_logout  = "https://audiomuse.${var.domain}/"
-    }
-    matrix = {
-      name         = "Matrix Authentication Service"
-      project      = "matrix"
-      redirect_uri = "https://matrix-auth.${var.domain}/upstream/callback/${var.matrix_mas_upstream_provider_id}"
-      post_logout  = "https://element.${var.domain}/"
     }
     netbird = {
       name         = "NetBird"
@@ -330,20 +313,6 @@ output "cluster_kubernetes_client_id" {
   sensitive = true
 }
 
-output "matrix_client_id" {
-  value     = zitadel_application_oidc.web["matrix"].client_id
-  sensitive = true
-}
-
-output "matrix_client_secret" {
-  value     = zitadel_application_oidc.web["matrix"].client_secret
-  sensitive = true
-}
-
-output "matrix_project_id" {
-  value = zitadel_project.app["matrix"].id
-}
-
 output "netbird_client_id" {
   value     = zitadel_application_oidc.web["netbird"].client_id
   sensitive = true
@@ -365,35 +334,15 @@ moved {
   to   = zitadel_application_oidc.kubernetes["homelab"]
 }
 
-# Matrix and NetBird projects folded into the shared app resources.
-moved {
-  from = zitadel_project.matrix
-  to   = zitadel_project.app["matrix"]
-}
-
+# NetBird project folded into the shared app resources.
 moved {
   from = zitadel_project.netbird
   to   = zitadel_project.app["netbird"]
 }
 
 moved {
-  from = zitadel_project_role.matrix_member
-  to   = zitadel_project_role.app["matrix"]
-}
-
-moved {
   from = zitadel_project_role.netbird_services
   to   = zitadel_project_role.app["netbird"]
-}
-
-moved {
-  from = zitadel_user_grant.matrix_owner
-  to   = zitadel_user_grant.app["matrix-breakglass"]
-}
-
-moved {
-  from = zitadel_user_grant.matrix_funforgiven
-  to   = zitadel_user_grant.app["matrix-owner"]
 }
 
 moved {
@@ -404,11 +353,6 @@ moved {
 moved {
   from = zitadel_user_grant.netbird_funforgiven
   to   = zitadel_user_grant.app["netbird-owner"]
-}
-
-moved {
-  from = zitadel_application_oidc.matrix
-  to   = zitadel_application_oidc.web["matrix"]
 }
 
 moved {

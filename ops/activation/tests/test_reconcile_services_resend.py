@@ -57,11 +57,11 @@ class ResendKeyReconcilerTest(unittest.TestCase):
         self.assertNotIn("new-secret", report)
         self.assertNotIn("new-id", report)
 
-    def test_matrix_key_does_not_rotate_stalwart(self) -> None:
+    def test_alerts_key_does_not_rotate_stalwart(self) -> None:
         client = FakeClient()
         client.inventory = [{"id": "stalwart-id", "name": SPEC.name}]
-        spec = replace(SPEC, name="homelab-matrix-alerts",
-                       output_credential="MATRIX_RESEND_API_KEY")
+        spec = replace(SPEC, name="homelab-alertmanager-smtp",
+                       output_credential="ALERTMANAGER_RESEND_API_KEY")
         store = FakeStore()
         report = ResendKeyReconciler(spec, client, store).reconcile(
             apply=True, rotate=False

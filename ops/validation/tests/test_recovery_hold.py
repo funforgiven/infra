@@ -14,14 +14,14 @@ def stage(name, held=False, suspend=False):
 
 class RecoveryHold(unittest.TestCase):
     def test_labelled_stages_must_be_suspended(self):
-        waves = [stage("ceph", True), stage("matrix", True), stage("gateway")]
-        require_recovery_hold(waves, [stage("ceph", True, True), stage("matrix", True, True), stage("gateway")])
+        waves = [stage("ceph", True), stage("media", True), stage("gateway")]
+        require_recovery_hold(waves, [stage("ceph", True, True), stage("media", True, True), stage("gateway")])
         with self.assertRaisesRegex(ValueError, "prematurely"):
-            require_recovery_hold(waves, [stage("ceph", True, True), stage("matrix", True), stage("gateway")])
+            require_recovery_hold(waves, [stage("ceph", True, True), stage("media", True), stage("gateway")])
 
     def test_ceph_cannot_lose_its_label(self):
         with self.assertRaisesRegex(ValueError, "Ceph"):
-            require_recovery_hold([stage("ceph"), stage("matrix", True)], [stage("matrix", True, True)])
+            require_recovery_hold([stage("ceph"), stage("media", True)], [stage("media", True, True)])
 
     def test_unlabelled_suspension_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "without the hold label"):

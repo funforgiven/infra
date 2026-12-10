@@ -29,8 +29,8 @@ run "paused_declines_mail_without_advertising_released_ip" {
   }
 
   assert {
-    condition     = length(cloudflare_dns_record.matrix_public) == 5 && length(cloudflare_dns_record.resend_verification) == 1 && cloudflare_dns_record.netbird.content == "203.0.113.20"
-    error_message = "Pausing mail must preserve Matrix, NetBird and Resend verification records."
+    condition     = length(cloudflare_dns_record.matrix_public) == 1 && length(cloudflare_dns_record.resend_verification) == 1 && cloudflare_dns_record.netbird.content == "203.0.113.20"
+    error_message = "Pausing mail must preserve ZITADEL, NetBird and Resend verification records."
   }
 }
 

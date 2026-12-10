@@ -16,59 +16,36 @@ class CredentialRefresh(unittest.TestCase):
 
     def test_missing_outputs_fail_before_decryption_or_writes(self):
         outputs = self.outputs()
-        del outputs["matrix_client_secret"]
+        del outputs["netbird_client_secret"]
         with patch.object(credentials, "decrypt") as decrypt, patch.object(credentials, "save") as save:
-            with self.assertRaises(ValueError): credentials.render(Path("/test"), outputs)
+            with self.assertRaises(ValueError):
+                credentials.render(Path("/test"), outputs)
             decrypt.assert_not_called()
             save.assert_not_called()
 
-    def test_refresh_preserves_signing_keys_other_providers_and_metadata(self):
-        mas = {"secrets": {"encryption": "existing-session-key"}, "upstream_oauth2": {"providers": [
-            {"issuer": "https://other.example", "client_id": "other-id", "client_secret": "other-secret"},
-            {"issuer": "https://auth.cloud.example.invalid/", "client_id": "old", "client_secret": "old-secret"},
-        ]}}
-        matrix = {"kind": "Secret", "metadata": {"name": "matrix-runtime", "labels": {"keep": "yes"}},
-                  "stringData": {"mas.yaml": yaml.safe_dump(mas), "signing.key": "existing-matrix-key"}}
+    def test_refresh_preserves_netbird_identity_metadata(self):
         netbird = {"kind": "Secret", "metadata": {"name": "identity"}, "stringData": {"extra": "preserved"}}
-        sources = {"matrix": [matrix], "netbird-policy": [netbird]}
         written = {}
-        def decrypt(path):
-            return copy.deepcopy(next(value for key, value in sources.items() if key in str(path)))
-        with patch.object(credentials, "decrypt", side_effect=decrypt):
+        with patch.object(credentials, "decrypt", return_value=[copy.deepcopy(netbird)]):
             credentials.update_identity(Path("/test"), self.outputs(), lambda path, docs: written.update({path: docs}))
-        result = written["cluster/apps/matrix/runtime.sops.yaml"][0]
-        self.assertEqual(result["metadata"]["labels"], {"keep": "yes"})
-        self.assertEqual(result["stringData"]["signing.key"], "existing-matrix-key")
-        config = yaml.safe_load(result["stringData"]["mas.yaml"])
-        self.assertEqual(config["secrets"], mas["secrets"])
-        self.assertEqual(config["upstream_oauth2"]["providers"][0], mas["upstream_oauth2"]["providers"][0])
-        self.assertEqual(config["upstream_oauth2"]["providers"][1]["client_id"], "new-matrix-id")
-        self.assertEqual(written["secrets/homelab/netbird-policy/identity.sops.yaml"][0]["stringData"]["extra"], "preserved")
-
-    def test_ambiguous_matrix_identity_refuses_rewrite(self):
-        outputs = self.outputs()
-        matrix = {"metadata": {"name": "matrix-runtime"}, "stringData": {"mas.yaml": yaml.safe_dump({
-            "upstream_oauth2": {"providers": [{"issuer": "https://other.example"}]}})}}
-        with patch.object(credentials, "decrypt", side_effect=[[matrix]]):
-            with self.assertRaises(ValueError):
-                credentials.update_identity(Path("/test"), outputs, lambda path, docs: None)
+        result = written["secrets/homelab/netbird-policy/identity.sops.yaml"][0]["stringData"]
+        self.assertEqual(result["extra"], "preserved")
+        self.assertEqual(result["netbird_client_id"], "new-netbird-id")
+        self.assertEqual(result["netbird_client_secret"], "new-netbird-secret")
 
     def test_netbird_archive_uses_the_velero_writer_and_declared_region(self):
         root = Path(__file__).resolve().parents[3]
-        runtime = {"B2_APPLICATION_KEY_ID": "key-id", "B2_APPLICATION_KEY": "key", "INFRA_TELEGRAM_BOT_TOKEN": "bot",
-                   "INFRA_TELEGRAM_CHAT_ID": "1", "DISCORD_MUSIC_BOT_TOKEN": "d", "DISCORD_MUSIC_YOUTUBE_API_KEY": "y"}
-        alertmanager = {"alertmanager": {"config": {"receivers": [{"name": "infrastructure-telegram", "telegram_configs": [{}]}]}}}
+        runtime = {"B2_APPLICATION_KEY_ID": "key-id", "B2_APPLICATION_KEY": "key",
+                   "DISCORD_MUSIC_BOT_TOKEN": "d", "DISCORD_MUSIC_YOUTUBE_API_KEY": "y"}
+
         def decrypt(path):
             if "service-runtime" in str(path):
                 return [{"stringData": dict(runtime, **{key: "x" for key in [
                     "ND_LASTFM_APIKEY", "ND_LASTFM_SECRET", "ND_PASSWORDENCRYPTIONKEY", "SFTPGO_ADMIN_PASSWORD",
                     "AUDIOMUSE_NAVIDROME_PASSWORD", "AUDIOMUSE_POSTGRES_PASSWORD",
                     "NAVIDROME_OAUTH2_COOKIE_SECRET", "AUDIOMUSE_OAUTH2_COOKIE_SECRET"]})}]
-            if "observability" in str(path):
-                return [{"metadata": {"name": "infrastructure-telegram"}, "stringData": {}},
-                        {"metadata": {"name": "alertmanager-runtime-values"},
-                         "stringData": {"values.yaml": yaml.safe_dump(alertmanager)}}]
             return [{"stringData": {}}]
+
         written = {}
         with patch.object(credentials, "decrypt", side_effect=decrypt), \
              patch.object(credentials, "save", side_effect=lambda root, path, docs: written.update({path: docs}) or True):
@@ -79,4 +56,5 @@ class CredentialRefresh(unittest.TestCase):
         self.assertEqual(backup["stringData"], {"ACCESS_KEY_ID": "key-id", "ACCESS_SECRET_KEY": "key", "AWS_REGION": region})
 
 
-if __name__ == "__main__": unittest.main()
+if __name__ == "__main__":
+    unittest.main()

@@ -18,7 +18,7 @@ from encrypted_inputs import decrypt_one
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("application", choices=("matrix", "sroster-api", "sroster-web"))
+    parser.add_argument("application", choices=("sroster-api", "sroster-web"))
     parser.add_argument("tag")
     parser.add_argument("image", type=Path)
     args = parser.parse_args()
@@ -33,7 +33,6 @@ def main():
         parser.error("Expected a single-image Docker archive or an OCI image layout")
 
     project, repository = {
-        "matrix": ("matrix", "runtime"),
         "sroster-api": ("sroster", "api"),
         "sroster-web": ("sroster", "web"),
     }[args.application]

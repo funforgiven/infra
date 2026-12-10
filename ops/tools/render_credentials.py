@@ -18,7 +18,7 @@ def cluster_domain(root: Path) -> str:
     return os.environ.get('CLUSTER_DOMAIN', 'example.invalid')
 
 
-OIDC_APPS = ("grafana", "sftpgo", "navidrome", "audiomuse", "matrix", "netbird")
+OIDC_APPS = ("grafana", "sftpgo", "navidrome", "audiomuse", "netbird")
 
 
 def identity_values(outputs):
@@ -41,21 +41,6 @@ def replace_values(document, data):
 
 def update_identity(root, outputs, update):
     current = identity_values(outputs)
-    path = "cluster/apps/matrix/runtime.sops.yaml"
-    documents = decrypt(root / path)
-    document = next(d for d in documents if d["metadata"]["name"] == "matrix-runtime")
-    data = values(document)
-    config = yaml.safe_load(data["mas.yaml"])
-    matches = [provider for provider in config["upstream_oauth2"]["providers"]
-               if provider.get("issuer", "").rstrip("/") == f"https://auth.cloud.{cluster_domain(root)}"]
-    if len(matches) != 1:
-        raise ValueError("ambiguous Matrix upstream identity; diagnostics suppressed")
-    for field in ("id", "secret"):
-        matches[0]["client_" + field] = current["matrix_client_" + field]
-    data["mas.yaml"] = yaml.safe_dump(config, sort_keys=False)
-    replace_values(document, data)
-    update(path, documents)
-
     # NetBird owns its external identity-provider configuration through the
     # independent ToFu state, not through the server's local config.
     path = "secrets/homelab/netbird-policy/identity.sops.yaml"
@@ -101,22 +86,15 @@ def render(root,outputs=None):
     # NetBird's Barman archive lives under Velero's services/kubernetes/ prefix
     # and uses the same B2 writer.
     update("cluster/apps/netbird/server/backup.sops.yaml",[secret("netbird-backup","netbird",{"ACCESS_KEY_ID":runtime["B2_APPLICATION_KEY_ID"],"ACCESS_SECRET_KEY":runtime["B2_APPLICATION_KEY"],"AWS_REGION":region})])
-    path="cluster/infrastructure/observability/runtime.sops.yaml"
-    documents=decrypt(root/path)
-    telegram=next(d for d in documents if d["metadata"]["name"]=="infrastructure-telegram")
-    telegram.pop("data",None);telegram["stringData"]={"bot-token":runtime["INFRA_TELEGRAM_BOT_TOKEN"]}
-    alert=next(d for d in documents if d["metadata"]["name"]=="alertmanager-runtime-values")
-    config=yaml.safe_load(values(alert)["values.yaml"])
-    receiver=next(r for r in config["alertmanager"]["config"]["receivers"] if r["name"]=="infrastructure-telegram")
-    receiver["telegram_configs"][0]["chat_id"]=int(runtime["INFRA_TELEGRAM_CHAT_ID"])
-    alert.pop("data",None);alert["stringData"]={"values.yaml":yaml.safe_dump(config,sort_keys=False)}
     if outputs is not None:
+        path="cluster/infrastructure/observability/runtime.sops.yaml"
+        documents=decrypt(root/path)
         grafana = next(d for d in documents if d["metadata"]["name"] == "grafana-oidc")
         data = values(grafana)
         data.update({"GF_AUTH_GENERIC_OAUTH_CLIENT_" + field.upper(): outputs["grafana_client_" + field]["value"]
                      for field in ("id", "secret")})
         replace_values(grafana, data)
-    update(path,documents)
+        update(path,documents)
     return changed
 
 def main():

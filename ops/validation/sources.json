@@ -343,10 +343,6 @@
       "resources": 5
     },
     {
-      "path": "cluster/apps/matrix",
-      "resources": 52
-    },
-    {
       "path": "cluster/apps/media",
       "resources": 42
     },

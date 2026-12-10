@@ -27,6 +27,8 @@ EXAMPLE_SUBSTITUTE_VARS = {
     "CLUSTER_DOMAIN_REGEX": r"example\.invalid",
     "CLUSTER_BRAND": "Homelab",
     "ACME_EMAIL": "admin@example.invalid",
+    "ALERT_EMAIL": "alerts@example.invalid",
+    "GCP_MONITORING_PROJECT_ID": "homelab-monitoring-example",
     "MEDIA_OWNER_EMAIL": "owner@example.invalid",
     "B2_BUCKET": "homelab-recovery-example",
     "ZITADEL_INFRA_PROJECT_ID": "000000000000000000",

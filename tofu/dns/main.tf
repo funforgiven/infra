@@ -90,7 +90,6 @@ locals {
     "audiomuse",
     "home",
     "mail-admin",
-    "matrix-alerts",
     "music",
     "netbird-api",
     "phbot",

@@ -12,7 +12,7 @@ def capture(command, timeout=45, **kwargs):
     return subprocess.run(command, capture_output=True, check=True, timeout=timeout, **kwargs).stdout
 
 def _default_inventory_path():
-    repo = Path(__file__).resolve().parents[4]
+    repo = Path(__file__).resolve().parents[2]
     live = repo / "nix/hosts/cluster/inventory.json"
     return live if live.is_file() else repo / "nix/hosts/cluster/inventory.example.json"
 
@@ -31,7 +31,7 @@ def handover_identity(server):
         return None
     pin = (state / "bundle" / (host + ".pin")).resolve(strict=True)
     inventory = Path(os.environ.get("HOMELAB_HOST_KEYS") or
-                     Path(__file__).resolve().parents[4] / "machines/ssh-host-keys.json")
+                     Path(__file__).resolve().parents[2] / "machines/ssh-host-keys.json")
     entry = json.loads(inventory.read_text())[host + "-pq"]
     expected = ",".join(entry["hostNames"]) + " " + entry["publicKey"]
     if not pin.is_relative_to("/nix/store") or pin.read_text().strip() != expected:

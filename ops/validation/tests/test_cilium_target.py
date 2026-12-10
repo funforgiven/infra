@@ -72,14 +72,6 @@ class CiliumTargetTests(unittest.TestCase):
         return any(matches(r, direction, namespace, remote, address, port, protocol, entity)
                    for p in policies for r in p.get(direction, []))
 
-    def test_disposable_matrix_restore_cannot_contact_any_network(self):
-        local = endpoint('matrix-restore', 'verification')
-        for direction in ('ingress', 'egress'):
-            for address, port, entity in (('8.8.8.8', 443, 'world'),
-                                          ('10.0.20.10', 6443, 'kube-apiserver'),
-                                          ('10.244.0.20', 53, 'cluster')):
-                self.assertFalse(self.permits(local, address=address, port=port, entity=entity, direction=direction))
-
     def test_restore_controller_api_access_is_scoped_to_its_identity(self):
         controller = endpoint('backup-qualification', 'home-automation-restore')
         self.assertTrue(self.permits(controller, address='10.0.20.10', port=6443, entity='kube-apiserver'))

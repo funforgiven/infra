@@ -9,8 +9,6 @@ data:
     secret: cluster-runtime-bootstrap
     secretFile: secrets/homelab/service-runtime.sops.yaml
     credentials:
-      infrastructure:
-      - INFRA_TELEGRAM_BOT_TOKEN
       media:
       - ND_LASTFM_APIKEY
       - ND_LASTFM_SECRET
@@ -65,20 +63,15 @@ data:
         - UNIFI_BACKUP_B2_APPLICATION_KEY
         - MAIL_AWS_BACKUP_B2_APPLICATION_KEY_ID
         - MAIL_AWS_BACKUP_B2_APPLICATION_KEY
-      telegram-infrastructure:
-        provisioner: reconcile-services-telegram
-        secretFile: secrets/homelab/service-runtime.sops.yaml
-        keys:
-        - INFRA_TELEGRAM_CHAT_ID
       resend-stalwart:
         provisioner: reconcile-services-resend
         secretFile: secrets/homelab/mail-gcp/resend.sops.yaml
         keys:
         - STALWART_RESEND_API_KEY
-      resend-matrix:
+      resend-alerts:
         provisioner: reconcile-services-resend
-        secretFile: cluster/apps/matrix/email.sops.yaml
+        secretFile: cluster/infrastructure/observability/alertmanager-email.sops.yaml
         keys:
-        - MATRIX_RESEND_API_KEY
+        - ALERTMANAGER_RESEND_API_KEY
     policy:
       secretTransport: isolated-sops-ciphertext-and-memory-backed-reconciliation

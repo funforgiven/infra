@@ -8,7 +8,8 @@ declared in [waves/stages.yaml](../../waves/stages.yaml).
 | Component | Configuration |
 | --- | --- |
 | Prometheus | One replica, 15 days or 16 GiB retention, 20 GiB `ceph-block` claim |
-| Alertmanager | One replica, 2 GiB `ceph-block` claim; encrypted Matrix delivery only; one-year notification retention |
+| Alertmanager | One replica, 2 GiB `ceph-block` claim; native Resend SMTP email to external mailbox; one-year notification retention |
+| Watchdog heartbeat | CronJob every 3m verifying Alertmanager `Watchdog` and writing to isolated external GCP Cloud Monitoring (`condition_absent` 10m dead-man's switch) |
 | Grafana | Enabled, 10 GiB `ceph-block` claim, ZITADEL OIDC and management HTTPS route |
 | Loki | One monolithic replica, filesystem-backed index/chunks on a 50 GiB `ceph-block` claim |
 | Fluent Bit | Host/pod log collection into Loki |
@@ -35,11 +36,12 @@ group interval; the first notification waits 30 seconds. Unchanged firing
 alerts repeat only after one year (`8760h`), with notification history retained
 for the same period on the persistent volume. Alertmanager does not support
 disabling repeats entirely; losing notification history or changing an alert's
-labels can also produce a fresh initial notification. The inline Helm values
-in `kube-prometheus-stack.yaml` enforce this policy over the encrypted Matrix
-configuration. Its values Secret is required; Telegram and email delivery are
-disabled. `matrix-admin configure-alerting` preserves this policy when
-regenerating the Matrix values and host producer configurations.
+labels can also produce a fresh initial notification. The inline Helm values in `kube-prometheus-stack.yaml` configure native
+Resend SMTP (`smtp.resend.com:587`, STARTTLS) delivering to `${ALERT_EMAIL}`
+with credentials from `alertmanager-email`. The always-firing `Watchdog` alert
+routes to `null` (so it does not email) while `gcp-watchdog-heartbeat` verifies
+it every three minutes and reports a write-only heartbeat to the isolated
+external GCP monitoring project (`tofu/monitoring-gcp`).
 
 The custom job rules clear a failed CronJob incident when a newer execution
 succeeds. CronJobs with service-specific

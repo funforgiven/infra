@@ -85,10 +85,6 @@ spec:
     kind: ClusterIssuer
     name: letsencrypt-cloudflare
   dnsNames:
-  - matrix.${CLUSTER_DOMAIN}
-  - matrix-auth.${CLUSTER_DOMAIN}
-  - element.${CLUSTER_DOMAIN}
-  - chat.${CLUSTER_DOMAIN}
   - auth.cloud.${CLUSTER_DOMAIN}
   - netbird.${CLUSTER_DOMAIN}
 ---

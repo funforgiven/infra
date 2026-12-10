@@ -56,18 +56,6 @@
         description = "Default time zone for cluster hosts.";
       };
 
-      managementGatewayIp = lib.mkOption {
-        type = lib.types.singleLineStr;
-        default = "10.0.20.131";
-        description = "Management Envoy Gateway IP reached by the Matrix auth proxy.";
-      };
-
-      matrixMasProviderId = lib.mkOption {
-        type = lib.types.singleLineStr;
-        default = "01EXAMPLE00000000000000000";
-        description = "ULID of the Matrix Authentication Service upstream OIDC provider.";
-      };
-
       clusterInventoryFile = lib.mkOption {
         type = lib.types.path;
         default = ../hosts/cluster/inventory.example.json;

@@ -68,10 +68,6 @@
         reconcilerApplication "initialize-services-restic"
           ../../ops/activation/initialize_services_restic.py
           [ pkgs.restic ];
-      reconcileServicesTelegram =
-        reconcilerApplication "reconcile-services-telegram"
-          ../../ops/activation/reconcile_services_telegram.py
-          [ ];
       reconcileServicesResend =
         reconcilerApplication "reconcile-services-resend" ../../ops/activation/reconcile_services_resend.py
           [ ];
@@ -118,14 +114,9 @@
         meta.description = "Initialize Restic repositories for service hosts";
       };
 
-      apps.reconcile-services-telegram = {
-        program = "${reconcileServicesTelegram}/bin/reconcile-services-telegram";
-        meta.description = "Update Telegram bots and discover private chat IDs";
-      };
-
       apps.reconcile-services-resend = {
         program = "${reconcileServicesResend}/bin/reconcile-services-resend";
-        meta.description = "Create or rotate Stalwart's Resend API key";
+        meta.description = "Create or rotate Resend sending API keys";
       };
 
       packages = {
@@ -135,7 +126,6 @@
         reconcile-services-backblaze = reconcileServicesBackblaze;
         initialize-services-restic = initializeServicesRestic;
         rotate-mail-backup-writer = rotateMailBackupWriter;
-        reconcile-services-telegram = reconcileServicesTelegram;
         reconcile-services-resend = reconcileServicesResend;
       };
 

@@ -11,7 +11,7 @@ variable "matrix_wan_ipv4_address" {
 
 resource "cloudflare_dns_record" "matrix_public" {
   for_each = var.matrix_wan_ipv4_address == "" ? toset([]) : toset([
-    "matrix.${var.domain}", "matrix-auth.${var.domain}", "element.${var.domain}", "chat.${var.domain}", "auth.cloud.${var.domain}",
+    "auth.cloud.${var.domain}",
   ])
   zone_id = data.cloudflare_zone.primary.zone_id
   name    = each.value
@@ -19,5 +19,5 @@ resource "cloudflare_dns_record" "matrix_public" {
   content = var.matrix_wan_ipv4_address
   ttl     = 300
   proxied = false
-  comment = "Git-managed public Matrix endpoint; federation disabled"
+  comment = "Git-managed public ZITADEL endpoint on homelab WAN gateway"
 }
