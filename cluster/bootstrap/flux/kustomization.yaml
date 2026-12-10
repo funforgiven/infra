@@ -12,3 +12,7 @@ images:
   digest: sha256:22c0a585d0d9b1f792b9d5638144b7810e273d28e310da37740f01226bd044a2
 - name: ghcr.io/fluxcd/notification-controller
   digest: sha256:cb17eefffbc442412ba6f63336defd04c0fc387d5082d951998d1ff163a9180d
+- name: ghcr.io/fluxcd/image-reflector-controller
+  digest: sha256:a47e09e024a9ff2ea4f3878a1b90c2850134cfdc8b292ec52268dbc1e57e1a4c
+- name: ghcr.io/fluxcd/image-automation-controller
+  digest: sha256:81128adfd127601530d3dffc1deaf7c9eeec5b9aa555b3ab80cab37fa5d909a4
