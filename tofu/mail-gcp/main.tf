@@ -18,7 +18,7 @@ variable "project_id" {
 
 variable "alert_email" {
   type        = string
-  description = "Operator mailbox outside ${var.domain} for independent delivery of alerts"
+  description = "Operator mailbox outside var.domain for independent delivery of alerts"
   validation {
     condition     = can(regex("^[^@ ]+@[^@ ]+\\.[^@ ]+$", var.alert_email)) && !endswith(lower(var.alert_email), "@${var.domain}")
     error_message = "Use an external notification mailbox that remains available during a mail outage."
@@ -76,9 +76,9 @@ provider "google" {
 
 resource "google_project_service" "mail" {
   for_each = toset([
-    "compute.googleapis.com", "iam.googleapis.com", "iap.googleapis.com",
+    "compute.googleapis.com", "iam.googleapis.com", "iamcredentials.googleapis.com", "iap.googleapis.com",
     "logging.googleapis.com", "monitoring.googleapis.com", "oslogin.googleapis.com", "secretmanager.googleapis.com",
-    "servicenetworking.googleapis.com", "sqladmin.googleapis.com", "storage.googleapis.com",
+    "servicenetworking.googleapis.com", "sqladmin.googleapis.com", "storage.googleapis.com", "sts.googleapis.com",
   ])
   service            = each.key
   disable_on_destroy = false

@@ -6,9 +6,10 @@ override_data {
 }
 
 variables {
-  mail_enabled            = true
-  resend_records_json     = "[{\"type\":\"TXT\",\"name\":\"resend._domainkey\",\"value\":\"test-key\",\"record\":\"DKIM\"}]"
-  matrix_wan_ipv4_address = "203.0.113.20"
+  state_encryption_passphrase = "test-only-passphrase-at-least-32-chars!"
+  mail_enabled                = true
+  resend_records_json         = "[{\"type\":\"TXT\",\"name\":\"resend._domainkey\",\"value\":\"test-key\",\"record\":\"DKIM\"}]"
+  matrix_wan_ipv4_address     = "203.0.113.20"
 }
 
 run "paused_declines_mail_without_advertising_released_ip" {

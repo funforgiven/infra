@@ -1,8 +1,35 @@
 terraform {
   required_version = ">= 1.12.1, < 2.0.0"
 
-  backend "gcs" {
-    prefix = "opentofu/monitoring"
+  backend "s3" {
+    region                      = "auto"
+    use_lockfile                = true
+    skip_credentials_validation = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
+    skip_requesting_account_id  = true
+    skip_s3_checksum            = true
+    use_path_style              = true
+  }
+
+  encryption {
+    key_provider "pbkdf2" "state" {
+      passphrase = var.state_encryption_passphrase
+    }
+
+    method "aes_gcm" "state" {
+      keys = key_provider.pbkdf2.state
+    }
+
+    state {
+      method   = method.aes_gcm.state
+      enforced = true
+    }
+
+    plan {
+      method   = method.aes_gcm.state
+      enforced = true
+    }
   }
 
   required_providers {
@@ -10,6 +37,17 @@ terraform {
       source  = "hashicorp/google"
       version = "= 8.12.0"
     }
+  }
+}
+
+variable "state_encryption_passphrase" {
+  description = "Passphrase (minimum 32 characters) for OpenTofu client-side state and plan encryption"
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(var.state_encryption_passphrase) >= 32
+    error_message = "State encryption passphrase must be at least 32 characters."
   }
 }
 
@@ -61,7 +99,9 @@ resource "google_project_service" "monitoring" {
     "billingbudgets.googleapis.com",
     "cloudbilling.googleapis.com",
     "iam.googleapis.com",
+    "iamcredentials.googleapis.com",
     "monitoring.googleapis.com",
+    "sts.googleapis.com",
   ])
   service            = each.key
   disable_on_destroy = false
