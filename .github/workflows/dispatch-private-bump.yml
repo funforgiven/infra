@@ -1,0 +1,39 @@
+name: Dispatch Private Deployment Bump
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dispatch-private-bump
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: Trigger infra-private atomic bump
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send repository_dispatch to private deployment repo
+        env:
+          DISPATCH_TOKEN: ${{ secrets.INFRA_PRIVATE_DISPATCH_TOKEN }}
+          TARGET_REPO: ${{ vars.PRIVATE_DEPLOYMENT_REPO || format('{0}/infra-private', github.repository_owner) }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DISPATCH_TOKEN" ]; then
+            echo "::notice::INFRA_PRIVATE_DISPATCH_TOKEN is not configured; skipping private repo dispatch."
+            exit 0
+          fi
+
+          payload="$(jq -nc --arg sha "$TARGET_SHA" '{event_type: "infra-updated", client_payload: {sha: $sha}}')"
+          curl -fsSL -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${DISPATCH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${TARGET_REPO}/dispatches" \
+            -d "$payload"

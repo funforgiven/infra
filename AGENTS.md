@@ -22,4 +22,4 @@
 - Work directly on `main` (no separate branches or worktrees needed).
 - Use Conventional Commits; check existing commits for naming and scope.
 - Inspect `git status` before staging; stage explicit paths for one cohesive scope and never stage or revert unrelated uncommitted changes.
-- Sign every commit (Flux verifies `main`) and keep history linear (rebase and fast-forward; no merge commits).
+- Keep history linear (rebase/squash via PRs; no merge commits).
