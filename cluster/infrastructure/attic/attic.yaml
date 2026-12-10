@@ -1,0 +1,186 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: attic-config
+  namespace: attic
+data:
+  server.toml: |
+    listen = "[::]:8080"
+    allowed-hosts = ["attic.cloud.${CLUSTER_DOMAIN}", "attic.attic.svc.cluster.local", "attic.attic.svc"]
+    api-endpoint = "https://attic.cloud.${CLUSTER_DOMAIN}/"
+    soft-delete-caches = false
+    require-proof-of-possession = true
+
+    [database]
+    url = "sqlite:///var/lib/attic/server.db?mode=rwc"
+
+    [storage]
+    type = "local"
+    path = "/var/lib/attic/storage"
+
+    [chunking]
+    nar-size-threshold = 65536
+    min-size = 16384
+    avg-size = 65536
+    max-size = 262144
+
+    [compression]
+    type = "zstd"
+    level = 6
+
+    [garbage-collection]
+    interval = "12 hours"
+    default-retention-period = "30 days"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: attic-data
+  namespace: attic
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  storageClassName: ceph-block
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: attic
+  namespace: attic
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: attic
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: attic
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: atticd
+        image: ghcr.io/zhaofengli/attic:main@sha256:18574aba70fc89d2b695273fbe2e7b2f8ad7e8e786b4cc535124fbe14bada1d0
+        args:
+        - -f
+        - /etc/attic/server.toml
+        - --mode
+        - monolithic
+        envFrom:
+        - secretRef:
+            name: attic-runtime
+        ports:
+        - name: http
+          containerPort: 8080
+        readinessProbe:
+          tcpSocket:
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: http
+          initialDelaySeconds: 15
+          periodSeconds: 30
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: '2'
+            memory: 2Gi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: config
+          mountPath: /etc/attic
+          readOnly: true
+        - name: data
+          mountPath: /var/lib/attic
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: config
+        configMap:
+          name: attic-config
+      - name: data
+        persistentVolumeClaim:
+          claimName: attic-data
+      - name: tmp
+        emptyDir:
+          sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: attic
+  namespace: attic
+spec:
+  selector:
+    app.kubernetes.io/name: attic
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: attic
+  namespace: attic
+spec:
+  parentRefs:
+  - name: management
+    namespace: network-services
+    sectionName: https
+  hostnames:
+  - attic.cloud.${CLUSTER_DOMAIN}
+  rules:
+  - timeouts:
+      request: 0s
+      backendRequest: 0s
+    backendRefs:
+    - name: attic
+      port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: attic
+  namespace: attic
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: attic
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: envoy-gateway-system
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: argo
+    ports:
+    - protocol: TCP
+      port: 8080
