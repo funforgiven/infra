@@ -3,7 +3,6 @@ from pathlib import Path
 import sys
 import unittest
 from unittest.mock import patch
-import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import render_credentials as credentials
@@ -33,10 +32,9 @@ class CredentialRefresh(unittest.TestCase):
         self.assertEqual(result["netbird_client_id"], "new-netbird-id")
         self.assertEqual(result["netbird_client_secret"], "new-netbird-secret")
 
-    def test_netbird_archive_uses_the_velero_writer_and_declared_region(self):
+    def test_render_updates_media_and_game_secrets_without_legacy_b2_writes(self):
         root = Path(__file__).resolve().parents[3]
-        runtime = {"B2_APPLICATION_KEY_ID": "key-id", "B2_APPLICATION_KEY": "key",
-                   "DISCORD_MUSIC_BOT_TOKEN": "d", "DISCORD_MUSIC_YOUTUBE_API_KEY": "y"}
+        runtime = {"DISCORD_MUSIC_BOT_TOKEN": "d", "DISCORD_MUSIC_YOUTUBE_API_KEY": "y"}
 
         def decrypt(path):
             if "service-runtime" in str(path):
@@ -50,10 +48,9 @@ class CredentialRefresh(unittest.TestCase):
         with patch.object(credentials, "decrypt", side_effect=decrypt), \
              patch.object(credentials, "save", side_effect=lambda root, path, docs: written.update({path: docs}) or True):
             credentials.render(root)
-        region = yaml.safe_load((root / "ops/contracts/backup-destination.yaml").read_text())["bucket"]["region"]
-        backup = written["cluster/apps/netbird/server/backup.sops.yaml"][0]
-        self.assertEqual(backup["metadata"], {"name": "netbird-backup", "namespace": "netbird"})
-        self.assertEqual(backup["stringData"], {"ACCESS_KEY_ID": "key-id", "ACCESS_SECRET_KEY": "key", "AWS_REGION": region})
+        self.assertIn("cluster/apps/media/runtime.sops.yaml", written)
+        self.assertNotIn("cluster/apps/netbird/server/backup.sops.yaml", written)
+        self.assertNotIn("cluster/infrastructure/velero/controller/credentials.sops.yaml", written)
 
 
 if __name__ == "__main__":

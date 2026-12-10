@@ -58,11 +58,6 @@ def render(root,outputs=None):
         identity_values(outputs)
     runtime=values(decrypt(root/"secrets/homelab/service-runtime.sops.yaml")[0])
     changed=[]
-    region=yaml.safe_load((root/"ops/contracts/backup-destination.yaml").read_text())["bucket"]["region"]
-    hosts_path="nix/hosts/cluster/secrets.sops.yaml"
-    hosts=decrypt(root/hosts_path)
-    hosts[0]["etcd_backup_environment"]="AWS_ACCESS_KEY_ID="+runtime["B2_APPLICATION_KEY_ID"]+"\nAWS_SECRET_ACCESS_KEY="+runtime["B2_APPLICATION_KEY"]+"\nAWS_DEFAULT_REGION="+region+"\n"
-    if save(root,hosts_path,hosts): changed.append(hosts_path)
     def update(relative,documents):
         if save(root,relative,documents): changed.append(relative)
     if outputs is not None:
@@ -77,15 +72,6 @@ def render(root,outputs=None):
     update(media_path,[secret("media-runtime","media",media),secret("discord-music-runtime","media",{"DISCORD_TOKEN":runtime["DISCORD_MUSIC_BOT_TOKEN"],"YOUTUBE_API_KEY":runtime["DISCORD_MUSIC_YOUTUBE_API_KEY"]})])
     for app,prefix in [("factorio","FACTORIO_"),("valheim","VALHEIM_")]:
         update(f"cluster/apps/{app}/runtime.sops.yaml",[secret(app+"-runtime","games",{k:v for k,v in runtime.items() if k.startswith(prefix)})])
-    cloud = "[default]\naws_access_key_id="+runtime["B2_APPLICATION_KEY_ID"]+"\naws_secret_access_key="+runtime["B2_APPLICATION_KEY"]+"\n"
-    velero_dir = "cluster/infrastructure/velero/controller/"
-    update(velero_dir+"credentials.sops.yaml",[secret("velero-object-storage","velero",{"cloud":cloud})])
-    protected_storage = secret("velero-object-storage","velero-v2",{"cloud":cloud})
-    protected_storage["metadata"]["labels"] = {"velero.io/exclude-from-backup": "true"}
-    update(velero_dir+"v2-object-storage.sops.yaml",[protected_storage])
-    # NetBird's Barman archive lives under Velero's services/kubernetes/ prefix
-    # and uses the same B2 writer.
-    update("cluster/apps/netbird/server/backup.sops.yaml",[secret("netbird-backup","netbird",{"ACCESS_KEY_ID":runtime["B2_APPLICATION_KEY_ID"],"ACCESS_SECRET_KEY":runtime["B2_APPLICATION_KEY"],"AWS_REGION":region})])
     if outputs is not None:
         path="cluster/infrastructure/observability/runtime.sops.yaml"
         documents=decrypt(root/path)

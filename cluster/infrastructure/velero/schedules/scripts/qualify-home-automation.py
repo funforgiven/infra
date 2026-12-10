@@ -130,4 +130,4 @@ for prefix in verifiers.values():
         if state_claim['spec'].get('volumeName') or state_claim.get('status', {}).get('phase') == 'Bound':
             raise RuntimeError('The excluded state placeholder unexpectedly bound a volume')
         request('DELETE', state_path, {'propagationPolicy': 'Foreground'})
-print('Verified automation and Thread recovery from B2 backup ' + latest['metadata']['name'])
+print('Verified automation and Thread recovery from offsite backup ' + latest['metadata']['name'])

@@ -21,7 +21,7 @@ configuration:
   defaultRepoMaintainFrequency: 24h
 credentials:
   useSecret: true
-  existingSecret: velero-object-storage
+  existingSecret: velero-r2-object-storage
 backupsEnabled: true
 snapshotsEnabled: false
 deployNodeAgent: true

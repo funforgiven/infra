@@ -6,23 +6,6 @@ metadata:
     reconcile.fluxcd.io/watch: Enabled
   namespace: velero
 data:
-  values.yaml: |
-    configuration:
-      backupStorageLocation:
-      - name: default
-        provider: aws
-        bucket: ${B2_BUCKET}
-        prefix: services/kubernetes/plugins/nixos-v1/velero
-        default: true
-        accessMode: ReadOnly
-        credential:
-          name: velero-object-storage
-          key: cloud
-        config:
-          region: us-west-004
-          checksumAlgorithm: ''
-          s3ForcePathStyle: 'true'
-          s3Url: https://s3.us-west-004.backblazeb2.com
   protected.yaml: |
     configuration:
       backupStorageLocation:

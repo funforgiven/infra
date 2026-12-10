@@ -157,6 +157,13 @@ class RuntimeContractTest(unittest.TestCase):
         with self.assertRaisesRegex(ContractError, "inside the repository"):
             RuntimeContract.load(self.root)
 
+    def test_provisioned_secrets_are_optional(self) -> None:
+        payload = contract_document()
+        del payload["provisionedSecrets"]
+        self.write_contract(payload)
+        contract = RuntimeContract.load(self.root)
+        self.assertEqual(contract.provisioned, ())
+
     def test_provisioned_secrets_require_a_provisioner(self) -> None:
         payload = contract_document()
         del payload["provisionedSecrets"]["provider"]["provisioner"]

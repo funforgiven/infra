@@ -126,7 +126,9 @@ class RuntimeContract:
         self, section: str, source: str
     ) -> tuple[Credential, ...]:
         definitions = self.document.get(section)
-        if not isinstance(definitions, dict) or not definitions:
+        if source == "provisioned" and definitions is None:
+            return ()
+        if not isinstance(definitions, dict) or (source != "provisioned" and not definitions):
             raise ContractError(f"{section} must be a non-empty mapping")
         credentials: list[Credential] = []
         for consumer, definition in definitions.items():

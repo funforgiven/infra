@@ -30,7 +30,6 @@ EXAMPLE_SUBSTITUTE_VARS = {
     "ALERT_EMAIL": "alerts@example.invalid",
     "GCP_MONITORING_PROJECT_ID": "homelab-monitoring-example",
     "MEDIA_OWNER_EMAIL": "owner@example.invalid",
-    "B2_BUCKET": "homelab-recovery-example",
     "R2_ENDPOINT": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com",
     "R2_ENDPOINT_HOST": "0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com",
     "R2_VELERO_BUCKET": "homelab-example-homelab-velero",

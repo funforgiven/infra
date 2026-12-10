@@ -11,7 +11,7 @@ from manifests import chart_owner, key, release_values
 
 
 class VeleroGenerations(unittest.TestCase):
-    def test_releases_share_chart_and_backend_but_use_independent_locations(self):
+    def test_velero_v2_owns_chart_and_targets_r2(self):
         source = INFRA / "velero/controller"
         objects = {}
         for name in ("velero.yaml", "v2.yaml", "runtime-values.yaml"):
@@ -20,20 +20,20 @@ class VeleroGenerations(unittest.TestCase):
         common = {"kind": "ConfigMap", "metadata": {"namespace": "velero", "name": "velero-controller-values"},
                   "data": {"values.yaml": (source / "controller-values.yaml").read_text()}}
         objects[key(common)] = common
-        legacy = objects["HelmRelease", "velero", "velero"]
+        self.assertNotIn(("HelmRelease", "velero", "velero"), objects)
         protected = objects["HelmRelease", "velero", "velero-v2"]
-        self.assertIs(chart_owner(protected, objects), legacy)
+        self.assertIs(chart_owner(protected, objects), protected)
         self.assertEqual(protected["spec"]["targetNamespace"], "velero-v2")
-        legacy_location, = release_values(legacy, objects)["configuration"]["backupStorageLocation"]
-        protected_location, = release_values(protected, objects)["configuration"]["backupStorageLocation"]
-        self.assertEqual(legacy_location["accessMode"], "ReadOnly")
+        values = release_values(protected, objects)
+        self.assertEqual(values["credentials"]["existingSecret"], "velero-r2-object-storage")
+        self.assertTrue(values["metrics"]["prometheusRule"]["enabled"])
+        protected_location, = values["configuration"]["backupStorageLocation"]
         self.assertEqual(protected_location["accessMode"], "ReadWrite")
         self.assertEqual(protected_location["bucket"], "${R2_VELERO_BUCKET}")
         self.assertEqual(protected_location["prefix"], "velero-v2")
         self.assertEqual(protected_location["credential"]["name"], "velero-r2-object-storage")
         self.assertEqual(protected_location["config"]["s3Url"], "${R2_ENDPOINT}")
         self.assertEqual(protected_location["config"]["region"], "auto")
-        self.assertNotEqual(legacy_location["bucket"], protected_location["bucket"])
 
     def test_schedules_cannot_archive_kubernetes_secret_objects(self):
         for filename in ("schedules.yaml", "data-movement.yaml"):

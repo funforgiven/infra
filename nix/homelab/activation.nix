@@ -43,40 +43,13 @@
         ];
         text = builtins.readFile ../../ops/activation/generate-services-credential.sh;
       };
-      reconcilerApplication =
-        name: script: extraInputs:
-        pkgs.writeShellApplication {
-          inherit name;
-          runtimeInputs = [
-            pkgs.gitMinimal
-            pkgs.sops
-          ]
-          ++ extraInputs;
-          text = ''
-            export PYTHONPATH=${../../ops/activation}
-            exec ${python}/bin/python ${script} "$@"
-          '';
-        };
-      reconcileServicesBackblaze =
-        reconcilerApplication "reconcile-services-backblaze"
-          ../../ops/activation/reconcile_services_backblaze.py
-          [ ];
-      rotateMailBackupWriter =
-        reconcilerApplication "rotate-mail-backup-writer" ../../ops/activation/rotate_mail_backup_writer.py
-          [ pkgs.age ];
-      initializeServicesRestic =
-        reconcilerApplication "initialize-services-restic"
-          ../../ops/activation/initialize_services_restic.py
-          [ pkgs.restic ];
-      reconcileServicesResend =
-        reconcilerApplication "reconcile-services-resend" ../../ops/activation/reconcile_services_resend.py
-          [ ];
       enrollServiceHostSecrets = pkgs.writeShellApplication {
         name = "enroll-service-host-secrets";
         runtimeInputs = [
           pkgs.coreutils
           pkgs.gitMinimal
           pkgs.openssh
+          pkgs.sops
           runtimeContract
           sopsCredential
         ];
@@ -99,34 +72,10 @@
         meta.description = "Generate and store a credential in SOPS";
       };
 
-      apps.reconcile-services-backblaze = {
-        program = "${reconcileServicesBackblaze}/bin/reconcile-services-backblaze";
-        meta.description = "Update Backblaze backup settings and application keys";
-      };
-
-      apps.rotate-mail-backup-writer = {
-        program = "${rotateMailBackupWriter}/bin/rotate-mail-backup-writer";
-        meta.description = "Stage and select the Backblaze mail backup writer";
-      };
-
-      apps.initialize-services-restic = {
-        program = "${initializeServicesRestic}/bin/initialize-services-restic";
-        meta.description = "Initialize Restic repositories for service hosts";
-      };
-
-      apps.reconcile-services-resend = {
-        program = "${reconcileServicesResend}/bin/reconcile-services-resend";
-        meta.description = "Create or rotate Resend sending API keys";
-      };
-
       packages = {
         enroll-service-host-secrets = enrollServiceHostSecrets;
         enroll-services-credential = enrollServicesCredential;
         generate-services-credential = generateServicesCredential;
-        reconcile-services-backblaze = reconcileServicesBackblaze;
-        initialize-services-restic = initializeServicesRestic;
-        rotate-mail-backup-writer = rotateMailBackupWriter;
-        reconcile-services-resend = reconcileServicesResend;
       };
 
       checks.services-activation-contract =

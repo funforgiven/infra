@@ -32,12 +32,6 @@
         description = "Primary DNS domain for homelab services.";
       };
 
-      b2Bucket = lib.mkOption {
-        type = lib.types.singleLineStr;
-        default = "homelab-recovery-example";
-        description = "Legacy Backblaze B2 archive bucket name.";
-      };
-
       r2Endpoint = lib.mkOption {
         type = lib.types.singleLineStr;
         default = "0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com";
