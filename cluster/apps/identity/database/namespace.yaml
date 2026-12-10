@@ -6,6 +6,7 @@ metadata:
     kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
     gateway.homelab.internal/management: allowed
+    gateway.homelab.internal/matrix: allowed
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: v1.35
     pod-security.kubernetes.io/audit: restricted

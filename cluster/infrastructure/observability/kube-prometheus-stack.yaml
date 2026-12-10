@@ -146,9 +146,10 @@ spec:
                   storage: 20Gi
     alertmanager:
       # Native Resend SMTP email delivery to external operator mailbox.
-      # Notify each instance once, then on recovery, without group churn
-      # resending other active alerts. Watchdog stays active in Alertmanager
-      # for the external GCP dead-man's switch without emailing on every cycle.
+      # Group by alertname and severity so cascading incidents (such as a node
+      # outage) coalesce into concise emails within Resend's SMTP rate limits.
+      # Watchdog stays active in Alertmanager for the external GCP dead-man's
+      # switch without emailing on every cycle.
       config:
         global:
           resolve_timeout: 5m
@@ -158,7 +159,9 @@ spec:
           smtp_auth_password_file: /etc/alertmanager/secrets/alertmanager-email/ALERTMANAGER_RESEND_API_KEY
           smtp_require_tls: true
         route:
-          group_by: ['...']
+          group_by:
+          - alertname
+          - severity
           group_wait: 30s
           group_interval: 5m
           repeat_interval: 8760h
@@ -174,7 +177,7 @@ spec:
           - to: ${ALERT_EMAIL}
             send_resolved: true
             headers:
-              Subject: '[{{ .Status | toUpper }}] Homelab: {{ .CommonLabels.alertname }}'
+              Subject: '[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] Homelab: {{ .CommonLabels.alertname }}'
       alertmanagerSpec:
         replicas: 1
         # Match the one-year repeat interval: expired notification history
