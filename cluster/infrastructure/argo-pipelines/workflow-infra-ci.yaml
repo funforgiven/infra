@@ -3,6 +3,8 @@ kind: WorkflowTemplate
 metadata:
   name: infra-ci
   namespace: argo
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
 spec:
   serviceAccountName: argo-ci-runner
   activeDeadlineSeconds: 3600
@@ -44,20 +46,20 @@ spec:
         sandbox = false
         filter-syscalls = false
         accept-flake-config = true
-        substituters = https://attic.cloud.$CLUSTER_DOMAIN/homelab https://cache.nixos.org/
-        trusted-public-keys = $ATTIC_PUBLIC_KEY cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+        substituters = https://attic.cloud.${CLUSTER_DOMAIN}/homelab https://cache.nixos.org/
+        trusted-public-keys = ${ATTIC_PUBLIC_KEY} cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
         connect-timeout = 5
         fallback = true
         max-jobs = auto
         EOF
 
         export GIT_SSH_COMMAND="ssh -i /etc/argo-git/identity -o UserKnownHostsFile=/etc/argo-git/known_hosts -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
-        git clone --depth 20 "git@github.com:$GITHUB_OWNER/infra-private.git" /work/repo
+        git clone --depth 20 "git@github.com:${GITHUB_OWNER}/infra-private.git" /work/repo
         cd /work/repo
 
-        REV="$TARGET_REVISION"
-        if [ -n "$REV" ] && [ "$REV" != "main" ]; then
-          SHA=$(printf '%s' "$REV" | sed 's/.*@sha1://')
+        REV="${TARGET_REVISION}"
+        if [[ -n "$REV" && "$REV" != "main" ]]; then
+          SHA="${REV##*@sha1:}"
           git fetch --depth 1 origin "$SHA" || true
           git checkout "$SHA"
         fi
@@ -68,13 +70,12 @@ spec:
 
         echo "=== 2/3: Building cluster NixOS host closures ==="
         HOSTS=$(nix eval --raw --impure --expr 'builtins.concatStringsSep " " (builtins.attrNames (builtins.fromJSON (builtins.readFile ./nix/hosts/cluster/inventory.json)).hosts)')
-        TARGETS=""
+        TARGETS=()
         for h in $HOSTS; do
-          TARGETS="$TARGETS .#nixosConfigurations.$h.config.system.build.toplevel"
+          TARGETS+=(".#nixosConfigurations.${h}.config.system.build.toplevel")
         done
         echo "Building closures for hosts: $HOSTS"
-        # shellcheck disable=SC2086
-        nix build $TARGETS --no-link --print-out-paths --accept-flake-config > /tmp/closures.txt
+        nix build "${TARGETS[@]}" --no-link --print-out-paths --accept-flake-config > /tmp/closures.txt
         cat /tmp/closures.txt
 
         echo "=== 3/3: Pushing closures to Attic binary cache ==="
@@ -89,17 +90,14 @@ spec:
         } > /tmp/attic-cfg/attic/config.toml
         chmod 600 /tmp/attic-cfg/attic/config.toml
         export XDG_CONFIG_HOME=/tmp/attic-cfg
-        # shellcheck disable=SC2046
-        nix run .#attic-client --accept-flake-config -- push "$ATTIC_CACHE" $(cat /tmp/closures.txt)
+        mapfile -t CLOSURES < /tmp/closures.txt
+        nix run .#attic-client --accept-flake-config -- push "$ATTIC_CACHE" "${CLOSURES[@]}"
         rm -rf /tmp/attic-cfg
         echo "infra-ci completed cleanly"
+      envFrom:
+      - configMapRef:
+          name: argo-ci-config
       env:
-      - name: CLUSTER_DOMAIN
-        value: ${CLUSTER_DOMAIN}
-      - name: GITHUB_OWNER
-        value: ${GITHUB_OWNER}
-      - name: ATTIC_PUBLIC_KEY
-        value: ${ATTIC_PUBLIC_KEY}
       - name: TARGET_REVISION
         value: '{{workflow.parameters.revision}}'
       resources:

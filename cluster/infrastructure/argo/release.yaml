@@ -57,7 +57,7 @@ spec:
             secondsAfterSuccess: 86400
             secondsAfterFailure: 172800
           podGC:
-            strategy: OnPodCompletion
+            strategy: OnWorkflowSuccess
       resources:
         requests:
           cpu: 50m

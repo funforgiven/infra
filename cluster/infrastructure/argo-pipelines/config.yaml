@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argo-ci-config
+  namespace: argo
+data:
+  CLUSTER_DOMAIN: ${CLUSTER_DOMAIN}
+  GITHUB_OWNER: ${GITHUB_OWNER}
+  ATTIC_PUBLIC_KEY: ${ATTIC_PUBLIC_KEY}
