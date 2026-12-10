@@ -188,6 +188,11 @@ locals {
       redirect_uri = "https://grafana.cloud.${var.domain}/login/generic_oauth"
       post_logout  = "https://grafana.cloud.${var.domain}/"
     }
+    argo = {
+      name         = "Argo Workflows"
+      redirect_uri = "https://argo.cloud.${var.domain}/oauth2/callback"
+      post_logout  = "https://argo.cloud.${var.domain}/"
+    }
     sftpgo = {
       name         = "SFTPGo Music Upload"
       redirect_uri = "https://upload.${var.domain}/web/oidc/redirect"
@@ -275,6 +280,16 @@ output "grafana_client_id" {
 
 output "grafana_client_secret" {
   value     = zitadel_application_oidc.web["grafana"].client_secret
+  sensitive = true
+}
+
+output "argo_client_id" {
+  value     = zitadel_application_oidc.web["argo"].client_id
+  sensitive = true
+}
+
+output "argo_client_secret" {
+  value     = zitadel_application_oidc.web["argo"].client_secret
   sensitive = true
 }
 

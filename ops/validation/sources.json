@@ -40,6 +40,11 @@
       "ref": "41d995671f55d790a4f4e1c37da8c9e41a36abee",
       "archiveSHA256": "a7e1523a5ad37f6383afbb8b3edc2b63dacd16e21e25810f8f4d2a4d8388dbbe"
     },
+    "argo/argo-workflows": {
+      "url": "oci://ghcr.io/argoproj/argo-helm/argo-workflows",
+      "ref": "sha256:95c8d5223c9074df56445d15883b49d9a2b8d91d72fdd207577d3aa77f30c6fb",
+      "archiveSHA256": "f88863726f64a4593ae5c3763ad62e1cc67f64e25d863cdf3bc5122560db0f93"
+    },
     "kube-system/cilium": {
       "url": "oci://quay.io/cilium/charts/cilium",
       "ref": "sha256:a7c12d330dd96bfcda3bf057b24be8f36566c34868265f930f776dff6f42d838",
@@ -369,7 +374,7 @@
     },
     {
       "path": "cluster/apps/media",
-      "resources": 46
+      "resources": 47
     },
     {
       "path": "cluster/apps/netbird/access",
@@ -385,7 +390,7 @@
     },
     {
       "path": "cluster/apps/sroster",
-      "resources": 12
+      "resources": 14
     },
     {
       "path": "cluster/apps/unifi/base",
@@ -401,11 +406,19 @@
     },
     {
       "path": "cluster/bootstrap/flux",
-      "resources": 34
+      "resources": 41
     },
     {
       "path": "cluster/core",
-      "resources": 23
+      "resources": 25
+    },
+    {
+      "path": "cluster/infrastructure/argo",
+      "resources": 17
+    },
+    {
+      "path": "cluster/infrastructure/attic",
+      "resources": 6
     },
     {
       "path": "cluster/infrastructure/cilium",
@@ -413,7 +426,7 @@
     },
     {
       "path": "cluster/infrastructure/controllers",
-      "resources": 19
+      "resources": 20
     },
     {
       "path": "cluster/infrastructure/controllers/monitoring-crds",
@@ -492,6 +505,10 @@
       "resources": 2
     },
     {
+      "path": "cluster/infrastructure/tofu-reconcilers",
+      "resources": 4
+    },
+    {
       "path": "cluster/infrastructure/velero/controller",
       "resources": 4
     },
@@ -509,16 +526,16 @@
     },
     {
       "path": "cluster",
-      "resources": 89
+      "resources": 101
     },
     {
       "path": "cluster/recovery",
-      "resources": 89
+      "resources": 101
     },
     {
       "path": "cluster/waves",
-      "resources": 32
+      "resources": 35
     }
   ],
-  "schemaCount": 510
+  "schemaCount": 521
 }

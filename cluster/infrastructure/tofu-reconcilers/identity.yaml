@@ -27,6 +27,8 @@ spec:
     outputs:
     - grafana_client_id
     - grafana_client_secret
+    - argo_client_id
+    - argo_client_secret
     - sftpgo_client_id
     - sftpgo_client_secret
     - navidrome_client_id

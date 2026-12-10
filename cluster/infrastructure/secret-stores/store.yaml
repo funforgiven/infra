@@ -70,6 +70,7 @@ spec:
     - services-observability
     - media
     - sroster
+    - argo
   provider:
     kubernetes:
       remoteNamespace: tofu-system
