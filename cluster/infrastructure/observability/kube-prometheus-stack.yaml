@@ -211,7 +211,9 @@ spec:
         type: Recreate
         rollingUpdate: null
       defaultDashboardsEditable: false
-      envFromSecret: grafana-oidc
+      envFromSecrets:
+      - name: grafana-oidc
+        optional: true
       grafana.ini:
         analytics:
           reporting_enabled: false

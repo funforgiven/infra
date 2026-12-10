@@ -1,0 +1,23 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: grafana-oidc
+  namespace: services-observability
+spec:
+  refreshInterval: 15m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: tofu-outputs
+  target:
+    name: grafana-oidc
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+  - secretKey: GF_AUTH_GENERIC_OAUTH_CLIENT_ID
+    remoteRef:
+      key: tofu-identity-outputs
+      property: grafana_client_id
+  - secretKey: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+    remoteRef:
+      key: tofu-identity-outputs
+      property: grafana_client_secret

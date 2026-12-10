@@ -4,3 +4,4 @@ resources:
 - identity.yaml
 - netbird.yaml
 - harbor.yaml
+- grafana-oidc.yaml

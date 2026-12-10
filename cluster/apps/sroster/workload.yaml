@@ -76,6 +76,8 @@ spec:
         - secretRef:
             name: sroster-runtime
         - secretRef:
+            name: sroster-oidc
+        - secretRef:
             name: sroster-telegram
         ports:
         - name: http

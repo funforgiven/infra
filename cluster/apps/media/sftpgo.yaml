@@ -83,7 +83,7 @@ spec:
         - name: SFTPGO_HTTPD__BINDINGS__0__OIDC__CLIENT_ID
           valueFrom:
             secretKeyRef:
-              name: media-runtime
+              name: media-oidc
               key: SFTPGO_OIDC_CLIENT_ID
         - name: SFTPGO_HTTPD__BINDINGS__0__OIDC__CLIENT_SECRET_FILE
           value: /run/secrets/sftpgo-oidc-client-secret
@@ -162,7 +162,7 @@ spec:
             path: sftpgo-admin-password
       - name: oidc
         secret:
-          secretName: media-runtime
+          secretName: media-oidc
           defaultMode: 288
           items:
           - key: SFTPGO_OIDC_CLIENT_SECRET

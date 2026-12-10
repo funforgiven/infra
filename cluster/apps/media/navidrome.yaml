@@ -317,12 +317,12 @@ spec:
         - name: OAUTH2_PROXY_CLIENT_ID
           valueFrom:
             secretKeyRef:
-              name: media-runtime
+              name: media-oidc
               key: NAVIDROME_OIDC_CLIENT_ID
         - name: OAUTH2_PROXY_CLIENT_SECRET
           valueFrom:
             secretKeyRef:
-              name: media-runtime
+              name: media-oidc
               key: NAVIDROME_OIDC_CLIENT_SECRET
         - name: OAUTH2_PROXY_COOKIE_SECRET
           valueFrom:
