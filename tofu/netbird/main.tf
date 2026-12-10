@@ -51,8 +51,14 @@ variable "management_service_ip" {
   default     = "10.96.0.80"
 }
 
+variable "management_url" {
+  description = "Optional override for the NetBird management API URL (e.g., cluster-internal service URL)"
+  type        = string
+  default     = ""
+}
+
 provider "netbird" {
-  management_url = "https://netbird-api.${var.domain}"
+  management_url = var.management_url != "" ? var.management_url : "https://netbird-api.${var.domain}"
   token          = var.netbird_token
 }
 

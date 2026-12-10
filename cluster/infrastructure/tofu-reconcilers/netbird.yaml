@@ -19,6 +19,9 @@ spec:
   backendConfig:
     secretSuffix: netbird-policy
     inClusterConfig: true
+  vars:
+  - name: management_url
+    value: http://netbird-server.netbird.svc:8080
   varsFrom:
   - kind: ConfigMap
     name: tofu-netbird-vars

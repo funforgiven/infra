@@ -55,6 +55,12 @@ spec:
       podSelector:
         matchLabels:
           app.kubernetes.io/component: operator
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: tofu-system
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: tf-runner
     ports:
     - protocol: TCP
       port: 8080
