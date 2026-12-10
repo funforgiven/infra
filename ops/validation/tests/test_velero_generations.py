@@ -24,14 +24,16 @@ class VeleroGenerations(unittest.TestCase):
         protected = objects["HelmRelease", "velero", "velero-v2"]
         self.assertIs(chart_owner(protected, objects), legacy)
         self.assertEqual(protected["spec"]["targetNamespace"], "velero-v2")
-        locations = []
-        for release, mode, generation in ((legacy, "ReadOnly", "v1"), (protected, "ReadWrite", "v2")):
-            location, = release_values(release, objects)["configuration"]["backupStorageLocation"]
-            self.assertEqual(location.pop("accessMode"), mode)
-            self.assertEqual(location.pop("prefix"),
-                             "services/kubernetes/plugins/nixos-" + generation + "/velero")
-            locations.append(location)
-        self.assertEqual(*locations)
+        legacy_location, = release_values(legacy, objects)["configuration"]["backupStorageLocation"]
+        protected_location, = release_values(protected, objects)["configuration"]["backupStorageLocation"]
+        self.assertEqual(legacy_location["accessMode"], "ReadOnly")
+        self.assertEqual(protected_location["accessMode"], "ReadWrite")
+        self.assertEqual(protected_location["bucket"], "${R2_VELERO_BUCKET}")
+        self.assertEqual(protected_location["prefix"], "velero-v2")
+        self.assertEqual(protected_location["credential"]["name"], "velero-r2-object-storage")
+        self.assertEqual(protected_location["config"]["s3Url"], "${R2_ENDPOINT}")
+        self.assertEqual(protected_location["config"]["region"], "auto")
+        self.assertNotEqual(legacy_location["bucket"], protected_location["bucket"])
 
     def test_schedules_cannot_archive_kubernetes_secret_objects(self):
         for filename in ("schedules.yaml", "data-movement.yaml"):

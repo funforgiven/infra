@@ -6,10 +6,10 @@
   value: zitadel-archive-auth-reader-v2
 - op: replace
   path: /spec/template/spec/containers/0/env/1/valueFrom/secretKeyRef/name
-  value: zitadel-archive-b2-reader-v2
+  value: zitadel-archive-r2-reader
 - op: replace
   path: /spec/template/spec/containers/0/env/2/valueFrom/secretKeyRef/name
-  value: zitadel-archive-b2-reader-v2
+  value: zitadel-archive-r2-reader
 - op: replace
   path: /spec/template/spec/volumes/0/secret/secretName
   value: zitadel-archive-reader-tls

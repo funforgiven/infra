@@ -19,10 +19,13 @@ in
 {
   sops.secrets = lib.mkIf hasSecrets {
     etcd-restic-password.key = "etcd_restic_password";
-    etcd-backup-environment.key = "etcd_backup_environment";
+    etcd-backup-environment = {
+      sopsFile = homelab.clusterSecretsDir + "/etcd-r2-backup.sops.yaml";
+      key = "etcd_r2_backup_environment";
+    };
   };
   services.restic.backups.homelab-etcd = {
-    repository = "s3:s3.us-west-004.backblazeb2.com/${homelab.b2Bucket}/services/kubernetes/nixos-etcd-v2";
+    repository = "s3:https://${homelab.r2Endpoint}/${homelab.r2EtcdBucket}/nixos-etcd-v1";
     passwordFile =
       if hasSecrets then
         config.sops.secrets.etcd-restic-password.path

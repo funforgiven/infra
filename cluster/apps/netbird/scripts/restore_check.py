@@ -125,17 +125,21 @@ def restore_check():
                 ],
             },
         })
-        secret = get("netbird", "secret", "netbird-backup")
+        store = get("netbird", "objectstore", "netbird-postgres-backup")
+        secret_name = store["spec"]["configuration"]["s3Credentials"]["accessKeyId"]["name"]
+        secret = get("netbird", "secret", secret_name)
         create({
             "apiVersion": "v1", "kind": "Secret",
-            "metadata": {"name": "netbird-backup", "namespace": namespace},
+            "metadata": {"name": secret_name, "namespace": namespace},
             "type": "Opaque", "data": secret["data"],
         })
-        store = get("netbird", "objectstore", "netbird-postgres-backup")
+        store_spec = {"configuration": store["spec"]["configuration"]}
+        if "instanceSidecarConfiguration" in store["spec"]:
+            store_spec["instanceSidecarConfiguration"] = store["spec"]["instanceSidecarConfiguration"]
         create({
             "apiVersion": store["apiVersion"], "kind": store["kind"],
             "metadata": {"name": "source", "namespace": namespace},
-            "spec": {"configuration": store["spec"]["configuration"]},
+            "spec": store_spec,
         })
         spec = production["spec"]
         restore_spec = {

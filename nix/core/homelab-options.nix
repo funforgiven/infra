@@ -35,7 +35,19 @@
       b2Bucket = lib.mkOption {
         type = lib.types.singleLineStr;
         default = "homelab-recovery-example";
-        description = "Backblaze B2 bucket name used for cluster etcd backups.";
+        description = "Legacy Backblaze B2 archive bucket name.";
+      };
+
+      r2Endpoint = lib.mkOption {
+        type = lib.types.singleLineStr;
+        default = "0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com";
+        description = "Cloudflare R2 S3-compatible endpoint host for cluster etcd backups.";
+      };
+
+      r2EtcdBucket = lib.mkOption {
+        type = lib.types.singleLineStr;
+        default = "homelab-example-homelab-etcd";
+        description = "Cloudflare R2 bucket name used for cluster etcd backups.";
       };
 
       homeAssistantHost = lib.mkOption {

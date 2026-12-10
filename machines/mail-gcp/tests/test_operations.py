@@ -208,6 +208,24 @@ class MailOperationsTest(unittest.TestCase):
             with self.assertRaises(ops.OperationError):
                 ops.backup_environment()
 
+    def test_backup_prefers_r2_when_configured(self):
+        bundle = {
+            "MAIL_AWS_BACKUP_RESTIC_PASSWORD": "password",
+            "MAIL_BACKUP_R2_ENDPOINT": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com",
+            "MAIL_BACKUP_R2_BUCKET": "homelab-mail-backups",
+            "MAIL_BACKUP_R2_ACCESS_KEY_ID": "r2-id",
+            "MAIL_BACKUP_R2_SECRET_ACCESS_KEY": "r2-secret",
+        }
+        with patch.object(ops, "secret", return_value=json.dumps(bundle)):
+            env = ops.backup_environment()
+        self.assertEqual(
+            env["RESTIC_REPOSITORY"],
+            "s3:https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/homelab-mail-backups/mail-gcp-v1",
+        )
+        self.assertEqual(env["AWS_ACCESS_KEY_ID"], "r2-id")
+        self.assertEqual(env["AWS_SECRET_ACCESS_KEY"], "r2-secret")
+        self.assertEqual(env["AWS_REGION"], "auto")
+
     def test_backup_failure_does_not_advance_last_success(self):
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(ops, "STATE", Path(directory)), \

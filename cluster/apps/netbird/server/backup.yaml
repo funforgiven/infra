@@ -6,17 +6,17 @@ metadata:
 spec:
   retentionPolicy: 30d
   configuration:
-    destinationPath: s3://${B2_BUCKET}/services/kubernetes/plugins/netbird/postgresql/nixos-v1/
-    endpointURL: https://s3.us-west-004.backblazeb2.com
+    destinationPath: s3://${R2_NETBIRD_BUCKET}/barman-v1/
+    endpointURL: ${R2_ENDPOINT}
     s3Credentials:
       accessKeyId:
-        name: netbird-backup
+        name: netbird-r2-backup
         key: ACCESS_KEY_ID
       secretAccessKey:
-        name: netbird-backup
+        name: netbird-r2-backup
         key: ACCESS_SECRET_KEY
       region:
-        name: netbird-backup
+        name: netbird-r2-backup
         key: AWS_REGION
     wal:
       compression: gzip
@@ -26,6 +26,10 @@ spec:
       compression: gzip
       encryption: AES256
       jobs: 2
+  instanceSidecarConfiguration:
+    env:
+    - name: AWS_REQUEST_CHECKSUM_CALCULATION
+      value: when_required
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: ScheduledBackup

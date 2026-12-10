@@ -69,12 +69,12 @@ spec:
         - name: RCLONE_CONFIG_B_ACCESS_KEY_ID
           valueFrom:
             secretKeyRef:
-              name: zitadel-b2-backup
+              name: zitadel-r2-backup
               key: ACCESS_KEY_ID
         - name: RCLONE_CONFIG_B_SECRET_ACCESS_KEY
           valueFrom:
             secretKeyRef:
-              name: zitadel-b2-backup
+              name: zitadel-r2-backup
               key: ACCESS_SECRET_KEY
         - name: RCLONE_CONFIG
           value: /dev/null

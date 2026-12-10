@@ -48,7 +48,7 @@ spec:
         dns:
         - matchPattern: '*'
   - toFQDNs:
-    - matchName: s3.us-west-004.backblazeb2.com
+    - matchName: ${R2_ENDPOINT_HOST}
     toPorts:
     - ports:
       - port: '443'

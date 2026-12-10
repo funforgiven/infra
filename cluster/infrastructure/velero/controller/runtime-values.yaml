@@ -28,15 +28,15 @@ data:
       backupStorageLocation:
       - name: default
         provider: aws
-        bucket: ${B2_BUCKET}
-        prefix: services/kubernetes/plugins/nixos-v2/velero
+        bucket: ${R2_VELERO_BUCKET}
+        prefix: velero-v2
         default: true
         accessMode: ReadWrite
         credential:
-          name: velero-object-storage
+          name: velero-r2-object-storage
           key: cloud
         config:
-          region: us-west-004
+          region: auto
           checksumAlgorithm: ''
           s3ForcePathStyle: 'true'
-          s3Url: https://s3.us-west-004.backblazeb2.com
+          s3Url: ${R2_ENDPOINT}

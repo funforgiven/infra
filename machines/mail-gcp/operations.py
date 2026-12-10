@@ -401,11 +401,30 @@ def canary():
 
 def backup_environment():
     bundle = json.loads(secret("backup"))
+    env = os.environ.copy()
+    if all(bundle.get(k) for k in (
+        "MAIL_BACKUP_R2_ENDPOINT",
+        "MAIL_BACKUP_R2_BUCKET",
+        "MAIL_BACKUP_R2_ACCESS_KEY_ID",
+        "MAIL_BACKUP_R2_SECRET_ACCESS_KEY",
+    )):
+        endpoint = bundle["MAIL_BACKUP_R2_ENDPOINT"].rstrip("/")
+        bucket = bundle["MAIL_BACKUP_R2_BUCKET"]
+        env.update(
+            AWS_ACCESS_KEY_ID=bundle["MAIL_BACKUP_R2_ACCESS_KEY_ID"],
+            AWS_SECRET_ACCESS_KEY=bundle["MAIL_BACKUP_R2_SECRET_ACCESS_KEY"],
+            AWS_DEFAULT_REGION="auto",
+            AWS_REGION="auto",
+            RESTIC_PASSWORD=bundle["MAIL_AWS_BACKUP_RESTIC_PASSWORD"],
+            RESTIC_REPOSITORY=f"s3:{endpoint}/{bucket}/mail-gcp-v1",
+            RESTIC_CACHE_DIR=str(STATE / "restic-cache"),
+        )
+        env.pop("AWS_SESSION_TOKEN", None)
+        return env
     generation = bundle.get("RESTIC_REPOSITORY_GENERATION", 1)
     if type(generation) is not int or generation not in (1, 2):
         raise OperationError("Unsupported Restic repository generation")
     repository = REPOSITORY if generation == 1 else REPOSITORY + "/v2"
-    env = os.environ.copy()
     env.update(AWS_ACCESS_KEY_ID=bundle["MAIL_AWS_BACKUP_B2_APPLICATION_KEY_ID"],
                AWS_SECRET_ACCESS_KEY=bundle["MAIL_AWS_BACKUP_B2_APPLICATION_KEY"],
                AWS_DEFAULT_REGION="us-west-004", AWS_REGION="us-west-004",
