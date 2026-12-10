@@ -1,0 +1,81 @@
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: harbor
+  namespace: tofu-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  approvePlan: auto
+  destroyResourcesOnDeletion: false
+  upgradeOnInit: false
+  path: ./tofu/harbor
+  sourceRef:
+    kind: GitRepository
+    name: infra-public
+    namespace: flux-system
+  backendConfig:
+    secretSuffix: harbor
+    inClusterConfig: true
+  varsFrom:
+  - kind: ConfigMap
+    name: tofu-harbor-vars
+  - kind: Secret
+    name: tofu-harbor-credentials
+  writeOutputsToSecret:
+    name: tofu-harbor-outputs
+    outputs:
+    - sroster_project_id
+    - sroster_pull_name
+    - sroster_pull_secret
+    - sroster_pull_dockerconfigjson
+    - sroster_push_name
+    - sroster_push_secret
+  runnerPodTemplate:
+    spec:
+      env:
+      - name: PATH
+        value: /tofu-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      volumes:
+      - name: tofu-bin
+        emptyDir: {}
+      volumeMounts:
+      - name: tofu-bin
+        mountPath: /tofu-bin
+        readOnly: true
+      initContainers:
+      - name: install-tofu
+        image: ghcr.io/opentofu/opentofu:1.13.11@sha256:5223c0208298aa2af371ed072cb2401b60823c5508e56060d0b89d60c19a691f
+        command:
+        - /bin/sh
+        - -ec
+        - cp /usr/local/bin/tofu /tofu-bin/tofu
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 65532
+          seccompProfile:
+            type: RuntimeDefault
+        volumeMounts:
+        - name: tofu-bin
+          mountPath: /tofu-bin
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi

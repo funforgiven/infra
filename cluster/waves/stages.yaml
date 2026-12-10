@@ -419,3 +419,20 @@ spec:
   dependsOn:
   - name: gateway
   - name: ceph
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tofu-reconcilers
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/infrastructure/tofu-reconcilers
+  wait: true
+  dependsOn:
+  - name: controllers
+  - name: secret-stores
+  - name: identity
+  - name: netbird
+  - name: harbor
