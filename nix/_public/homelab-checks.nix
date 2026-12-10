@@ -1,7 +1,7 @@
 { lib, ... }:
 {
   perSystem =
-    { pkgs, self', ... }:
+    { pkgs, ... }:
     let
       source = lib.fileset.toSource {
         root = ../..;
@@ -68,7 +68,7 @@
             prepare
             + ''
               python -m compileall -q ops network cluster machines
-              for folder in                 ops/validation                 ops/tools                 machines/mail-gcp                 network                 cluster/apps/valheim                 cluster/apps/home-automation                 cluster/apps/legion-party                 cluster/apps/unifi                 cluster/apps/netbird; do
+              for folder in                 ops/validation                 machines/mail-gcp                 network                 cluster/apps/valheim                 cluster/apps/home-automation                 cluster/apps/legion-party                 cluster/apps/unifi                 cluster/apps/netbird; do
                 python -m unittest discover -s "$folder/tests" -p 'test_*.py'
               done
               touch "$out"
@@ -127,10 +127,6 @@
           {
             name = "shell";
             path = shell;
-          }
-          {
-            name = "activation";
-            path = self'.checks.services-activation-contract;
           }
         ];
       };

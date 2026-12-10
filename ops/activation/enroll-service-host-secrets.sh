@@ -9,7 +9,7 @@ Usage: enroll-service-host-secrets SSH_TARGET PROFILE
 Install one SOPS-backed secret profile on a service host over SSH.
 
 Profiles:
-  unifi-backup   UniFi Restic repository
+  unifi-backup   UniFi Restic repository (Cloudflare R2)
   unifi-poller   UniFi local read-only monitoring account
 EOF
 }
@@ -44,22 +44,29 @@ fi
 
 read_sops_value() {
   local variable="$1"
-  local key="$2"
-  local pattern="$3"
-  local minimum="$4"
-  local maximum="$5"
-  local relative_secret_file
+  local relative_secret_file="$2"
+  local section="$3"
+  local key="$4"
+  local pattern="$5"
+  local minimum="$6"
+  local maximum="$7"
+  local secret_path="$repository_root/$relative_secret_file"
+  local raw
   local value
 
-  relative_secret_file="$(
-    runtime-contract \
-      --repository-root "$repository_root" \
-      managed-key-file "$key"
-  )"
-  value="$(
-    sops-credential --repository-root "$repository_root" \
-      read "$relative_secret_file" "$key"
-  )"
+  if [[ ! -f "$secret_path" ]]; then
+    echo "Missing SOPS file $relative_secret_file." >&2
+    exit 1
+  fi
+
+  raw="$(sops decrypt --extract "[\"$section\"][\"$key\"]" "$secret_path")"
+  if [[ "$section" == "data" ]]; then
+    value="$(printf '%s' "$raw" | base64 --decode)"
+  else
+    value="$raw"
+  fi
+  unset raw
+
   if [[ "${#value}" -lt "$minimum" ]] ||
     [[ "${#value}" -gt "$maximum" ]] ||
     [[ ! "$value" =~ $pattern ]]; then
@@ -85,34 +92,11 @@ install_stream() {
     "sudo install -o root -g root -m 0400 /dev/stdin '$destination'"
 }
 
-read_direct_sops_value() {
-  local variable="$1"
-  local relative_secret_file="$2"
-  local key="$3"
-  local pattern="$4"
-  local minimum="$5"
-  local maximum="$6"
-  local value
-
-  value="$(
-    sops-credential --repository-root "$repository_root" \
-      read "$relative_secret_file" "$key"
-  )"
-  if [[ "${#value}" -lt "$minimum" ]] ||
-    [[ "${#value}" -gt "$maximum" ]] ||
-    [[ ! "$value" =~ $pattern ]]; then
-    unset value
-    echo "$key in $relative_secret_file is missing or invalid." >&2
-    exit 1
-  fi
-  printf -v "$variable" '%s' "$value"
-  unset value
-}
-
 enroll_r2_backup() {
   local prefix="$1"
-  local password_key="$2"
-  local r2_secret_file="$3"
+  local password_file="$2"
+  local password_key="$3"
+  local r2_secret_file="$4"
   local restic_password
   local access_key_id
   local secret_access_key
@@ -120,12 +104,12 @@ enroll_r2_backup() {
   local r2_endpoint
   local r2_bucket
 
-  read_sops_value restic_password "$password_key" '^[A-Za-z0-9]+$' 64 64
-  read_direct_sops_value access_key_id "$r2_secret_file" AWS_ACCESS_KEY_ID '^[A-Za-z0-9]+$' 12 64
-  read_direct_sops_value secret_access_key "$r2_secret_file" AWS_SECRET_ACCESS_KEY '^[A-Za-z0-9/+_-]+={0,2}$' 20 128
-  read_direct_sops_value r2_region "$r2_secret_file" AWS_DEFAULT_REGION '^[a-z0-9-]+$' 2 32
-  read_direct_sops_value r2_endpoint "$r2_secret_file" R2_ENDPOINT '^https://[a-z0-9.-]+$' 12 128
-  read_direct_sops_value r2_bucket "$r2_secret_file" R2_BUCKET '^[a-z0-9-]+$' 3 63
+  read_sops_value restic_password "$password_file" data "$password_key" '^[A-Za-z0-9]+$' 64 64
+  read_sops_value access_key_id "$r2_secret_file" stringData AWS_ACCESS_KEY_ID '^[A-Za-z0-9]+$' 12 64
+  read_sops_value secret_access_key "$r2_secret_file" stringData AWS_SECRET_ACCESS_KEY '^[A-Za-z0-9/+_-]+={0,2}$' 20 128
+  read_sops_value r2_region "$r2_secret_file" stringData AWS_DEFAULT_REGION '^[a-z0-9-]+$' 2 32
+  read_sops_value r2_endpoint "$r2_secret_file" stringData R2_ENDPOINT '^https://[a-z0-9.-]+$' 12 128
+  read_sops_value r2_bucket "$r2_secret_file" stringData R2_BUCKET '^[a-z0-9-]+$' 3 63
   prepare_directory /var/lib/backup-bootstrap
   printf 's3:%s/%s/%s' "$r2_endpoint" "$r2_bucket" "$prefix" \
     | install_stream /var/lib/backup-bootstrap/repository
@@ -143,8 +127,8 @@ case "$profile" in
   unifi-poller)
     poller_user=
     poller_password=
-    read_sops_value poller_user UNIFI_POLLER_USERNAME '^[A-Za-z0-9_.@-]+$' 1 128
-    read_sops_value poller_password UNIFI_POLLER_PASSWORD '^[A-Za-z0-9_+=/@.-]+$' 24 128
+    read_sops_value poller_user secrets/homelab/host-runtime/unifi.sops.yaml data UNIFI_POLLER_USERNAME '^[A-Za-z0-9_.@-]+$' 1 128
+    read_sops_value poller_password secrets/homelab/host-runtime/unifi.sops.yaml data UNIFI_POLLER_PASSWORD '^[A-Za-z0-9_+=/@.-]+$' 24 128
     prepare_directory /var/lib/unifi-poller
     {
       printf 'UP_UNIFI_DEFAULT_USER=%s\n' "$poller_user"
@@ -154,15 +138,14 @@ case "$profile" in
     ssh "${ssh_options[@]}" "$ssh_target" 'sudo systemctl restart unifi-poller'
     ;;
   unifi-backup)
-    enroll_r2_backup unifi-v1 UNIFI_BACKUP_RESTIC_PASSWORD \
-      secrets/homelab/unifi-r2-backup.sops.yaml
+    enroll_r2_backup unifi-v1 secrets/homelab/host-runtime/generated.sops.yaml \
+      UNIFI_BACKUP_RESTIC_PASSWORD secrets/homelab/unifi-r2-backup.sops.yaml
     ;;
   *)
-    echo "Unknown host enrollment profile: $profile" >&2
+    echo "Unknown profile: $profile" >&2
+    usage >&2
     exit 64
     ;;
 esac
 
-printf '%s\n' \
-  "Enrolled '$profile' on '$ssh_target' through SSH standard input." \
-  'Plaintext existed only in memory and the destination root-only runtime files.'
+echo "Installed $profile secrets on $ssh_target."

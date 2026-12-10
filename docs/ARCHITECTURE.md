@@ -50,10 +50,14 @@ are absent from disko. The boot filesystem uses metadata 1.0 so both members
 contain a firmware-readable FAT filesystem and removable EFI boot path.
 
 Flux Kustomizations use semantic folders, `dependsOn` and readiness checks.
-The recovery overlay holds stateful applications until their data is restored.
-Off-cluster DNS, identity configuration, GCP mail infrastructure and NetBird
-policy are OpenTofu roots run from the workstation; there is no in-cluster
-OpenTofu operator.
+The recovery overlay holds stateful applications and `tofu-reconcilers` until
+their data is restored. External cloud and SaaS OpenTofu roots (`tofu/r2`,
+`tofu/dns`, `tofu/resend`, `tofu/monitoring-gcp`, `tofu/mail-gcp`) run via
+path-filtered GitHub Actions on `infra-private` with encrypted remote state;
+cluster-local roots (`tofu/identity`, `tofu/netbird`, `tofu/harbor`) reconcile
+continuously in K3s via `flux-iac/tofu-controller` (state in `tofu-system`
+Kubernetes Secrets) and distribute dynamic OIDC/Harbor outputs through an
+in-cluster-only External Secrets Operator (`ClusterSecretStore/tofu-outputs`).
 
 UniFi OS Server requires its supported Ubuntu environment. A single small
 KubeVirt VM runs it with a fixed IP, controlled through Kubernetes; the three
