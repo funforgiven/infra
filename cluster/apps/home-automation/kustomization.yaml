@@ -17,8 +17,6 @@ configMapGenerator:
       kustomize.toolkit.fluxcd.io/substitute: disabled
   files:
   - scripts/bootstrap.py
-  - scripts/install-onecta.py
-  - scripts/onecta-application-credentials.py
   - scripts/backup.py
   - scripts/run-service.sh
   - scripts/start-zigbee.sh

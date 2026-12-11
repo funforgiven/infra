@@ -66,6 +66,8 @@ spec:
         pre.hook.backup.velero.io/timeout: 5m
     spec:
       automountServiceAccountToken: false
+      imagePullSecrets:
+      - name: home-automation-registry
       nodeSelector:
         homelab.internal.node-restriction.kubernetes.io/iot: 'true'
       securityContext:
@@ -133,11 +135,31 @@ spec:
         - name: credentials
           mountPath: /credentials
           readOnly: true
-      - name: install-onecta
-        image: docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4
+      - name: sync-baked-assets
+        image: ghcr.io/home-assistant/home-assistant:2026.9.2@sha256:a1bc133af84ee6505fe2c266d9805b7c75b780dfdc188edfee3b11e8f3cd8efe
         command:
-        - python
-        - /bootstrap/install-onecta.py
+        - /bin/sh
+        - -eu
+        - -c
+        - |
+          if [ ! -d /opt/homelab-ha ]; then
+            exit 0
+          fi
+          www="/state/home-assistant/www/$HOME_ASSISTANT_WWW_SUBDIR"
+          mkdir -p /state/home-assistant/custom_components "$www"
+          for comp in daikin_onecta homeconnect_ws; do
+            rm -rf "/state/home-assistant/custom_components/$comp.new"
+            cp -R "/opt/homelab-ha/custom_components/$comp" "/state/home-assistant/custom_components/$comp.new"
+            rm -rf "/state/home-assistant/custom_components/$comp"
+            mv "/state/home-assistant/custom_components/$comp.new" "/state/home-assistant/custom_components/$comp"
+          done
+          for js in mushroom.js card-mod.js; do
+            cp "/opt/homelab-ha/www/lovelace/$js" "$www/$js.new"
+            mv -f "$www/$js.new" "$www/$js"
+          done
+        env:
+        - name: HOME_ASSISTANT_WWW_SUBDIR
+          value: lovelace
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000
@@ -148,9 +170,6 @@ spec:
             drop:
             - ALL
         volumeMounts:
-        - name: bootstrap
-          mountPath: /bootstrap
-          readOnly: true
         - name: state
           mountPath: /state
       - name: hash-mqtt-passwords

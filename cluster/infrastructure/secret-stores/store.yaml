@@ -75,6 +75,7 @@ spec:
     - sroster
     - argo
     - flux-system
+    - home-automation
   provider:
     kubernetes:
       remoteNamespace: tofu-system

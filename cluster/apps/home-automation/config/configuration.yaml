@@ -15,5 +15,8 @@ recorder:
 prometheus:
   requires_auth: true
 automation: !include automations.yaml
+automation managed: !include_dir_merge_list managed-automations
 script: !include scripts.yaml
 scene: !include scenes.yaml
+frontend:
+  themes: !include_dir_merge_named themes

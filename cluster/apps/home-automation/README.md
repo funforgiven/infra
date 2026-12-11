@@ -11,5 +11,5 @@ and a dedicated HTTP-only MetalLB LoadBalancer Service on the services VLAN.
 - **IoT path**: Static macvlan interface (`net1`) on the IoT VLAN with a pod-scoped nftables firewall (`config/iot-firewall.nft`) restricting outbound/inbound device access.
 - **Zigbee2MQTT**: Connects to a network Zigbee coordinator (`config/radios.env`) over TCP and publishes via local Mosquitto (`127.0.0.1:1883`). Frontend is served at `/zigbee2mqtt/`.
 - **Thread / Matter**: Optional OTBR StatefulSet (`thread.yaml`) attaching an Ethernet RCP coordinator (`config/thread.env`).
-- **HVAC OAuth helper**: Custom OAuth callback extension (`scripts/onecta-application-credentials.py`) using `HOME_EXTERNAL_URL`.
+- **Baked OCI image**: `image/Dockerfile` (built via Argo `WorkflowTemplate/home-assistant-build` into Harbor `homelab/home-assistant` and digest-pinned by Flux Image Automation) bakes pinned `homeconnect_ws` + `homeconnect-websocket`, `daikin_onecta` with `image/onecta-application-credentials.py` (`HOME_EXTERNAL_URL`), and Lovelace frontend JS assets so pod startup runs 100% offline.
 - **Private overlay**: Credentials (`credentials.sops.yaml`), personal dashboards, room layouts, and device-specific automations live in `infra-private/cluster/apps/home-automation/`.
