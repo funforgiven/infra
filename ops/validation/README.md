@@ -37,7 +37,7 @@ derived offline charts, without decrypted values or rendered Secrets.
 | `kube-system/cilium` | `sha256:a7c12d330dd96bfcda3bf057b24be8f36566c34868265f930f776dff6f42d838` | `b2afd87b7f75f875f92a14559f14f59b7babbb479d968e3fd625a20bf30ec20e` |
 | `identity/zitadel` | `b05bb603b2ffd0b3284a4b37bad613871bfed94a` | `40b605788f0edf39e987d8328314a697c1bb7449b5f113ae94df4d7f6e3f1c14` |
 | `netbird-routing/netbird-operator` | `41d995671f55d790a4f4e1c37da8c9e41a36abee` | `a7e1523a5ad37f6383afbb8b3edc2b63dacd16e21e25810f8f4d2a4d8388dbbe` |
-| `cert-manager/cert-manager` | `sha256:15c0b46d9006ce8eb9ff14d1bf54d1bbfcc587bb9e24cd9fe186fb8fec56af1f` | `c27101f3f3e2349fb4a9e704316105bf7b52ad73b8c8257d3498ef7f2f6a4adc` |
+| `cert-manager/cert-manager` | `sha256:ab80a572c7c1ee61b7a4bae5612cec82c054aff1c9992f3a306056900a693da7` | `9d3f40c2cb8af416ce5c0aa225d38d53dde106ad9a1ab41f0563f13ec65f8936` |
 | `envoy-gateway-system/envoy-gateway` | `sha256:cfb34ff4266c87a394cd6be5c13607a2dd47083aef771368302eaeaa99c4a0a9` | `4bb4e46f4d13d234b0ce785bee691c821b39ebd6884d80bdd69205bea9939d71` |
 | `cnpg-system/barman-cloud` | `b111f4a8eddc6c66bd61524e3bf0ec06387b78ab` | `4288c4fd3dab2776164591c2983424e9050373b37fb18ad97be83dd86a23852b` |
 | `cnpg-system/cloudnative-pg` | `d1b5ad60cee2d9432a9cc05627b42a8d8dc7bbae` | `3018d417ca9ed4a55ac703cafcad5eb220e014b33ab6e11a9403301172912227` |

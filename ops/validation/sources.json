@@ -52,8 +52,8 @@
     },
     "cert-manager/cert-manager": {
       "url": "oci://quay.io/jetstack/charts/cert-manager",
-      "ref": "sha256:15c0b46d9006ce8eb9ff14d1bf54d1bbfcc587bb9e24cd9fe186fb8fec56af1f",
-      "archiveSHA256": "c27101f3f3e2349fb4a9e704316105bf7b52ad73b8c8257d3498ef7f2f6a4adc"
+      "ref": "sha256:ab80a572c7c1ee61b7a4bae5612cec82c054aff1c9992f3a306056900a693da7",
+      "archiveSHA256": "9d3f40c2cb8af416ce5c0aa225d38d53dde106ad9a1ab41f0563f13ec65f8936"
     },
     "envoy-gateway-system/envoy-gateway": {
       "url": "oci://docker.io/envoyproxy/gateway-helm",
