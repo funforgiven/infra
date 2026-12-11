@@ -352,6 +352,13 @@ in
       trusted-public-keys = [ homelab.atticPublicKey ];
     })
   ];
+  environment.etc."homelab-gitops" = {
+    mode = "0444";
+    text = ''
+      managed-by=comin
+      operation=boot
+    '';
+  };
   environment.etc."comin/known_hosts" = lib.mkIf (homelab.cominRepoUrl != null) {
     mode = "0444";
     text = ''
