@@ -380,10 +380,10 @@ in
     postDeploymentCommand = pkgs.writeShellScript "comin-reboot-sentinel" ''
       set -euo pipefail
       if [ "''${COMIN_STATUS:-}" = "done" ]; then
-        current=$(${pkgs.coreutils}/bin/readlink -f /run/current-system || true)
-        next=$(${pkgs.coreutils}/bin/readlink -f /nix/var/nix/profiles/system || true)
-        if [ -n "$current" ] && [ -n "$next" ] && [ "$current" != "$next" ]; then
-          printf '%s\n' "$next" > /var/run/reboot-required
+        booted=$(${pkgs.coreutils}/bin/readlink -f /run/booted-system || true)
+        staged=$(${pkgs.coreutils}/bin/readlink -f /nix/var/nix/profiles/system-profiles/comin 2>/dev/null || ${pkgs.coreutils}/bin/readlink -f /nix/var/nix/profiles/system || true)
+        if [ -n "$booted" ] && [ -n "$staged" ] && [ "$booted" != "$staged" ]; then
+          printf '%s\n' "$staged" > /var/run/reboot-required
         fi
       fi
     '';
