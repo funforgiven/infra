@@ -32,6 +32,8 @@ spec:
       - ${CLUSTER_CEPH_CIDR}
     connections:
       requireMsgr2: true
+      encryption:
+        enabled: true
   resources:
     mon:
       requests:

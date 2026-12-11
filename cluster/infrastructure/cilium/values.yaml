@@ -3,7 +3,14 @@ k8sServiceHost: ${CLUSTER_API_VIP}
 k8sServicePort: '6443'
 routingMode: tunnel
 tunnelProtocol: vxlan
-MTU: 1450
+MTU: 1380
+encryption:
+  enabled: true
+  type: ipsec
+  ipsec:
+    secretName: cilium-ipsec-keys
+    keyWatcher: true
+    keyRotationDuration: 5m
 devices:
 - bond0.${CLUSTER_MGMT_VLAN}
 - bond0.${CLUSTER_SERVICES_VLAN}

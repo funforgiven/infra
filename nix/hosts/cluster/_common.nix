@@ -93,6 +93,10 @@ in
       "rbd"
       "ceph"
       "tun"
+      "xfrm_user"
+      "esp4"
+      "gcm"
+      "seqiv"
       "kvm_${host.cpu}"
     ];
     kernelParams = [
@@ -152,8 +156,17 @@ in
         };
       };
       # Secondary IoT has no host identity; only macvlan pods use this LAN.
-      extraCommands = "iptables -I INPUT -i iot0 -j DROP\nip6tables -I INPUT -i iot0 -j DROP";
-      extraStopCommands = "iptables -D INPUT -i iot0 -j DROP || true\nip6tables -D INPUT -i iot0 -j DROP || true";
+      # Permit IPsec ESP (protocol 50) on management VLAN for Cilium transparent encryption.
+      extraCommands = ''
+        iptables -I INPUT -i iot0 -j DROP
+        ip6tables -I INPUT -i iot0 -j DROP
+        iptables -A nixos-fw -i ${mgmtVlanIf} -p esp -j nixos-fw-accept
+      '';
+      extraStopCommands = ''
+        iptables -D INPUT -i iot0 -j DROP || true
+        ip6tables -D INPUT -i iot0 -j DROP || true
+        iptables -D nixos-fw -i ${mgmtVlanIf} -p esp -j nixos-fw-accept || true
+      '';
     };
   };
   services.resolved.enable = true;
