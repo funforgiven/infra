@@ -40,7 +40,7 @@ data:
     SIG="$(printf '%s.%s' "$HEADER" "$CLAIMS" | openssl dgst -binary -sha256 -sign "$PEM_FILE" | b64url)"
     JWT="${HEADER}.${CLAIMS}.${SIG}"
 
-    ACCESS_TOKEN="$(curl -fsS --max-time 15 -X POST https://oauth2.googleapis.com/token \
+    ACCESS_TOKEN="$(curl -fsS --proto =https --tlsv1.3 --curves X25519MLKEM768 --max-time 15 -X POST https://oauth2.googleapis.com/token \
       --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer" \
       --data-urlencode "assertion=${JWT}" \
       | jq -r '.access_token')"
@@ -60,7 +60,7 @@ data:
       }]
     }')"
 
-    curl -fsS --max-time 15 -X POST \
+    curl -fsS --proto =https --tlsv1.3 --curves X25519MLKEM768 --max-time 15 -X POST \
       -H "Authorization: Bearer ${ACCESS_TOKEN}" \
       -H "Content-Type: application/json" \
       -d "$PAYLOAD" \

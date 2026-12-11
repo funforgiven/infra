@@ -15,8 +15,7 @@ class RecipientPolicyError(Exception):
 
 DATA_REGEX = "^(data|stringData)$"
 HOST_RUNTIME_MANIFESTS = {
-    f"secrets/homelab/host-runtime/{name}.sops.yaml"
-    for name in ("backups", "generated", "unifi")
+    "secrets/homelab/host-runtime/unifi.sops.yaml",
 }
 FIELD_SELECTORS = (
     "encrypted_regex", "unencrypted_regex", "encrypted_suffix", "unencrypted_suffix",

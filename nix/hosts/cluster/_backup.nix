@@ -82,7 +82,7 @@ in
         -C /var/lib/rancher/k3s/server/db/snapshots/ "''${latest##*/}" \
         -C /var/lib/rancher/k3s/server token tls cred \
         -C /var/lib/sops-nix age-pq.txt \
-        -C /etc/ssh ssh_host_ed25519_key ssh_host_mldsa44_ed25519_key \
+        -C /etc/ssh ssh_host_mldsa44_ed25519_key \
         | ${pkgs.age}/bin/age ${recoveryRecipientFlag} > "$stage/recovery.tar.age.new"
       ${pkgs.coreutils}/bin/mv "$stage/recovery.tar.age.new" "$stage/recovery.tar.age"
     '';

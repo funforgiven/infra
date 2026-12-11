@@ -4,6 +4,10 @@ metadata:
   name: harbor-edge
 spec:
   secretName: harbor-edge-tls
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
   issuerRef:
     kind: ClusterIssuer
     name: letsencrypt-cloudflare

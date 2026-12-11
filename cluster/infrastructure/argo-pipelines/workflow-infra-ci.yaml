@@ -53,7 +53,7 @@ spec:
         max-jobs = auto
         EOF
 
-        export GIT_SSH_COMMAND="ssh -i /etc/argo-git/identity -o UserKnownHostsFile=/etc/argo-git/known_hosts -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
+        export GIT_SSH_COMMAND="ssh -i /etc/argo-git/identity -o KexAlgorithms=mlkem768x25519-sha256 -o UserKnownHostsFile=/etc/argo-git/known_hosts -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
         git clone --depth 20 "git@github.com:${GITHUB_OWNER}/infra-private.git" /work/repo
         cd /work/repo
 

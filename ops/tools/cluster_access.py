@@ -49,19 +49,19 @@ def read_admin_config():
         if len(fields) >= 3 and fields[1] == "ssh-mldsa44-ed25519":
             hybrid_hosts.update(fields[0].split(","))
     for index, server in enumerate(SERVERS):
-        hybrid = server in hybrid_hosts
-        identity = "/run/secrets/cluster-admin-ssh" if hybrid else "/run/secrets/github-ssh-key"
+        identity = "/run/secrets/cluster-admin-ssh"
         known_hosts = "/etc/ssh/ssh_known_hosts"
-        if not hybrid:
+        if server not in hybrid_hosts:
             staged = handover_identity(server)
-            if staged:
-                identity, known_hosts = map(str, staged)
-                hybrid = True
-        signature = "ssh-mldsa44-ed25519" if hybrid else "ssh-ed25519"
+            if not staged:
+                if index == len(SERVERS) - 1:
+                    raise RuntimeError(f"No pinned ssh-mldsa44-ed25519 host key for {server}")
+                continue
+            identity, known_hosts = map(str, staged)
         command = ["ssh", "-F", "/dev/null", "-i", identity,
                    "-o", "KexAlgorithms=mlkem768x25519-sha256",
-                   "-o", "HostKeyAlgorithms=" + signature,
-                   "-o", "PubkeyAcceptedAlgorithms=" + signature,
+                   "-o", "HostKeyAlgorithms=ssh-mldsa44-ed25519",
+                   "-o", "PubkeyAcceptedAlgorithms=ssh-mldsa44-ed25519",
                    "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none",
                    "-o", "UserKnownHostsFile=/dev/null", "-o", "GlobalKnownHostsFile=" + known_hosts,
                    "-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",

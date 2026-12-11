@@ -318,12 +318,6 @@ in
     };
     secrets = {
       k3s-token.key = "k3s_token";
-      ssh-host-key = {
-        sopsFile = nodeSecrets;
-        key = "ssh_host_ed25519_key";
-        path = "/etc/ssh/ssh_host_ed25519_key";
-        mode = "0600";
-      };
       ssh-host-key-pq = {
         sopsFile = nodeSecrets;
         key = "ssh_host_mldsa44_ed25519_key";
@@ -410,10 +404,6 @@ in
   };
   services.openssh = {
     hostKeys = [
-      {
-        path = "/etc/ssh/ssh_host_ed25519_key";
-        type = "ed25519";
-      }
       {
         path = "/etc/ssh/ssh_host_mldsa44_ed25519_key";
         type = "mldsa44-ed25519";

@@ -11,6 +11,7 @@
 /.codex-doc-cache/
 /.direnv/
 /.envrc
+/.local/
 /.pre-commit-config.yaml
 /cluster/**/*.agekey
 /cluster/**/admin.conf

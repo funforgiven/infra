@@ -61,7 +61,7 @@ server {
     server_name unifi-origin.internal;
     ssl_certificate /run/unifi-secrets/tls/tls.crt;
     ssl_certificate_key /run/unifi-secrets/tls/tls.key;
-    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_protocols TLSv1.3;
     client_max_body_size 1g;
     # Log status/latency at the existing Envoy gateway, without credential URLs.
     access_log off;

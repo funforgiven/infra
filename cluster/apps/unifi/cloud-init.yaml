@@ -122,7 +122,7 @@ stringData:
     n \\\n    \\   '' close;\\n}\\nserver {\\n    listen 8443 ssl;\\n    server_name\
     \ unifi-origin.internal;\\n\\\n    \\    ssl_certificate /run/unifi-secrets/tls/tls.crt;\\\
     n    ssl_certificate_key\\\n    \\ /run/unifi-secrets/tls/tls.key;\\n    ssl_protocols\
-    \ TLSv1.2 TLSv1.3;\\n    client_max_body_size\\\n    \\ 1g;\\n    # Log status/latency\
+    \ TLSv1.3;\\n    client_max_body_size\\\n    \\ 1g;\\n    # Log status/latency\
     \ at the existing Envoy gateway, without credential\\\n    \\ URLs.\\n    access_log\
     \ off;\\n    location / {\\n        proxy_pass https://127.0.0.1:11443;\\n\\\n\
     \    \\        proxy_ssl_verify off;\\n        proxy_http_version 1.1;\\n    \

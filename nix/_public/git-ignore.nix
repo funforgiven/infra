@@ -15,6 +15,7 @@ in
       "/.claude/worktrees/"
       "/.codex-doc-cache/"
       "/.direnv/"
+      "/.local/"
       "/.pre-commit-config.yaml"
       ".env"
       ".env.*"

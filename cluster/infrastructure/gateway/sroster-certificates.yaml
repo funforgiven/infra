@@ -5,6 +5,10 @@ metadata:
   namespace: services-network
 spec:
   secretName: sroster-public-tls
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
   issuerRef:
     group: cert-manager.io
     kind: ClusterIssuer
@@ -19,6 +23,10 @@ metadata:
   namespace: services-network
 spec:
   secretName: sroster-publisher-tls
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
   issuerRef:
     group: cert-manager.io
     kind: ClusterIssuer
