@@ -188,3 +188,11 @@ metadata:
     pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/enforce-version: v1.35
     gateway.homelab.internal/management: allowed
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kured
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: v1.35

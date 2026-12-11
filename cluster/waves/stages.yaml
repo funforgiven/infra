@@ -487,3 +487,16 @@ spec:
   - name: tofu-reconcilers
   - name: harbor
   - name: attic
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kured
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/infrastructure/kured
+  wait: true
+  dependsOn:
+  - name: observability

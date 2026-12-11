@@ -9,6 +9,13 @@
   };
 
   inputs = {
+    comin = {
+      url = "github:nlewo/comin";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        treefmt-nix.follows = "treefmt-nix";
+      };
+    };
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";

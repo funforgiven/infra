@@ -20,6 +20,7 @@ in
 
   nixos.modules.homelab-cluster-host.imports = [
     inputs.disko.nixosModules.disko
+    inputs.comin.nixosModules.comin
     (
       {
         config,

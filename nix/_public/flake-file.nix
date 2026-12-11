@@ -64,6 +64,14 @@
         inputs.nixpkgs.follows = "nixpkgs";
       };
 
+      comin = {
+        url = "github:nlewo/comin";
+        inputs = {
+          nixpkgs.follows = "nixpkgs";
+          treefmt-nix.follows = "treefmt-nix";
+        };
+      };
+
       nixos-anywhere = {
         url = "git+https://github.com/nix-community/nixos-anywhere.git?rev=bad98b0685cf47eaeadcaf6787da8b51cf025693&shallow=1";
         inputs.disko.follows = "disko";

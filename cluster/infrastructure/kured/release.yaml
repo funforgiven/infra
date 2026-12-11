@@ -1,0 +1,86 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: kured-chart
+  namespace: kured
+spec:
+  interval: 24h
+  url: oci://ghcr.io/kubereboot/charts/kured
+  ref:
+    digest: sha256:4a8b7ae11cb1b1f847b0dba298bec32a044d91a02343e2ab4294a53100c57336
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kured
+  namespace: kured
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: kured
+  chartRef:
+    kind: OCIRepository
+    name: kured-chart
+  driftDetection:
+    mode: enabled
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    image:
+      repository: ghcr.io/kubereboot/kured
+      tag: 1.23.0@sha256:8dfd3c2e889337595731d801afc5c031b545876a29427897b3f711d2983f30c4
+    configuration:
+      useRebootSentinelHostPath: true
+      rebootSentinel: /var/run/reboot-required
+      rebootMethod: signal
+      rebootSignal: 39
+      startTime: '00:00'
+      endTime: '23:59'
+      timeZone: ${CLUSTER_TIMEZONE}
+      period: 5m
+      concurrency: 1
+      annotateNodes: true
+      drainGracePeriod: 120
+      drainTimeout: 10m
+      skipWaitForDeleteTimeout: 60s
+      lockReleaseDelay: 2m
+      prometheusUrl: http://kube-prometheus-stack-prometheus.services-observability.svc.cluster.local:9090
+      alertFiringOnly: true
+      alertFilterMatchOnly: true
+      alertFilterRegexp: '^(Ceph.*|KubeNodeNotReady|KubeNodeUnreachable|KubeletInstanceUnreachable|etcd.*|KubeAPIDown|KubeControllerManagerDown|KubeSchedulerDown)$'
+    containerSecurityContext:
+      privileged: false
+      readOnlyRootFilesystem: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        add:
+        - CAP_KILL
+        drop:
+        - ALL
+    tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+    - key: node-role.kubernetes.io/master
+      operator: Exists
+      effect: NoSchedule
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+    service:
+      create: true
+      port: 8080
+    metrics:
+      create: true
+      interval: 60s

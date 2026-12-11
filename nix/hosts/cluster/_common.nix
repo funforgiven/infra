@@ -335,7 +335,64 @@ in
         key = "console_password_hash";
         neededForUsers = true;
       };
+      comin-git-ssh-key = lib.mkIf (homelab.cominRepoUrl != null) {
+        key = "comin_git_ssh_key";
+        mode = "0400";
+      };
     };
+  };
+  nix.settings = lib.mkMerge [
+    {
+      connect-timeout = 5;
+      fallback = true;
+      accept-flake-config = true;
+    }
+    (lib.mkIf (homelab.atticPublicKey != null) {
+      substituters = lib.mkBefore [ "https://attic.cloud.${homelab.domain}/homelab" ];
+      trusted-public-keys = [ homelab.atticPublicKey ];
+    })
+  ];
+  environment.etc."comin/known_hosts" = lib.mkIf (homelab.cominRepoUrl != null) {
+    mode = "0444";
+    text = ''
+      github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+    '';
+  };
+  services.comin = lib.mkIf (hasSecrets && homelab.cominRepoUrl != null) {
+    enable = true;
+    hostname = name;
+    remotes = [
+      {
+        name = "origin";
+        url = homelab.cominRepoUrl;
+        auth = {
+          ssh_deploy_key_path = config.sops.secrets.comin-git-ssh-key.path;
+          ssh_known_hosts_path = "/etc/comin/known_hosts";
+        };
+        branches.main = {
+          name = "main";
+          operation = "boot";
+        };
+        poller.period = 60;
+      }
+    ];
+    postDeploymentCommand = pkgs.writeShellScript "comin-reboot-sentinel" ''
+      set -euo pipefail
+      if [ "''${COMIN_STATUS:-}" = "done" ]; then
+        current=$(${pkgs.coreutils}/bin/readlink -f /run/current-system || true)
+        next=$(${pkgs.coreutils}/bin/readlink -f /nix/var/nix/profiles/system || true)
+        if [ -n "$current" ] && [ -n "$next" ] && [ "$current" != "$next" ]; then
+          printf '%s\n' "$next" > /var/run/reboot-required
+        fi
+      fi
+    '';
+  };
+  systemd.services.comin = lib.mkIf (hasSecrets && homelab.cominRepoUrl != null) {
+    after = [
+      "sops-install-secrets.service"
+      "network-online.target"
+    ];
+    requires = [ "sops-install-secrets.service" ];
   };
   users.users.root = {
     hashedPasswordFile = lib.mkIf hasSecrets config.sops.secrets.console-password-hash.path;

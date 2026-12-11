@@ -98,6 +98,18 @@
         description = "Authorized operator SSH public keys installed on cluster hosts.";
       };
 
+      atticPublicKey = lib.mkOption {
+        type = lib.types.nullOr lib.types.singleLineStr;
+        default = null;
+        description = "Optional public signing key for the in-cluster Attic binary cache (homelab:<base64>).";
+      };
+
+      cominRepoUrl = lib.mkOption {
+        type = lib.types.nullOr lib.types.singleLineStr;
+        default = null;
+        description = "Optional SSH Git URL pulled by Comin in boot-only mode on cluster hosts.";
+      };
+
       mkClusterDisko = lib.mkOption {
         type = lib.types.functionTo lib.types.raw;
         readOnly = true;
