@@ -1,0 +1,59 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: unifi-selfsigned
+  namespace: unifi
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: unifi-origin-ca
+  namespace: unifi
+spec:
+  isCA: true
+  commonName: Homelab UniFi origin CA
+  secretName: unifi-origin-ca
+  duration: 87600h
+  renewBefore: 8760h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: unifi-selfsigned
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: unifi-origin-ca
+  namespace: unifi
+spec:
+  ca:
+    secretName: unifi-origin-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: unifi-origin-tls
+  namespace: unifi
+spec:
+  commonName: unifi-origin.internal
+  dnsNames:
+  - unifi-origin.internal
+  secretName: unifi-origin-tls
+  duration: 2160h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  usages:
+  - digital signature
+  - key encipherment
+  - server auth
+  issuerRef:
+    name: unifi-origin-ca
+    kind: Issuer
+    group: cert-manager.io

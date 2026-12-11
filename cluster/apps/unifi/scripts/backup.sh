@@ -1,22 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
-readonly bootstrap=/var/lib/backup-bootstrap
+readonly r2_secrets=/run/unifi-secrets/r2-backup
+readonly runtime_secrets=/run/unifi-secrets/runtime
 readonly staging=/var/lib/unifi-backup
 readonly metrics=/var/lib/prometheus/node-exporter
-for file in repository password environment; do
-  test -s "$bootstrap/$file"
+for file in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION R2_ENDPOINT R2_BUCKET; do
+  test -s "$r2_secrets/$file"
 done
+test -s "$runtime_secrets/restic-password"
 install -d -m 0700 "$staging"
 exec 9>/run/lock/unifi-backup.lock
 flock -n 9
-export RESTIC_REPOSITORY_FILE="$bootstrap/repository"
-export RESTIC_PASSWORD_FILE="$bootstrap/password"
-set -a
-# This root-owned file is delivered by enroll-service-host-secrets.
-# shellcheck disable=SC1091
-source "$bootstrap/environment"
-set +a
+AWS_ACCESS_KEY_ID=$(tr -d '\r\n' < "$r2_secrets/AWS_ACCESS_KEY_ID")
+AWS_SECRET_ACCESS_KEY=$(tr -d '\r\n' < "$r2_secrets/AWS_SECRET_ACCESS_KEY")
+AWS_DEFAULT_REGION=$(tr -d '\r\n' < "$r2_secrets/AWS_DEFAULT_REGION")
+r2_endpoint=$(tr -d '\r\n' < "$r2_secrets/R2_ENDPOINT")
+r2_bucket=$(tr -d '\r\n' < "$r2_secrets/R2_BUCKET")
+export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
+export RESTIC_REPOSITORY="s3:${r2_endpoint%/}/${r2_bucket}/unifi-v1"
+export RESTIC_PASSWORD_FILE="$runtime_secrets/restic-password"
 # Check the repository before interrupting controller management.
 restic cat config >/dev/null
 systemctl is-active --quiet uosserver
@@ -31,7 +34,7 @@ running=$(runuser -u uosserver -- env XDG_RUNTIME_DIR="/run/user/$uid" \
   podman inspect --format '{{.State.Running}}' uosserver)
 test "$running" = false
 tar --numeric-owner --acls --xattrs --sparse -cpf "$staging/controller.tar.new" \
-  -C / home/uosserver var/lib/uosserver var/lib/unifi-proxy \
+  -C / home/uosserver var/lib/uosserver \
   etc/subuid etc/subgid etc/passwd etc/group \
   usr/local/lib/unifi etc/nginx/sites-available/unifi \
   etc/systemd/system/uosserver.service etc/systemd/system/uosserver-updater.service

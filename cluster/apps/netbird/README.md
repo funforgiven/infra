@@ -13,8 +13,8 @@ administration uses GCP IAP and OS Login.
 | NetBird combined server 0.80.0 | Flux | PostgreSQL; cryptographic keys in SOPS |
 | Coturn 4.18.0 STUN workers | Flux DaemonSet | None; STUN only, TURN disabled |
 | PostgreSQL 18, three instances | CloudNativePG | Three `ceph-block` volumes, synchronous replica |
-| PostgreSQL recovery | Barman Cloud plugin | Continuous WAL and daily base backups in B2 |
-| Account settings, disabled default policy, IdP, groups, DNS and HTTPS policy | NetBird OpenTofu | NetBird PostgreSQL |
+| PostgreSQL recovery | Barman Cloud plugin | Continuous WAL and daily base backups in Cloudflare R2 |
+| Account settings, disabled default policy, IdP, groups, DNS and HTTPS policy | NetBird OpenTofu (`tofu-controller`) | NetBird PostgreSQL |
 | Network and routing peers | NetBird Kubernetes operator 0.8.0 | Reconciled Kubernetes resources and NetBird API |
 | Private service gateway and application routes | Flux | Kubernetes configuration |
 
@@ -69,15 +69,11 @@ Its ingress NetworkPolicy accepts HTTPS only from the labeled NetBird routing
 pods in `netbird-routing`. Application login is still required. The LAN
 gateway's IP restrictions are unchanged.
 
-`render_routes.py` derives the selected application routes, preserving request
-rules, header filtering, authentication backends and unconditional path denials.
-It substitutes the NetBird gateway's admission boundary for LAN IP
-checks, and fails closed when a new authorization condition needs review. Run:
-
-```sh
-python cluster/apps/netbird/scripts/render_routes.py
-python -m unittest discover -s cluster/apps/netbird/tests -v
-```
+[`access/routes.yaml`](./access/routes.yaml) declares the explicit `HTTPRoute`
+entries bound to the `netbird-services` ClusterIP gateway, preserving request
+rules, header filtering, authentication backends, and timeouts without widening
+the LAN gateway's `SecurityPolicy` CIDR rules. Any new route added to the
+NetBird gateway must be reviewed explicitly.
 
 Cilium enforces the standard Kubernetes ingress/egress allowlists and default
 deny. Backend gateway selectors keep in-cluster HTTPS working after service
@@ -89,46 +85,16 @@ At home, ordinary LAN access works with NetBird disconnected. An active NetBird
 client uses the local routing peers when connectivity permits; no dependency
 on cached tunnels is assumed during an outage.
 
-## Enrollment
+## Credential rotation
 
-Run commands from the repository root with the personal age identity available.
-`nix run .#matrix-access -- cluster -- COMMAND` runs a command with the cluster
-kubeconfig; its kubeconfig lives only in memory.
-
-1. Run `nix run .#netbird-admin -- prepare`. This creates SOPS-encrypted runtime
-   keys and a local bootstrap credential, keeping existing keys on rerun.
-2. Run `nix run .#render-cluster-credentials`. It writes `server/backup.sops.yaml`
-   from the same B2 writer as Velero (region from
-   `ops/contracts/backup-destination.yaml`), used only inside
-   its `services/kubernetes/` prefix.
-   NetBird uses the auxiliary `plugins/netbird/postgresql/` child prefix accepted
-   by Velero's storage layout; an arbitrary top-level child makes Velero reject
-   the entire backup location. It does not use AWS mail credentials.
-3. Reconcile the identity provider, controllers, database and server. Verify
-   PostgreSQL and the first Barman backup before enrolling devices. Write the
-   NetBird OIDC client into `secrets/homelab/netbird-policy/identity.sops.yaml`
-   with `render-cluster-credentials --identity-outputs-stdin` (see the
-   [credentials README](../../../ops/contracts/README.md)).
-4. Run `nix run .#matrix-access -- cluster -- kubectl -n netbird port-forward service/netbird-server 18080:8080`.
-   In another terminal, run `nix run .#netbird-admin -- bootstrap`. It binds the
-   bootstrap account to `netbird.selfhosted` before enabling SSO, closes the
-   default mesh policy and saves distinct automation tokens as ciphertext in
-   `netbird-policy/credentials.sops.yaml` and `operator/token.sops.yaml`.
-5. Apply the NetBird OpenTofu policy, then reconcile the operator and access
-   Kustomizations.
-6. Verify client enrollment, permitted HTTPS, denied lateral/management access,
-   private API denial from outside, and router recovery access. Run
-   `netbird-admin close-bootstrap` after ZITADEL login is verified, then commit
-   and reconcile the closed bootstrap configuration.
-
-Bootstrap binds `netbird.selfhosted` before enabling SSO and refuses multiple
-accounts; an account split cannot be fixed by changing peer expiry.
-
-Automation PATs expire after 365 days. Before expiry, run
-`nix run .#netbird-admin -- rotate-credentials`, commit the resulting SOPS files
-and operator rollout annotation, and verify reconciliation before revoking the
-old tokens. Device keys and addresses are managed by NetBird; they do not
-require individual RouterOS peer edits.
+Automation PATs (`tofu-netbird` in `tofu-system/netbird-policy-credentials` and
+`kubernetes-netbird` in `netbird-routing/netbird-operator-token`) expire after
+365 days; `NetBirdAutomationCredentialExpiring` fires 30 days before expiry.
+Rotate by creating a new PAT via the NetBird API (`POST /api/users/<id>/tokens`),
+updating the SOPS-encrypted Secret with `nix run .#sops`, bumping the expiry
+timestamp in `server/credentials-monitoring.yaml`, verifying reconciliation, and
+revoking the old token. Device keys and addresses are managed by NetBird; they
+do not require individual RouterOS peer edits.
 
 Personal SSO peers have no periodic login or inactivity expiry. A signed-in
 device stays enrolled until removed or its access is revoked.
@@ -204,10 +170,9 @@ available outside the homelab; simultaneous clients should have their
 own peers. The administrator peer is labelled `workstation`, but the
 label alone does not identify the physical device holding its private key.
 
-NetBird database recovery uses the Barman archive at
-`s3://<b2-bucket>/services/kubernetes/plugins/netbird/postgresql/` with the
+NetBird database recovery uses the Barman archive in Cloudflare R2 with the
 SOPS-encrypted database password, store encryption key, cookie key and relay
-secret from this repository. Restore to an isolated CloudNativePG cluster
+secret from `infra-private`. Restore to an isolated CloudNativePG cluster
 first, using a different destination prefix for its own WAL archive. Inspect
 accounts, groups and the disabled default policy before switching the server
 to that database. Never point a restore-test cluster's WAL writer at
@@ -216,7 +181,7 @@ the production archive.
 Run the repeatable backup and isolated restore check from the repository root:
 
 ```sh
-nix run .#matrix-access -- cluster -- nix run .#netbird-admin -- restore-check
+nix run .#cluster-access -- cluster -- python3 cluster/apps/netbird/scripts/restore_check.py
 ```
 
 It creates a fresh base backup, waits for its final WAL segment to be archived,
@@ -225,9 +190,9 @@ identity connector and signing-key state, checks the event schema, and verifies
 that the default mesh policy is disabled. It removes its namespace and volume
 afterwards. The restored cluster has no WAL writer or application ingress.
 Production PostgreSQL switches WAL at least every 60 seconds when active;
-successful archival still depends on connectivity to Backblaze.
+successful archival still depends on connectivity to Cloudflare R2.
 
-Public SMTP and JMAP terminate in AWS and do not depend on this control plane.
+Public SMTP and JMAP run independently on GCP and do not depend on this control plane.
 An outage can interrupt new VPN logins, reconnections and service-panel access.
 The native MikroTik tunnel is the supported recovery route.
 

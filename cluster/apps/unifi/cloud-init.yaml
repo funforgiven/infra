@@ -7,335 +7,252 @@ metadata:
     kustomize.toolkit.fluxcd.io/substitute: disabled
 type: Opaque
 stringData:
-  userdata: |
-    #cloud-config
-    hostname: unifi
-    manage_etc_hosts: true
-    ssh_pwauth: false
-    ssh_deletekeys: false
-    disable_root: true
-    users:
-    - name: ubuntu
-      groups:
-      - sudo
-      - adm
-      shell: /bin/bash
-      lock_passwd: true
-      sudo:
-      - ALL=(ALL) NOPASSWD:ALL
-    write_files:
-    - path: /usr/local/lib/unifi/admin-ssh.pub
-      permissions: '0644'
-      content: |
-        ssh-mldsa44-ed25519 AAAAE3NzaC1tbGRzYTQ0LWVkMjU1MTkExamplePlaceholderKey unifi-admin-example
-    - path: /usr/local/lib/unifi/build-admin-ssh-native.sh
-      permissions: '0755'
-      content: |
-        #!/usr/bin/env bash
-        set -euo pipefail
-        digest=a9dc9565dffe8640f64d863cd29a32bc4a3dbdec0566a7fc44c5d6ee767d5f39
-        archive=$(realpath "$1")
-        output=$(realpath "$2")
-        printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
-        work=$(mktemp -d)
-        trap 'rm -rf -- "$work"' EXIT
-        cd "$work"
-        tar -xzf "$archive"
-        cd openssh-10.6p1
-        ./configure --prefix=/opt/infra-openssh/10.6p1 --sysconfdir=/etc/ssh \
-          --with-pam --with-selinux --with-privsep-user=sshd \
-          --with-privsep-path=/run/infra-sshd-pq-empty --with-pid-dir=/run
-        make -j3 sshd sshd-auth sshd-session ssh-keygen
-        root=$work/package/opt/infra-openssh/10.6p1
-        install -Dm0755 -s sshd "$root/sbin/sshd"
-        install -Dm0755 -s ssh-keygen "$root/bin/ssh-keygen"
-        install -Dm0755 -s sshd-auth "$root/libexec/sshd-auth"
-        install -Dm0755 -s sshd-session "$root/libexec/sshd-session"
-        install -Dm0644 LICENCE "$root/share/LICENCE"
-        "$root/sbin/sshd" -V
-        tar --sort=name --owner=0 --group=0 --mtime=@0 -C "$work/package" -czf "$output/openssh-10.6p1-noble-amd64.tar.gz" opt/infra-openssh/10.6p1
-    - path: /usr/local/lib/unifi/install-admin-ssh.sh
-      permissions: '0755'
-      content: |
-        #!/usr/bin/env bash
-        set -euo pipefail
-
-        if [[ $# != 3 || $EUID != 0 ]]; then
-          echo "Usage (root): $0 openssh-10.6p1-noble-amd64.tar.gz expected-sha256 operator.pub" >&2
-          exit 2
-        fi
-        archive=$(realpath "$1")
-        [[ $2 =~ ^[0-9a-f]{64}$ ]]
-        printf '%s  %s\n' "$2" "$archive" | sha256sum -c -
-        key=$(realpath "$3")
-        test "$(wc -l < "$key")" -eq 1
-        [[ $(cut -d ' ' -f1 "$key") == ssh-mldsa44-ed25519 ]]
-
-        prefix=/opt/infra-openssh/10.6p1
-        config=/etc/infra-sshd-pq
-        staging=$(mktemp -d)
-        trap 'rm -rf -- "$staging"' EXIT
-        for file in bin/ssh-keygen sbin/sshd libexec/sshd-session libexec/sshd-auth share/LICENCE; do
-          mode=0755
-          [[ $file != share/LICENCE ]] || mode=0644
-          # Extract only regular file contents and install through root-owned paths.
-          tar -xzOf "$archive" "${prefix#/}/$file" > "$staging/file"
-          install -Dm"$mode" "$staging/file" "$prefix/$file.new"
-          mv -fT "$prefix/$file.new" "$prefix/$file"
-        done
-        "$prefix/bin/ssh-keygen" -lf "$key"
-        install -dm0755 "$config" /run/infra-sshd-pq-empty
-        if [[ ! -e $config/host_key ]]; then
-          "$prefix/bin/ssh-keygen" -q -t mldsa44-ed25519 -N '' -C unifi-pq -f "$config/host_key"
-        fi
-        install -m0644 "$key" "$config/authorized_keys.new"
-        mv -fT "$config/authorized_keys.new" "$config/authorized_keys"
-        cat > "$config/sshd_config" <<'SSHD'
-        HostKey /etc/infra-sshd-pq/host_key
-        HostKeyAlgorithms ssh-mldsa44-ed25519
-        PubkeyAcceptedAlgorithms ssh-mldsa44-ed25519
-        KexAlgorithms mlkem768x25519-sha256
-        Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com
-        AuthorizedKeysFile /etc/infra-sshd-pq/authorized_keys
-        AuthenticationMethods publickey
-        PasswordAuthentication no
-        KbdInteractiveAuthentication no
-        PermitRootLogin no
-        AllowUsers ubuntu
-        UsePAM yes
-        PidFile none
-        Subsystem sftp internal-sftp
-        SSHD
-        cat > /etc/systemd/system/infra-sshd-pq@.service <<'UNIT'
-        [Unit]
-        Description=UniFi operator OpenSSH on %I
-        After=network.target
-
-        [Service]
-        Type=simple
-        RuntimeDirectory=infra-sshd-pq-empty
-        RuntimeDirectoryMode=0755
-        RuntimeDirectoryPreserve=yes
-        ExecStartPre=/opt/infra-openssh/10.6p1/sbin/sshd -t -f /etc/infra-sshd-pq/sshd_config -o ListenAddress=%I
-        ExecStart=/opt/infra-openssh/10.6p1/sbin/sshd -D -e -f /etc/infra-sshd-pq/sshd_config -o ListenAddress=%I
-        KillMode=process
-        Restart=on-failure
-        RestartSec=3
-
-        [Install]
-        WantedBy=multi-user.target
-        UNIT
-        "$prefix/sbin/sshd" -t -f "$config/sshd_config" -o ListenAddress=127.0.0.1:22222
-        systemctl daemon-reload
-        systemctl enable 'infra-sshd-pq@127.0.0.1:22222.service'
-        systemctl restart 'infra-sshd-pq@127.0.0.1:22222.service'
-        systemctl is-active 'infra-sshd-pq@127.0.0.1:22222.service'
-        "$prefix/bin/ssh-keygen" -lf "$config/host_key.pub"
-    - path: /usr/local/lib/unifi/bootstrap-admin-ssh.sh
-      permissions: '0755'
-      content: |
-        #!/usr/bin/env bash
-        set -euo pipefail
-
-        # Cloud-init runs this once for a new disk. Existing installations are promoted
-        # from a tested loopback instance with the independent guest agent available.
-        directory=$(dirname "$(realpath "$0")")
-        work=$(mktemp -d)
-        trap 'rm -rf -- "$work"' EXIT
-        upstream=https://cdn.openbsd.org/pub/OpenBSD/OpenSSH
-        name=openssh-10.6p1.tar.gz
-        for file in "portable/$name" "portable/$name.asc" RELEASE_KEY.asc; do
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-            --retry 3 "$upstream/$file" -o "$work/${file##*/}"
-        done
-        install -dm0700 "$work/gnupg"
-        gpg --homedir "$work/gnupg" --batch --import "$work/RELEASE_KEY.asc"
-        gpg --homedir "$work/gnupg" --batch --status-fd 1 --verify "$work/$name.asc" "$work/$name" \
-          > "$work/signature"
-        grep -q '^\[GNUPG:\] VALIDSIG 7168B983815A5EEF59A4ADFD2A3F414E736060BA ' "$work/signature"
-        "$directory/build-admin-ssh-native.sh" "$work/$name" "$work"
-        archive=$work/openssh-10.6p1-noble-amd64.tar.gz
-        read -r checksum _ < <(sha256sum "$archive")
-        "$directory/install-admin-ssh.sh" "$archive" "$checksum" "$directory/admin-ssh.pub"
-        systemctl mask --now ssh.socket ssh.service
-        systemctl enable --now infra-sshd-pq@0.0.0.0:22.service
-    - path: /usr/local/lib/unifi/bootstrap.sh
-      permissions: '0755'
-      content: "#!/usr/bin/env bash\nset -euo pipefail\numask 077\nreadonly source=/usr/local/lib/unifi\n\
-        readarray -t release < <(python3 - <<'PY'\nimport json\nwith open('/usr/local/lib/unifi/inputs.json')\
-        \ as stream:\n    data = json.load(stream)\nprint(data['url'])\nprint(data['sha256'])\n\
-        print(data['version'])\nPY\n)\nif [[ ! -e /var/lib/unifi-bootstrap-version ]];\
-        \ then\n  curl --fail --show-error --silent --location --proto '=https' --tlsv1.2\
-        \ \\\n    \"${release[0]}\" -o /var/tmp/unifi-installer\n  printf '%s  %s\\n'\
-        \ \"${release[1]}\" /var/tmp/unifi-installer | sha256sum --check --status\n  chmod\
-        \ 0700 /var/tmp/unifi-installer\n  /var/tmp/unifi-installer --non-interactive\
-        \ --network-mode pasta --web-port 11443\n  printf '%s\\n' \"${release[2]}\" >\
-        \ /var/lib/unifi-bootstrap-version\n  rm /var/tmp/unifi-installer\nfi\n\"$source/renew-tls.sh\"\
-        \ncat > /etc/nginx/sites-available/unifi <<'NGINX'\nmap $http_upgrade $connection_upgrade\
-        \ {\n    default upgrade;\n    '' close;\n}\nserver {\n    listen 8443 ssl;\n\
-        \    server_name unifi-origin.internal;\n    ssl_certificate /var/lib/unifi-proxy/tls/server.crt;\n\
-        \    ssl_certificate_key /var/lib/unifi-proxy/tls/server.key;\n    ssl_protocols\
-        \ TLSv1.2 TLSv1.3;\n    client_max_body_size 1g;\n    # Log status/latency at\
-        \ the existing Envoy gateway, without credential URLs.\n    access_log off;\n\
-        \    location / {\n        proxy_pass https://127.0.0.1:11443;\n        proxy_ssl_verify\
-        \ off;\n        proxy_http_version 1.1;\n        proxy_set_header Host $host;\n\
-        \        proxy_set_header X-Forwarded-Host $http_host;\n        proxy_set_header\
-        \ X-Forwarded-Proto https;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n\
-        \        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection\
-        \ $connection_upgrade;\n        proxy_read_timeout 3600s;\n        proxy_buffering\
-        \ off;\n    }\n}\nNGINX\nln -sfn /etc/nginx/sites-available/unifi /etc/nginx/sites-enabled/unifi\n\
-        rm -f /etc/nginx/sites-enabled/default\nnginx -t\nsystemctl enable --now nginx\
-        \ qemu-guest-agent\nsystemctl reload nginx\ninstall -d -m 0755 /var/lib/prometheus/node-exporter\n\
-        cat > /etc/default/prometheus-node-exporter <<'NODE'\nARGS=\"--collector.systemd\
-        \ --collector.textfile.directory=/var/lib/prometheus/node-exporter\"\nNODE\nsystemctl\
-        \ restart prometheus-node-exporter\nfor name in backup health renew-tls; do\n\
-        \  cat > \"/etc/systemd/system/unifi-$name.service\" <<UNIT\n[Unit]\nDescription=UniFi\
-        \ $name\nAfter=network-online.target\nWants=network-online.target\n[Service]\n\
-        Type=oneshot\nUMask=0077\nExecStart=$source/$name.sh\nUNIT\n  if [[ \"$name\"\
-        \ == backup ]]; then\n    cat >> /etc/systemd/system/unifi-backup.service <<'UNIT'\n\
-        CacheDirectory=unifi-backup\nCacheDirectoryMode=0700\nEnvironment=RESTIC_CACHE_DIR=/var/cache/unifi-backup\n\
-        UNIT\n  fi\ndone\ncat > /etc/systemd/system/unifi-backup.timer <<'UNIT'\n[Unit]\n\
-        Description=Daily encrypted UniFi controller backup\n[Timer]\nOnCalendar=*-*-*\
-        \ 02:00:00 UTC\nRandomizedDelaySec=30m\nPersistent=true\n[Install]\nWantedBy=timers.target\n\
-        UNIT\ncat > /etc/systemd/system/unifi-health.timer <<'UNIT'\n[Timer]\nOnBootSec=2m\n\
-        OnUnitActiveSec=1m\n[Install]\nWantedBy=timers.target\nUNIT\ncat > /etc/systemd/system/unifi-renew-tls.timer\
-        \ <<'UNIT'\n[Timer]\nOnCalendar=daily\nPersistent=true\n[Install]\nWantedBy=timers.target\n\
-        UNIT\nsystemctl daemon-reload\nsystemctl enable --now unifi-health.timer unifi-renew-tls.timer\
-        \ unifi-backup.timer\n# The only API credential is a local Limited Admin with\
-        \ Network Read Only.\n# A separate enrollment step supplies its root-owned environment\
-        \ file.\ncat > /etc/systemd/system/unifi-poller.service <<'UNIT'\n[Unit]\nDescription=Read-only\
-        \ UniFi AP metrics\nAfter=network-online.target uosserver.service\nWants=network-online.target\n\
-        ConditionPathExists=/var/lib/unifi-poller/environment\n[Service]\nRestart=on-failure\n\
-        RestartSec=15\nExecStart=/usr/bin/podman run --rm --replace --name unifi-poller\
-        \ --network host --user 65534:65534 --cap-drop ALL --read-only --security-opt\
-        \ no-new-privileges --env-file /var/lib/unifi-poller/environment --env UP_INFLUXDB_DISABLE=true\
-        \ --env UP_PROMETHEUS_NAMESPACE=unifi --env UP_UNIFI_DEFAULT_URL=https://127.0.0.1:11443\
-        \ --env UP_UNIFI_DEFAULT_VERIFY_SSL=false --env UP_UNIFI_DEFAULT_SAVE_DPI=false\
-        \ --env UP_UNIFI_DEFAULT_HASH_PII=true --env UP_PROMETHEUS_HTTP_LISTEN=0.0.0.0:9130\
-        \ ghcr.io/unpoller/unpoller:v2.21.0@sha256:a08b532be181256318211b6170691e316d29ac04575bc54d59620189953f03aa\n\
-        ExecStop=/usr/bin/podman stop --time 20 unifi-poller\nTimeoutStartSec=180\nTimeoutStopSec=30\n\
-        [Install]\nWantedBy=multi-user.target\nUNIT\nsystemctl daemon-reload\nsystemctl\
-        \ enable --now unifi-poller.service\n"
-    - path: /usr/local/lib/unifi/backup.sh
-      permissions: '0755'
-      content: "#!/usr/bin/env bash\nset -euo pipefail\numask 077\nreadonly bootstrap=/var/lib/backup-bootstrap\n\
-        readonly staging=/var/lib/unifi-backup\nreadonly metrics=/var/lib/prometheus/node-exporter\n\
-        for file in repository password environment; do\n  test -s \"$bootstrap/$file\"\
-        \ndone\ninstall -d -m 0700 \"$staging\"\nexec 9>/run/lock/unifi-backup.lock\n\
-        flock -n 9\nexport RESTIC_REPOSITORY_FILE=\"$bootstrap/repository\"\nexport RESTIC_PASSWORD_FILE=\"\
-        $bootstrap/password\"\nset -a\n# This root-owned file is delivered by enroll-service-host-secrets.\n\
-        # shellcheck disable=SC1091\nsource \"$bootstrap/environment\"\nset +a\n# Check\
-        \ the repository before interrupting controller management.\nrestic cat config\
-        \ >/dev/null\nsystemctl is-active --quiet uosserver\nresume() {\n  systemctl start\
-        \ uosserver uosserver-updater\n}\ntrap resume EXIT\nsystemctl stop uosserver-updater\
-        \ uosserver\n# The rootless Podman container must be stopped before copying its\
-        \ databases.\nuid=$(id -u uosserver)\nrunning=$(runuser -u uosserver -- env XDG_RUNTIME_DIR=\"\
-        /run/user/$uid\" \\\n  podman inspect --format '{{.State.Running}}' uosserver)\n\
-        test \"$running\" = false\ntar --numeric-owner --acls --xattrs --sparse -cpf \"\
-        $staging/controller.tar.new\" \\\n  -C / home/uosserver var/lib/uosserver var/lib/unifi-proxy\
-        \ \\\n  etc/subuid etc/subgid etc/passwd etc/group \\\n  usr/local/lib/unifi etc/nginx/sites-available/unifi\
-        \ \\\n  etc/systemd/system/uosserver.service etc/systemd/system/uosserver-updater.service\n\
-        mv \"$staging/controller.tar.new\" \"$staging/controller.tar\"\nresume\ntrap -\
-        \ EXIT\nrestic backup --host unifi --tag unifi \"$staging/controller.tar\"\n#\
-        \ Retention failure must also surface as a failed backup unit.\nrestic forget\
-        \ --host unifi --tag unifi --group-by host,tags \\\n  --keep-daily 14 --keep-weekly\
-        \ 8 --keep-monthly 12 --keep-yearly 3 --prune\ninstall -d -m 0755 \"$metrics\"\
-        \nprintf 'unifi_backup_last_success_timestamp_seconds %s\\n' \"$(date +%s)\" >\
-        \ \"$metrics/unifi-backup.prom.new\"\nchmod 0644 \"$metrics/unifi-backup.prom.new\"\
-        \nmv \"$metrics/unifi-backup.prom.new\" \"$metrics/unifi-backup.prom\"\n"
-    - path: /usr/local/lib/unifi/renew-tls.sh
-      permissions: '0755'
-      content: "#!/usr/bin/env bash\nset -euo pipefail\numask 077\nreadonly tls=/var/lib/unifi-proxy/tls\n\
-        install -d -m 0700 \"$tls\"\n# A VM-local CA signs only this origin. Its PUBLIC\
-        \ certificate is enrolled in\n# Git over verified SSH; CA and leaf keys never\
-        \ enter user-data or Terraform.\nif [[ ! -s \"$tls/ca.key\" ]]; then\n  openssl\
-        \ req -x509 -newkey rsa:3072 -nodes -sha256 -days 3650 \\\n    -subj '/CN=Homelab\
-        \ UniFi origin CA' \\\n    -addext 'basicConstraints=critical,CA:TRUE,pathlen:0'\
-        \ \\\n    -addext 'keyUsage=critical,keyCertSign,cRLSign' \\\n    -keyout \"$tls/ca.key\"\
-        \ -out \"$tls/ca.crt\"\nfi\nif [[ -s \"$tls/server.crt\" ]] && openssl x509 -checkend\
-        \ 2592000 -noout -in \"$tls/server.crt\"; then\n  exit 0\nfi\nopenssl req -new\
-        \ -newkey rsa:3072 -nodes -sha256 \\\n  -subj '/CN=unifi-origin.internal' \\\n\
-        \  -keyout \"$tls/server.key.new\" -out \"$tls/server.csr\"\ncat > \"$tls/extensions.cnf\"\
-        \ <<'EXT'\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n\
-        extendedKeyUsage=serverAuth\nsubjectAltName=DNS:unifi-origin.internal\nEXT\nopenssl\
-        \ x509 -req -sha256 -days 90 -in \"$tls/server.csr\" \\\n  -CA \"$tls/ca.crt\"\
-        \ -CAkey \"$tls/ca.key\" -CAcreateserial \\\n  -extfile \"$tls/extensions.cnf\"\
-        \ -out \"$tls/server.crt.new\"\nopenssl verify -CAfile \"$tls/ca.crt\" -verify_hostname\
-        \ unifi-origin.internal \"$tls/server.crt.new\"\nmv \"$tls/server.key.new\" \"\
-        $tls/server.key\"\nmv \"$tls/server.crt.new\" \"$tls/server.crt\"\nif systemctl\
-        \ is-active --quiet nginx; then\n  nginx -t\n  systemctl reload nginx\nfi\n"
-    - path: /usr/local/lib/unifi/health.sh
-      permissions: '0755'
-      content: "#!/usr/bin/env bash\nset -euo pipefail\nreadonly directory=/var/lib/prometheus/node-exporter\n\
-        install -d -m 0755 \"$directory\"\nservice_up=0\nhttps_up=0\nsystemctl is-active\
-        \ --quiet uosserver && service_up=1\n# Only the VM's loopback hop uses UniFi's\
-        \ native self-signed certificate.\n# All network-facing admin traffic uses the\
-        \ verified origin TLS endpoint.\ncurl --insecure --silent --fail --max-time 10\
-        \ --output /dev/null \\\n  https://127.0.0.1:11443/ && https_up=1\nexpiry=$(openssl\
-        \ x509 -enddate -noout -in /var/lib/unifi-proxy/tls/server.crt)\nexpiry=$(date\
-        \ --date=\"${expiry#notAfter=}\" +%s)\n{\n  printf 'unifi_service_up %s\\n' \"\
-        $service_up\"\n  printf 'unifi_https_up %s\\n' \"$https_up\"\n  printf 'unifi_origin_certificate_expiry_timestamp_seconds\
-        \ %s\\n' \"$expiry\"\n  printf 'unifi_health_last_run_timestamp_seconds %s\\n'\
-        \ \"$(date +%s)\"\n} > \"$directory/unifi-health.prom.new\"\nchmod 0644 \"$directory/unifi-health.prom.new\"\
-        \nmv \"$directory/unifi-health.prom.new\" \"$directory/unifi-health.prom\"\n"
-    - path: /usr/local/lib/unifi/inputs.json
-      permissions: '0644'
-      content: "{\n  \"version\": \"5.1.42\",\n  \"url\": \"https://fw-download.ubnt.com/data/unifi-os-server/5172-linux-x64-5.1.42-12e9e3cf-8f8b-4e54-928c-76b80a10c8a4.42-x64\"\
-        ,\n  \"sha256\": \"f6111e9396a42c74016f5dde9b01fbef486a6fe69efe137935e6e38b7c22f94d\"\
-        ,\n  \"release\": \"https://community.ui.com/releases/UniFi-OS-Server-5-1-42/509f4de9-8fe4-4718-abad-1bb6990dedcc\"\
-        \n}\n"
-    - path: /etc/nftables.conf
-      permissions: '0600'
-      content: "#!/usr/sbin/nft -f\nflush ruleset\ntable inet unifi {\n  chain input {\n\
-        \    type filter hook input priority 0; policy drop;\n    iifname \"lo\" accept\n\
-        \    ct state established,related accept\n    ip protocol icmp accept\n    ip\
-        \ saddr { 10.0.10.20, 10.0.91.0/24 } tcp dport { 22, 11443 } accept\n    ip\
-        \ saddr { 10.244.0.0/16, 10.0.20.0/24 } tcp dport { 8443, 9100, 9130 } accept\n\
-        \    ip saddr { 10.0.90.6, 10.0.90.7 } tcp dport 8080 accept\n    ip saddr {\
-        \ 10.0.90.6, 10.0.90.7 } udp dport 3478 accept\n    udp sport 67 udp dport 68\
-        \ accept\n  }\n  chain forward { type filter hook forward priority 0; policy drop;\
-        \ }\n  chain output { type filter hook output priority 0; policy accept; }\n}\n"
-    runcmd:
-    - - /usr/local/lib/unifi/bootstrap-admin-ssh.sh
-    - - /usr/local/lib/unifi/bootstrap.sh
-    - - systemctl
-      - enable
-      - --now
-      - nftables
-    package_update: true
-    packages:
-    - nftables
-    - build-essential
-    - ca-certificates
-    - curl
-    - gnupg
-    - libpam0g-dev
-    - libselinux1-dev
-    - libssl-dev
-    - openssh-server
-    - qemu-guest-agent
-    - zlib1g-dev
-  networkdata: |
-    version: 2
-    ethernets:
-      pod:
-        match:
-          macaddress: 02:00:00:00:01:28
-        set-name: pod0
-        dhcp4: true
-        dhcp4-overrides:
-          route-metric: 1000
-      services:
-        match:
-          macaddress: 02:00:00:00:01:27
-        set-name: services0
-        dhcp4: false
-        addresses:
-        - 10.0.40.127/24
-        routes:
-        - to: default
-          via: 10.0.40.1
-          metric: 50
-        nameservers:
-          addresses:
-          - 10.0.40.1
+  userdata: "#cloud-config\nhostname: unifi\nmanage_etc_hosts: true\nssh_pwauth: false\n\
+    ssh_deletekeys: false\ndisable_root: true\nusers:\n- name: ubuntu\n  groups:\n\
+    \  - sudo\n  - adm\n  shell: /bin/bash\n  lock_passwd: true\n  sudo:\n  - ALL=(ALL)\
+    \ NOPASSWD:ALL\nwrite_files:\n- path: /usr/local/lib/unifi/admin-ssh.pub\n  permissions:\
+    \ '0644'\n  content: 'ssh-mldsa44-ed25519 AAAAE3NzaC1tbGRzYTQ0LWVkMjU1MTkExamplePlaceholderKey\n\
+    \    unifi-admin-example\n\n    '\n- path: /usr/local/lib/unifi/build-admin-ssh-native.sh\n\
+    \  permissions: '0755'\n  content: \"#!/usr/bin/env bash\\nset -euo pipefail\\\
+    ndigest=a9dc9565dffe8640f64d863cd29a32bc4a3dbdec0566a7fc44c5d6ee767d5f39\\n\\\n\
+    \    archive=$(realpath \\\"$1\\\")\\noutput=$(realpath \\\"$2\\\")\\nprintf '%s\
+    \  %s\\\\n' \\\"$digest\\\"\\\n    \\ \\\"$archive\\\" | sha256sum -c -\\nwork=$(mktemp\
+    \ -d)\\ntrap 'rm -rf -- \\\"$work\\\"\\\n    ' EXIT\\ncd \\\"$work\\\"\\ntar -xzf\
+    \ \\\"$archive\\\"\\ncd openssh-10.6p1\\n./configure --prefix=/opt/infra-openssh/10.6p1\\\
+    \n    \\ --sysconfdir=/etc/ssh \\\\\\n  --with-pam --with-selinux --with-privsep-user=sshd\\\
+    \n    \\ \\\\\\n  --with-privsep-path=/run/infra-sshd-pq-empty --with-pid-dir=/run\\\
+    nmake\\\n    \\ -j3 sshd sshd-auth sshd-session ssh-keygen\\nroot=$work/package/opt/infra-openssh/10.6p1\\\
+    n\\\n    install -Dm0755 -s sshd \\\"$root/sbin/sshd\\\"\\ninstall -Dm0755 -s\
+    \ ssh-keygen \\\"\\\n    $root/bin/ssh-keygen\\\"\\ninstall -Dm0755 -s sshd-auth\
+    \ \\\"$root/libexec/sshd-auth\\\"\\\n    \\ninstall -Dm0755 -s sshd-session \\\
+    \"$root/libexec/sshd-session\\\"\\ninstall -Dm0644\\\n    \\ LICENCE \\\"$root/share/LICENCE\\\
+    \"\\n\\\"$root/sbin/sshd\\\" -V\\ntar --sort=name --owner=0\\\n    \\ --group=0\
+    \ --mtime=@0 -C \\\"$work/package\\\" -czf \\\"$output/openssh-10.6p1-noble-amd64.tar.gz\\\
+    \"\\\n    \\ opt/infra-openssh/10.6p1\\n\"\n- path: /usr/local/lib/unifi/install-admin-ssh.sh\n\
+    \  permissions: '0755'\n  content: \"#!/usr/bin/env bash\\nset -euo pipefail\\\
+    n\\nif [[ $# != 3 || $EUID != 0\\\n    \\ ]]; then\\n  echo \\\"Usage (root):\
+    \ $0 openssh-10.6p1-noble-amd64.tar.gz expected-sha256\\\n    \\ operator.pub\\\
+    \" >&2\\n  exit 2\\nfi\\narchive=$(realpath \\\"$1\\\")\\n[[ $2 =~ ^[0-9a-f]{64}$\\\
+    \n    \\ ]]\\nprintf '%s  %s\\\\n' \\\"$2\\\" \\\"$archive\\\" | sha256sum -c\
+    \ -\\nkey=$(realpath\\\n    \\ \\\"$3\\\")\\ntest \\\"$(wc -l < \\\"$key\\\")\\\
+    \" -eq 1\\n[[ $(cut -d ' ' -f1 \\\"$key\\\") ==\\\n    \\ ssh-mldsa44-ed25519\
+    \ ]]\\n\\nprefix=/opt/infra-openssh/10.6p1\\nconfig=/etc/infra-sshd-pq\\n\\\n\
+    \    staging=$(mktemp -d)\\ntrap 'rm -rf -- \\\"$staging\\\"' EXIT\\nfor file\
+    \ in bin/ssh-keygen\\\n    \\ sbin/sshd libexec/sshd-session libexec/sshd-auth\
+    \ share/LICENCE; do\\n  mode=0755\\n\\\n    \\  [[ $file != share/LICENCE ]] ||\
+    \ mode=0644\\n  # Extract only regular file contents\\\n    \\ and install through\
+    \ root-owned paths.\\n  tar -xzOf \\\"$archive\\\" \\\"${prefix#/}/$file\\\"\\\
+    \n    \\ > \\\"$staging/file\\\"\\n  install -Dm\\\"$mode\\\" \\\"$staging/file\\\
+    \" \\\"$prefix/$file.new\\\"\\\n    \\n  mv -fT \\\"$prefix/$file.new\\\" \\\"\
+    $prefix/$file\\\"\\ndone\\n\\\"$prefix/bin/ssh-keygen\\\"\\\n    \\ -lf \\\"$key\\\
+    \"\\ninstall -dm0755 \\\"$config\\\" /run/infra-sshd-pq-empty\\nif [[ !\\\n  \
+    \  \\ -e $config/host_key ]]; then\\n  \\\"$prefix/bin/ssh-keygen\\\" -q -t mldsa44-ed25519\\\
+    \n    \\ -N '' -C unifi-pq -f \\\"$config/host_key\\\"\\nfi\\ninstall -m0644 \\\
+    \"$key\\\" \\\"$config/authorized_keys.new\\\"\\\n    \\nmv -fT \\\"$config/authorized_keys.new\\\
+    \" \\\"$config/authorized_keys\\\"\\ncat > \\\"\\\n    $config/sshd_config\\\"\
+    \ <<'SSHD'\\nHostKey /etc/infra-sshd-pq/host_key\\nHostKeyAlgorithms\\\n    \\\
+    \ ssh-mldsa44-ed25519\\nPubkeyAcceptedAlgorithms ssh-mldsa44-ed25519\\nKexAlgorithms\\\
+    \n    \\ mlkem768x25519-sha256\\nCiphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com\\\
+    n\\\n    AuthorizedKeysFile /etc/infra-sshd-pq/authorized_keys\\nAuthenticationMethods\
+    \ publickey\\n\\\n    PasswordAuthentication no\\nKbdInteractiveAuthentication\
+    \ no\\nPermitRootLogin no\\n\\\n    AllowUsers ubuntu\\nUsePAM yes\\nPidFile none\\\
+    nSubsystem sftp internal-sftp\\nSSHD\\n\\\n    cat > /etc/systemd/system/infra-sshd-pq@.service\
+    \ <<'UNIT'\\n[Unit]\\nDescription=UniFi\\\n    \\ operator OpenSSH on %I\\nAfter=network.target\\\
+    n\\n[Service]\\nType=simple\\nRuntimeDirectory=infra-sshd-pq-empty\\n\\\n    RuntimeDirectoryMode=0755\\\
+    nRuntimeDirectoryPreserve=yes\\nExecStartPre=/opt/infra-openssh/10.6p1/sbin/sshd\\\
+    \n    \\ -t -f /etc/infra-sshd-pq/sshd_config -o ListenAddress=%I\\nExecStart=/opt/infra-openssh/10.6p1/sbin/sshd\\\
+    \n    \\ -D -e -f /etc/infra-sshd-pq/sshd_config -o ListenAddress=%I\\nKillMode=process\\\
+    n\\\n    Restart=on-failure\\nRestartSec=3\\n\\n[Install]\\nWantedBy=multi-user.target\\\
+    nUNIT\\n\\\n    \\\"$prefix/sbin/sshd\\\" -t -f \\\"$config/sshd_config\\\" -o\
+    \ ListenAddress=127.0.0.1:22222\\n\\\n    systemctl daemon-reload\\nsystemctl\
+    \ enable 'infra-sshd-pq@127.0.0.1:22222.service'\\n\\\n    systemctl restart 'infra-sshd-pq@127.0.0.1:22222.service'\\\
+    nsystemctl is-active\\\n    \\ 'infra-sshd-pq@127.0.0.1:22222.service'\\n\\\"\
+    $prefix/bin/ssh-keygen\\\" -lf \\\"$config/host_key.pub\\\"\\\n    \\n\"\n- path:\
+    \ /usr/local/lib/unifi/bootstrap-admin-ssh.sh\n  permissions: '0755'\n  content:\
+    \ \"#!/usr/bin/env bash\\nset -euo pipefail\\n\\n# Cloud-init runs this once\\\
+    \n    \\ for a new disk. Existing installations are promoted\\n# from a tested\
+    \ loopback\\\n    \\ instance with the independent guest agent available.\\ndirectory=$(dirname\
+    \ \\\"\\\n    $(realpath \\\"$0\\\")\\\")\\nwork=$(mktemp -d)\\ntrap 'rm -rf --\
+    \ \\\"$work\\\"' EXIT\\nupstream=https://cdn.openbsd.org/pub/OpenBSD/OpenSSH\\\
+    n\\\n    name=openssh-10.6p1.tar.gz\\nfor file in \\\"portable/$name\\\" \\\"\
+    portable/$name.asc\\\"\\\n    \\ RELEASE_KEY.asc; do\\n  curl --fail --silent\
+    \ --show-error --location --proto\\\n    \\ '=https' --proto-redir '=https' \\\
+    \\\\n    --retry 3 \\\"$upstream/$file\\\" -o \\\"\\\n    $work/${file##*/}\\\"\
+    \\ndone\\ninstall -dm0700 \\\"$work/gnupg\\\"\\ngpg --homedir \\\"$work/gnupg\\\
+    \"\\\n    \\ --batch --import \\\"$work/RELEASE_KEY.asc\\\"\\ngpg --homedir \\\
+    \"$work/gnupg\\\" --batch\\\n    \\ --status-fd 1 --verify \\\"$work/$name.asc\\\
+    \" \\\"$work/$name\\\" \\\\\\n  > \\\"$work/signature\\\"\\\n    \\ngrep -q '^\\\
+    \\[GNUPG:\\\\] VALIDSIG 7168B983815A5EEF59A4ADFD2A3F414E736060BA ' \\\"\\\n  \
+    \  $work/signature\\\"\\n\\\"$directory/build-admin-ssh-native.sh\\\" \\\"$work/$name\\\
+    \" \\\"\\\n    $work\\\"\\narchive=$work/openssh-10.6p1-noble-amd64.tar.gz\\nread\
+    \ -r checksum _ <\\\n    \\ <(sha256sum \\\"$archive\\\")\\n\\\"$directory/install-admin-ssh.sh\\\
+    \" \\\"$archive\\\"\\\n    \\ \\\"$checksum\\\" \\\"$directory/admin-ssh.pub\\\
+    \"\\nsystemctl mask --now ssh.socket\\\n    \\ ssh.service\\nsystemctl enable\
+    \ --now infra-sshd-pq@0.0.0.0:22.service\\n\"\n- path: /usr/local/lib/unifi/bootstrap.sh\n\
+    \  permissions: '0755'\n  content: \"#!/usr/bin/env bash\\nset -euo pipefail\\\
+    numask 077\\nreadonly source=/usr/local/lib/unifi\\n\\\n    readarray -t release\
+    \ < <(python3 - <<'PY'\\nimport json\\nwith open('/usr/local/lib/unifi/inputs.json')\\\
+    \n    \\ as stream:\\n    data = json.load(stream)\\nprint(data['url'])\\nprint(data['sha256'])\\\
+    n\\\n    print(data['version'])\\nPY\\n)\\nif [[ ! -e /var/lib/unifi-bootstrap-version\
+    \ ]];\\\n    \\ then\\n  curl --fail --show-error --silent --location --proto\
+    \ '=https' --tlsv1.2\\\n    \\ \\\\\\n    \\\"${release[0]}\\\" -o /var/tmp/unifi-installer\\\
+    n  printf '%s  %s\\\\n'\\\n    \\ \\\"${release[1]}\\\" /var/tmp/unifi-installer\
+    \ | sha256sum --check --status\\n  chmod\\\n    \\ 0700 /var/tmp/unifi-installer\\\
+    n  /var/tmp/unifi-installer --non-interactive\\\n    \\ --network-mode pasta --web-port\
+    \ 11443\\n  printf '%s\\\\n' \\\"${release[2]}\\\" >\\\n    \\ /var/lib/unifi-bootstrap-version\\\
+    n  rm /var/tmp/unifi-installer\\nfi\\n# Mount\\\n    \\ KubeVirt virtiofs Kubernetes\
+    \ Secrets under a root-only 0700 parent directory.\\n\\\n    cat > /etc/tmpfiles.d/unifi-secrets.conf\
+    \ <<'TMPFILES'\\nd /run/unifi-secrets 0700\\\n    \\ root root -\\nd /run/unifi-secrets/tls\
+    \ 0700 root root -\\nd /run/unifi-secrets/r2-backup\\\n    \\ 0700 root root -\\\
+    nd /run/unifi-secrets/runtime 0700 root root -\\nTMPFILES\\n\\\n    systemd-tmpfiles\
+    \ --create /etc/tmpfiles.d/unifi-secrets.conf\\nmount_unit() {\\n\\\n    \\  local\
+    \ unit_name=$1 tag=$2 target=$3 before=$4\\n  cat > \\\"/etc/systemd/system/${unit_name}.mount\\\
+    \"\\\n    \\ <<UNIT\\n[Unit]\\nDescription=KubeVirt virtiofs Secret mount (${tag})\\\
+    nBefore=${before}\\n\\\n    [Mount]\\nWhat=${tag}\\nWhere=${target}\\nType=virtiofs\\\
+    nOptions=ro\\n[Install]\\n\\\n    WantedBy=multi-user.target\\nUNIT\\n}\\nmount_unit\
+    \ 'run-unifi\\\\x2dsecrets-tls' unifi-tls\\\n    \\ /run/unifi-secrets/tls 'nginx.service\
+    \ unifi-health.service'\\nmount_unit 'run-unifi\\\\\\\n    x2dsecrets-r2\\\\x2dbackup'\
+    \ unifi-r2-backup /run/unifi-secrets/r2-backup 'unifi-backup.service'\\n\\\n \
+    \   mount_unit 'run-unifi\\\\x2dsecrets-runtime' unifi-runtime /run/unifi-secrets/runtime\\\
+    \n    \\ 'unifi-backup.service unifi-poller.service'\\nsystemctl daemon-reload\\\
+    nsystemctl\\\n    \\ enable --now \\\\\\n  'run-unifi\\\\x2dsecrets-tls.mount'\
+    \ \\\\\\n  'run-unifi\\\\x2dsecrets-r2\\\\\\\n    x2dbackup.mount' \\\\\\n  'run-unifi\\\
+    \\x2dsecrets-runtime.mount'\\ncat > /etc/nginx/sites-available/unifi\\\n    \\\
+    \ <<'NGINX'\\nmap $http_upgrade $connection_upgrade {\\n    default upgrade;\\\
+    n \\\n    \\   '' close;\\n}\\nserver {\\n    listen 8443 ssl;\\n    server_name\
+    \ unifi-origin.internal;\\n\\\n    \\    ssl_certificate /run/unifi-secrets/tls/tls.crt;\\\
+    n    ssl_certificate_key\\\n    \\ /run/unifi-secrets/tls/tls.key;\\n    ssl_protocols\
+    \ TLSv1.2 TLSv1.3;\\n    client_max_body_size\\\n    \\ 1g;\\n    # Log status/latency\
+    \ at the existing Envoy gateway, without credential\\\n    \\ URLs.\\n    access_log\
+    \ off;\\n    location / {\\n        proxy_pass https://127.0.0.1:11443;\\n\\\n\
+    \    \\        proxy_ssl_verify off;\\n        proxy_http_version 1.1;\\n    \
+    \    proxy_set_header\\\n    \\ Host $host;\\n        proxy_set_header X-Forwarded-Host\
+    \ $http_host;\\n       \\\n    \\ proxy_set_header X-Forwarded-Proto https;\\\
+    n        proxy_set_header X-Forwarded-For\\\n    \\ $proxy_add_x_forwarded_for;\\\
+    n        proxy_set_header Upgrade $http_upgrade;\\n\\\n    \\        proxy_set_header\
+    \ Connection $connection_upgrade;\\n        proxy_read_timeout\\\n    \\ 3600s;\\\
+    n        proxy_buffering off;\\n    }\\n}\\nNGINX\\nln -sfn /etc/nginx/sites-available/unifi\\\
+    \n    \\ /etc/nginx/sites-enabled/unifi\\nrm -f /etc/nginx/sites-enabled/default\\\
+    ninstall\\\n    \\ -d -m 0755 /etc/systemd/system/nginx.service.d\\ncat > /etc/systemd/system/nginx.service.d/unifi-tls.conf\\\
+    \n    \\ <<'DROPIN'\\n[Unit]\\nRequiresMountsFor=/run/unifi-secrets/tls\\nDROPIN\\\
+    nnginx\\\n    \\ -t\\nsystemctl daemon-reload\\nsystemctl enable --now nginx qemu-guest-agent\\\
+    n\\\n    systemctl reload nginx\\ninstall -d -m 0755 /var/lib/prometheus/node-exporter\\\
+    n\\\n    cat > /etc/default/prometheus-node-exporter <<'NODE'\\nARGS=\\\"--collector.systemd\\\
+    \n    \\ --collector.textfile.directory=/var/lib/prometheus/node-exporter\\\"\\\
+    nNODE\\nsystemctl\\\n    \\ restart prometheus-node-exporter\\nfor name in backup\
+    \ health; do\\n  cat > \\\"\\\n    /etc/systemd/system/unifi-$name.service\\\"\
+    \ <<UNIT\\n[Unit]\\nDescription=UniFi $name\\n\\\n    After=network-online.target\\\
+    nWants=network-online.target\\n[Service]\\nType=oneshot\\n\\\n    UMask=0077\\\
+    nExecStart=$source/$name.sh\\nUNIT\\n  if [[ \\\"$name\\\" == backup ]];\\\n \
+    \   \\ then\\n    cat >> /etc/systemd/system/unifi-backup.service <<'UNIT'\\nCacheDirectory=unifi-backup\\\
+    n\\\n    CacheDirectoryMode=0700\\nEnvironment=RESTIC_CACHE_DIR=/var/cache/unifi-backup\\\
+    n\\\n    UNIT\\n    sed -i '/^Wants=/a RequiresMountsFor=/run/unifi-secrets/r2-backup\
+    \ /run/unifi-secrets/runtime'\\\n    \\ /etc/systemd/system/unifi-backup.service\\\
+    n  else\\n    sed -i '/^Wants=/a RequiresMountsFor=/run/unifi-secrets/tls'\\\n\
+    \    \\ /etc/systemd/system/unifi-health.service\\n  fi\\ndone\\ncat > /etc/systemd/system/unifi-backup.timer\\\
+    \n    \\ <<'UNIT'\\n[Unit]\\nDescription=Daily encrypted UniFi controller backup\\\
+    n[Timer]\\n\\\n    OnCalendar=*-*-* 02:00:00 UTC\\nRandomizedDelaySec=30m\\nPersistent=true\\\
+    n[Install]\\n\\\n    WantedBy=timers.target\\nUNIT\\ncat > /etc/systemd/system/unifi-health.timer\
+    \ <<'UNIT'\\n\\\n    [Timer]\\nOnBootSec=2m\\nOnUnitActiveSec=1m\\n[Install]\\\
+    nWantedBy=timers.target\\n\\\n    UNIT\\nsystemctl daemon-reload\\nsystemctl enable\
+    \ --now unifi-health.timer unifi-backup.timer\\n\\\n    # The only API credential\
+    \ is a local Limited Admin with Network Read Only,\\n#\\\n    \\ delivered declaratively\
+    \ via the KubeVirt virtiofs runtime Secret mount.\\ncat\\\n    \\ > /etc/systemd/system/unifi-poller.service\
+    \ <<'UNIT'\\n[Unit]\\nDescription=Read-only\\\n    \\ UniFi AP metrics\\nAfter=network-online.target\
+    \ uosserver.service\\nWants=network-online.target\\n\\\n    RequiresMountsFor=/run/unifi-secrets/runtime\\\
+    nConditionPathExists=/run/unifi-secrets/runtime/poller-environment\\n\\\n    [Service]\\\
+    nRestart=on-failure\\nRestartSec=15\\nExecStart=/usr/bin/podman run --rm\\\n \
+    \   \\ --replace --name unifi-poller --network host --user 65534:65534 --cap-drop\
+    \ ALL\\\n    \\ --read-only --security-opt no-new-privileges --env-file /run/unifi-secrets/runtime/poller-environment\\\
+    \n    \\ --env UP_INFLUXDB_DISABLE=true --env UP_PROMETHEUS_NAMESPACE=unifi --env\
+    \ UP_UNIFI_DEFAULT_URL=https://127.0.0.1:11443\\\n    \\ --env UP_UNIFI_DEFAULT_VERIFY_SSL=false\
+    \ --env UP_UNIFI_DEFAULT_SAVE_DPI=false\\\n    \\ --env UP_UNIFI_DEFAULT_HASH_PII=true\
+    \ --env UP_PROMETHEUS_HTTP_LISTEN=0.0.0.0:9130\\\n    \\ ghcr.io/unpoller/unpoller:v2.21.0@sha256:a08b532be181256318211b6170691e316d29ac04575bc54d59620189953f03aa\\\
+    n\\\n    ExecStop=/usr/bin/podman stop --time 20 unifi-poller\\nTimeoutStartSec=180\\\
+    nTimeoutStopSec=30\\n\\\n    [Install]\\nWantedBy=multi-user.target\\nUNIT\\nsystemctl\
+    \ daemon-reload\\nsystemctl\\\n    \\ enable --now unifi-poller.service\\n\"\n\
+    - path: /usr/local/lib/unifi/backup.sh\n  permissions: '0755'\n  content: \"#!/usr/bin/env\
+    \ bash\\nset -euo pipefail\\numask 077\\nreadonly r2_secrets=/run/unifi-secrets/r2-backup\\\
+    n\\\n    readonly runtime_secrets=/run/unifi-secrets/runtime\\nreadonly staging=/var/lib/unifi-backup\\\
+    n\\\n    readonly metrics=/var/lib/prometheus/node-exporter\\nfor file in AWS_ACCESS_KEY_ID\\\
+    \n    \\ AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION R2_ENDPOINT R2_BUCKET; do\\\
+    n  test -s\\\n    \\ \\\"$r2_secrets/$file\\\"\\ndone\\ntest -s \\\"$runtime_secrets/restic-password\\\
+    \"\\n\\\n    install -d -m 0700 \\\"$staging\\\"\\nexec 9>/run/lock/unifi-backup.lock\\\
+    nflock -n\\\n    \\ 9\\nAWS_ACCESS_KEY_ID=$(tr -d '\\\\r\\\\n' < \\\"$r2_secrets/AWS_ACCESS_KEY_ID\\\
+    \")\\n\\\n    AWS_SECRET_ACCESS_KEY=$(tr -d '\\\\r\\\\n' < \\\"$r2_secrets/AWS_SECRET_ACCESS_KEY\\\
+    \"\\\n    )\\nAWS_DEFAULT_REGION=$(tr -d '\\\\r\\\\n' < \\\"$r2_secrets/AWS_DEFAULT_REGION\\\
+    \")\\n\\\n    r2_endpoint=$(tr -d '\\\\r\\\\n' < \\\"$r2_secrets/R2_ENDPOINT\\\
+    \")\\nr2_bucket=$(tr -d\\\n    \\ '\\\\r\\\\n' < \\\"$r2_secrets/R2_BUCKET\\\"\
+    )\\nexport AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY\\\n    \\ AWS_DEFAULT_REGION\\\
+    nexport RESTIC_REPOSITORY=\\\"s3:${r2_endpoint%/}/${r2_bucket}/unifi-v1\\\"\\\n\
+    \    \\nexport RESTIC_PASSWORD_FILE=\\\"$runtime_secrets/restic-password\\\"\\\
+    n# Check the\\\n    \\ repository before interrupting controller management.\\\
+    nrestic cat config >/dev/null\\n\\\n    systemctl is-active --quiet uosserver\\\
+    nresume() {\\n  systemctl start uosserver\\\n    \\ uosserver-updater\\n}\\ntrap\
+    \ resume EXIT\\nsystemctl stop uosserver-updater uosserver\\n\\\n    # The rootless\
+    \ Podman container must be stopped before copying its databases.\\n\\\n    uid=$(id\
+    \ -u uosserver)\\nrunning=$(runuser -u uosserver -- env XDG_RUNTIME_DIR=\\\"\\\
+    \n    /run/user/$uid\\\" \\\\\\n  podman inspect --format '{{.State.Running}}'\
+    \ uosserver)\\n\\\n    test \\\"$running\\\" = false\\ntar --numeric-owner --acls\
+    \ --xattrs --sparse -cpf \\\"\\\n    $staging/controller.tar.new\\\" \\\\\\n \
+    \ -C / home/uosserver var/lib/uosserver \\\\\\n\\\n    \\  etc/subuid etc/subgid\
+    \ etc/passwd etc/group \\\\\\n  usr/local/lib/unifi etc/nginx/sites-available/unifi\\\
+    \n    \\ \\\\\\n  etc/systemd/system/uosserver.service etc/systemd/system/uosserver-updater.service\\\
+    n\\\n    mv \\\"$staging/controller.tar.new\\\" \\\"$staging/controller.tar\\\"\
+    \\nresume\\ntrap -\\\n    \\ EXIT\\nrestic backup --host unifi --tag unifi \\\"\
+    $staging/controller.tar\\\"\\n#\\\n    \\ Retention failure must also surface\
+    \ as a failed backup unit.\\nrestic forget\\\n    \\ --host unifi --tag unifi\
+    \ --group-by host,tags \\\\\\n  --keep-daily 14 --keep-weekly\\\n    \\ 8 --keep-monthly\
+    \ 12 --keep-yearly 3 --prune\\ninstall -d -m 0755 \\\"$metrics\\\"\\\n    \\nprintf\
+    \ 'unifi_backup_last_success_timestamp_seconds %s\\\\n' \\\"$(date +%s)\\\" >\\\
+    \n    \\ \\\"$metrics/unifi-backup.prom.new\\\"\\nchmod 0644 \\\"$metrics/unifi-backup.prom.new\\\
+    \"\\\n    \\nmv \\\"$metrics/unifi-backup.prom.new\\\" \\\"$metrics/unifi-backup.prom\\\
+    \"\\n\"\n- path: /usr/local/lib/unifi/health.sh\n  permissions: '0755'\n  content:\
+    \ \"#!/usr/bin/env bash\\nset -euo pipefail\\nreadonly directory=/var/lib/prometheus/node-exporter\\\
+    n\\\n    readonly tls_cert=/run/unifi-secrets/tls/tls.crt\\nreadonly tls_state=/run/unifi-secrets/loaded-tls.sha256\\\
+    n\\\n    install -d -m 0755 \\\"$directory\\\"\\nservice_up=0\\nhttps_up=0\\nsystemctl\
+    \ is-active\\\n    \\ --quiet uosserver && service_up=1\\n# Reload nginx automatically\
+    \ when cert-manager\\\n    \\ renews the virtiofs-mounted leaf cert.\\nif [[ -s\
+    \ \\\"$tls_cert\\\" ]]; then\\n  current_sha=$(sha256sum\\\n    \\ \\\"$tls_cert\\\
+    \" | awk '{print $1}')\\n  loaded_sha=$(cat \\\"$tls_state\\\" 2>/dev/null\\\n\
+    \    \\ || true)\\n  if [[ \\\"$current_sha\\\" != \\\"$loaded_sha\\\" ]]; then\\\
+    n    if nginx\\\n    \\ -t >/dev/null 2>&1 && systemctl is-active --quiet nginx;\
+    \ then\\n      systemctl\\\n    \\ reload nginx\\n      printf '%s\\\\n' \\\"\
+    $current_sha\\\" > \\\"$tls_state\\\"\\n    fi\\n\\\n    \\  fi\\nfi\\n# Only\
+    \ the VM's loopback hop uses UniFi's native self-signed certificate.\\n\\\n  \
+    \  # All network-facing admin traffic uses the cert-manager-issued origin TLS\
+    \ endpoint.\\n\\\n    curl --insecure --silent --fail --max-time 10 --output /dev/null\
+    \ \\\\\\n  https://127.0.0.1:11443/\\\n    \\ && https_up=1\\nexpiry=$(openssl\
+    \ x509 -enddate -noout -in \\\"$tls_cert\\\")\\nexpiry=$(date\\\n    \\ --date=\\\
+    \"${expiry#notAfter=}\\\" +%s)\\n{\\n  printf 'unifi_service_up %s\\\\n' \\\"\\\
+    \n    $service_up\\\"\\n  printf 'unifi_https_up %s\\\\n' \\\"$https_up\\\"\\\
+    n  printf 'unifi_origin_certificate_expiry_timestamp_seconds\\\n    \\ %s\\\\\
+    n' \\\"$expiry\\\"\\n  printf 'unifi_health_last_run_timestamp_seconds %s\\\\\
+    n'\\\n    \\ \\\"$(date +%s)\\\"\\n} > \\\"$directory/unifi-health.prom.new\\\"\
+    \\nchmod 0644 \\\"$directory/unifi-health.prom.new\\\"\\\n    \\nmv \\\"$directory/unifi-health.prom.new\\\
+    \" \\\"$directory/unifi-health.prom\\\"\\n\"\n- path: /usr/local/lib/unifi/inputs.json\n\
+    \  permissions: '0644'\n  content: \"{\\n  \\\"version\\\": \\\"5.1.42\\\",\\\
+    n  \\\"url\\\": \\\"https://fw-download.ubnt.com/data/unifi-os-server/5172-linux-x64-5.1.42-12e9e3cf-8f8b-4e54-928c-76b80a10c8a4.42-x64\\\
+    \"\\\n    ,\\n  \\\"sha256\\\": \\\"f6111e9396a42c74016f5dde9b01fbef486a6fe69efe137935e6e38b7c22f94d\\\
+    \"\\\n    ,\\n  \\\"release\\\": \\\"https://community.ui.com/releases/UniFi-OS-Server-5-1-42/509f4de9-8fe4-4718-abad-1bb6990dedcc\\\
+    \"\\\n    \\n}\\n\"\n- path: /etc/nftables.conf\n  permissions: '0600'\n  content:\
+    \ \"#!/usr/sbin/nft -f\\nflush ruleset\\ntable inet unifi {\\n  chain input {\\\
+    n\\\n    \\    type filter hook input priority 0; policy drop;\\n    iifname \\\
+    \"lo\\\" accept\\n\\\n    \\    ct state established,related accept\\n    ip protocol\
+    \ icmp accept\\n    ip\\\n    \\ saddr { 10.0.10.20, 10.0.91.0/24 } tcp dport\
+    \ { 22, 11443 } accept\\n    ip saddr\\\n    \\ { 10.244.0.0/16, 10.0.20.0/24\
+    \ } tcp dport { 8443, 9100, 9130 } accept\\n    ip\\\n    \\ saddr { 10.0.90.6,\
+    \ 10.0.90.7 } tcp dport 8080 accept\\n    ip saddr { 10.0.90.6,\\\n    \\ 10.0.90.7\
+    \ } udp dport 3478 accept\\n    udp sport 67 udp dport 68 accept\\n  }\\n\\\n\
+    \    \\  chain forward { type filter hook forward priority 0; policy drop; }\\\
+    n  chain\\\n    \\ output { type filter hook output priority 0; policy accept;\
+    \ }\\n}\\n\"\nruncmd:\n- - /usr/local/lib/unifi/bootstrap-admin-ssh.sh\n- - /usr/local/lib/unifi/bootstrap.sh\n\
+    - - systemctl\n  - enable\n  - --now\n  - nftables\npackage_update: true\npackages:\n\
+    - nftables\n- build-essential\n- ca-certificates\n- curl\n- gnupg\n- libpam0g-dev\n\
+    - libselinux1-dev\n- libssl-dev\n- openssh-server\n- qemu-guest-agent\n- zlib1g-dev\n"
+  networkdata: "version: 2\nethernets:\n  pod:\n    match:\n      macaddress: 02:00:00:00:01:28\n\
+    \    set-name: pod0\n    dhcp4: true\n    dhcp4-overrides:\n      route-metric:\
+    \ 1000\n  services:\n    match:\n      macaddress: 02:00:00:00:01:27\n    set-name:\
+    \ services0\n    dhcp4: false\n    addresses:\n    - 10.0.40.127/24\n    routes:\n\
+    \    - to: default\n      via: 10.0.40.1\n      metric: 50\n    nameservers:\n\
+    \      addresses:\n      - 10.0.40.1\n"

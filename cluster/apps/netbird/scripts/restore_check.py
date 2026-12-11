@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Qualify a fresh NetBird backup in a disposable, network-isolated database."""
 
 import copy
@@ -169,3 +170,7 @@ def restore_check():
         # Retain the egress boundary until all disposable pods are gone.
         kubectl("delete", "namespace", namespace, "--wait=true", "--timeout=180s")
         print(f"Removed disposable namespace {namespace}", flush=True)
+
+
+if __name__ == "__main__":
+    restore_check()

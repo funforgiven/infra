@@ -11,8 +11,9 @@ Each server sends K3s etcd snapshots to the Restic prefix (`initialize=false`;
 never initialize over the existing repository). Restore needs the snapshot, K3s
 token, TLS/bootstrap state and host identities.
 
-`enroll-service-host-secrets` delivers the UniFi backup/monitoring profiles.
-Read [secret recovery](../../../secrets/README.md) before changing credentials.
+UniFi VM TLS, R2 backup, and poller credentials are delivered via KubeVirt
+`virtiofs` mounts from Flux-managed Secrets. Read
+[secret recovery](../../../secrets/README.md) before changing credentials.
 
 ## Hardware compatibility and storage design
 

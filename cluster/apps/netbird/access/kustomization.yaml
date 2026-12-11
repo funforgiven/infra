@@ -3,4 +3,4 @@ kind: Kustomization
 resources:
 - gateway.yaml
 - routing.yaml
-- routes.generated.yaml
+- routes.yaml

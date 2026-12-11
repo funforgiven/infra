@@ -73,5 +73,5 @@ spec:
     hostname: unifi-origin.internal
     caCertificateRefs:
     - group: ''
-      kind: ConfigMap
+      kind: Secret
       name: unifi-origin-ca

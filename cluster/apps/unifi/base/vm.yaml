@@ -53,6 +53,13 @@ spec:
           - name: cloud-init
             disk:
               bus: virtio
+          filesystems:
+          - name: unifi-tls
+            virtiofs: {}
+          - name: unifi-r2-backup
+            virtiofs: {}
+          - name: unifi-runtime
+            virtiofs: {}
           interfaces:
           - name: default
             masquerade: {}
@@ -76,4 +83,13 @@ spec:
             name: unifi-cloud-init
           networkDataSecretRef:
             name: unifi-cloud-init
+      - name: unifi-tls
+        secret:
+          secretName: unifi-origin-tls
+      - name: unifi-r2-backup
+        secret:
+          secretName: unifi-r2-backup
+      - name: unifi-runtime
+        secret:
+          secretName: unifi-runtime-secrets
       terminationGracePeriodSeconds: 120

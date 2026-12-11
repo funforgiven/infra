@@ -17,17 +17,23 @@ class ColdBackupTests(unittest.TestCase):
         root = Path(temporary.name)
         binary = root / "bin"
         binary.mkdir()
-        bootstrap = root / "bootstrap"
-        bootstrap.mkdir()
-        for name in ["repository", "password"]:
-            (bootstrap / name).write_text("test-only\n")
-        (bootstrap / "environment").write_text("AWS_DEFAULT_REGION=test\n")
+        r2_secrets = root / "r2-backup"
+        r2_secrets.mkdir()
+        (r2_secrets / "AWS_ACCESS_KEY_ID").write_text("test-key\n")
+        (r2_secrets / "AWS_SECRET_ACCESS_KEY").write_text("test-secret\n")
+        (r2_secrets / "AWS_DEFAULT_REGION").write_text("auto\n")
+        (r2_secrets / "R2_ENDPOINT").write_text("https://example.invalid\n")
+        (r2_secrets / "R2_BUCKET").write_text("test-bucket\n")
+        runtime_secrets = root / "runtime"
+        runtime_secrets.mkdir()
+        (runtime_secrets / "restic-password").write_text("test-only\n")
         metrics = root / "metrics"
         metrics.mkdir()
         (metrics / "unifi-backup.prom").write_text("old-success\n")
         source = SOURCE.read_text()
         for old, new in {
-            "/var/lib/backup-bootstrap": bootstrap,
+            "/run/unifi-secrets/r2-backup": r2_secrets,
+            "/run/unifi-secrets/runtime": runtime_secrets,
             "/var/lib/unifi-backup": root / "staging",
             "/var/lib/prometheus/node-exporter": metrics,
             "/run/lock/unifi-backup.lock": root / "lock",

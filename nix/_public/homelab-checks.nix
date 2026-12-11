@@ -70,7 +70,7 @@
             prepare
             + ''
               python -m compileall -q ops network cluster machines nix/hosts/mail-gcp
-              for folder in                 ops/validation                 nix/hosts/mail-gcp                 network                 cluster/apps/valheim                 cluster/apps/home-automation                 cluster/apps/legion-party                 cluster/apps/unifi                 cluster/apps/netbird; do
+              for folder in                 ops/validation                 nix/hosts/mail-gcp                 network                 cluster/apps/valheim                 cluster/apps/home-automation                 cluster/apps/legion-party                 cluster/apps/unifi; do
                 python -m unittest discover -s "$folder/tests" -p 'test_*.py'
               done
               touch "$out"

@@ -64,7 +64,7 @@ spec:
         severity: warning
       annotations:
         summary: UniFi origin TLS certificate expires within 14 days
-        description: Check unifi-renew-tls.timer and its service; never disable backend certificate verification.
+        description: Check cert-manager Certificate/unifi-origin-tls and the KubeVirt virtiofs mount /run/unifi-secrets/tls; never disable backend certificate verification.
     - alert: UniFiAPMetricsMissing
       expr: max(up{namespace="unifi",endpoint="ap-metrics"} == 0 or absent(up{namespace="unifi",endpoint="ap-metrics"})
         or absent(unifi_device_uptime_seconds{namespace="unifi",type="uap"}))
