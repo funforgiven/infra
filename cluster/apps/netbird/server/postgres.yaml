@@ -45,7 +45,7 @@ spec:
     enabled: true
     isWALArchiver: true
     parameters:
-      barmanObjectName: netbird-postgres-backup
+      barmanObjectName: netbird-encrypted-writer
       # A rebuilt cluster cannot archive into a non-empty folder: bump this name
       # and point the backup cluster below at the previous one.
       serverName: netbird-postgres

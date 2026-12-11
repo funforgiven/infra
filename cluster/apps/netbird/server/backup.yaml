@@ -49,5 +49,5 @@ spec:
   pluginConfiguration:
     name: barman-cloud.cloudnative-pg.io
     parameters:
-      barmanObjectName: netbird-postgres-backup
+      barmanObjectName: netbird-encrypted-writer
   target: prefer-standby
