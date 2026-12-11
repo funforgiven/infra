@@ -366,6 +366,7 @@ in
         name = "origin";
         url = homelab.cominRepoUrl;
         auth = {
+          username = "git";
           ssh_deploy_key_path = config.sops.secrets.comin-git-ssh-key.path;
           ssh_known_hosts_path = "/etc/comin/known_hosts";
         };
