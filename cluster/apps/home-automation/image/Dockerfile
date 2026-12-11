@@ -24,7 +24,7 @@ RUN set -eux \
     && trap 'rm -rf "$work" /tmp/onecta-application-credentials.py' EXIT \
     && mkdir -p /opt/homelab-ha/custom_components/homeconnect_ws \
                 /opt/homelab-ha/custom_components/daikin_onecta \
-                /opt/homelab-ha/www/rooftrollen \
+                /opt/homelab-ha/www/lovelace \
     # 1. Home Connect Local wheel + custom component
     && curl -fsSL "${HOMECONNECT_WHEEL_URL}" -o "${work}/homeconnect_websocket-1.5.4-py3-none-any.whl" \
     && printf '%s  %s\n' "${HOMECONNECT_WHEEL_SHA256}" "${work}/homeconnect_websocket-1.5.4-py3-none-any.whl" | sha256sum -c - \
@@ -40,9 +40,9 @@ RUN set -eux \
     && cp "${work}/daikin_onecta-${ONECTA_COMMIT}/LICENSE.TXT" /opt/homelab-ha/custom_components/daikin_onecta/LICENSE.TXT \
     && cp /tmp/onecta-application-credentials.py /opt/homelab-ha/custom_components/daikin_onecta/application_credentials.py \
     && python3 -c "import json, pathlib; m = json.load(open('/opt/homelab-ha/custom_components/daikin_onecta/manifest.json')); assert m['domain'] == 'daikin_onecta' and m['version'] == '${ONECTA_VERSION}'; [compile(p.read_bytes(), str(p), 'exec') for p in pathlib.Path('/opt/homelab-ha/custom_components').rglob('*.py')]" \
-    # 3. Lovelace frontend assets (Rooftrollen dashboard)
-    && curl -fsSL "${MUSHROOM_URL}" -o /opt/homelab-ha/www/rooftrollen/mushroom.js \
-    && printf '%s  %s\n' "${MUSHROOM_SHA256}" /opt/homelab-ha/www/rooftrollen/mushroom.js | sha256sum -c - \
-    && curl -fsSL "${CARD_MOD_URL}" -o /opt/homelab-ha/www/rooftrollen/card-mod.js \
-    && printf '%s  %s\n' "${CARD_MOD_SHA256}" /opt/homelab-ha/www/rooftrollen/card-mod.js | sha256sum -c - \
+    # 3. Lovelace frontend card assets
+    && curl -fsSL "${MUSHROOM_URL}" -o /opt/homelab-ha/www/lovelace/mushroom.js \
+    && printf '%s  %s\n' "${MUSHROOM_SHA256}" /opt/homelab-ha/www/lovelace/mushroom.js | sha256sum -c - \
+    && curl -fsSL "${CARD_MOD_URL}" -o /opt/homelab-ha/www/lovelace/card-mod.js \
+    && printf '%s  %s\n' "${CARD_MOD_SHA256}" /opt/homelab-ha/www/lovelace/card-mod.js | sha256sum -c - \
     && chmod -R a+rX /opt/homelab-ha
