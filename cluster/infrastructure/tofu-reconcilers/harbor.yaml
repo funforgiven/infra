@@ -31,6 +31,12 @@ spec:
     - sroster_pull_dockerconfigjson
     - sroster_push_name
     - sroster_push_secret
+    - homelab_project_id
+    - homelab_pull_name
+    - homelab_pull_secret
+    - homelab_pull_dockerconfigjson
+    - homelab_push_name
+    - homelab_push_secret
   runnerPodTemplate:
     spec:
       env:
