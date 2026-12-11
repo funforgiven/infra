@@ -9,6 +9,7 @@ project="${GCP_MAIL_PROJECT:?set GCP_MAIL_PROJECT}"
 zone=europe-west1-b
 instance=stalwart
 directory=$(dirname "$(realpath "$0")")
+known_hosts="${MAIL_SSH_KNOWN_HOSTS:-$directory/ssh-known-hosts}"
 instance_id=$(gcloud compute instances describe "$instance" --project="$project" --zone="$zone" --format='value(id)')
 [[ $instance_id =~ ^[0-9]+$ ]]
 account=$(gcloud compute os-login describe-profile --project="$project" \
@@ -28,7 +29,7 @@ ssh-keygen -q -t mldsa44-ed25519 -N '' -C mail-oslogin-ephemeral -f "$work/key"
 cat > "$work/ssh_config" <<CONFIG
 Host *
     HostKeyAlias compute.$instance_id
-    UserKnownHostsFile "$directory/ssh-known-hosts"
+    UserKnownHostsFile "$known_hosts"
     GlobalKnownHostsFile /dev/null
     StrictHostKeyChecking yes
     UpdateHostKeys no

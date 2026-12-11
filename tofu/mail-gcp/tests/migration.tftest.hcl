@@ -25,11 +25,16 @@ run "foundation_is_private_and_waits_for_restore" {
   command = plan
   assert {
     condition = (
-      strcontains(google_compute_instance.mail.metadata["mail-ssh-recovery"], "/instance/attributes/mail-ssh-recovery-request") &&
+      google_compute_instance.mail.boot_disk[0].initialize_params[0].image == "projects/test-mail-12345/global/images/family/nixos-mail-gcp" &&
+      !google_compute_instance.mail.shielded_instance_config[0].enable_secure_boot &&
+      google_compute_instance.mail.shielded_instance_config[0].enable_vtpm &&
+      google_compute_instance.mail.shielded_instance_config[0].enable_integrity_monitoring &&
+      google_compute_instance.mail.metadata_startup_script == null &&
       !contains(keys(google_compute_instance.mail.metadata), "mail-ssh-recovery-request") &&
-      strcontains(google_compute_instance.mail.metadata_startup_script, "systemd-run --unit=mail-ssh-setup --collect --no-block")
+      !contains(keys(google_compute_instance.mail.metadata), "mail-setup") &&
+      google_storage_bucket.images.name == "test-mail-12345-images"
     )
-    error_message = "Keep the SSH recovery request separate from executable metadata and provision SSH independently of mail startup."
+    error_message = "The mail VM must boot from an immutable NixOS GCE image with vTPM + integrity monitoring and zero startup-script bootstrapping."
   }
   assert {
     condition = (

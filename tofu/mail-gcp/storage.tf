@@ -86,6 +86,24 @@ resource "google_storage_bucket_iam_member" "blobs" {
   member = google_service_account.blobs.member
 }
 
+resource "google_storage_bucket" "images" {
+  name                        = "${var.project_id}-images"
+  location                    = local.region
+  storage_class               = "STANDARD"
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  force_destroy               = true
+  depends_on                  = [google_project_service.mail]
+  lifecycle_rule {
+    action {
+      type = "Delete"
+    }
+    condition {
+      age = 14
+    }
+  }
+}
+
 resource "google_secret_manager_secret" "runtime" {
   for_each  = toset(["admin", "mailbox", "resend", "canary", "backup", "gcs-hmac"])
   secret_id = "mail-${each.key}"

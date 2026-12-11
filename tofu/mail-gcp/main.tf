@@ -59,17 +59,15 @@ variable "monitor_delivery" {
   }
 }
 
+variable "nixos_image" {
+  description = "Immutable NixOS GCE image self-link or family for the Stalwart VM"
+  type        = string
+  default     = ""
+}
+
 locals {
   region = "europe-west1"
   zone   = "europe-west1-b"
-  host_files = {
-    "mail-setup"        = file("${path.module}/../../machines/mail-gcp/setup.sh")
-    "mail-configure"    = file("${path.module}/../../machines/mail-gcp/configure.py")
-    "mail-operations"   = file("${path.module}/../../machines/mail-gcp/operations.py")
-    "mail-ssh-recovery" = file("${path.module}/../../machines/mail-gcp/ssh-recovery.sh")
-    "mail-prepare-ssh"  = file("${path.module}/../../machines/mail-gcp/prepare-ssh.sh")
-    "mail-ssh-units"    = file("${path.module}/../../machines/mail-gcp/install-ssh-units.sh")
-  }
 }
 
 provider "google" {
@@ -171,7 +169,7 @@ resource "google_compute_instance" "mail" {
   boot_disk {
     auto_delete = true
     initialize_params {
-      image = "debian-cloud/debian-13"
+      image = var.nixos_image != "" ? var.nixos_image : "projects/${var.project_id}/global/images/family/nixos-mail-gcp"
       type  = "pd-standard"
       size  = 20
     }
@@ -187,9 +185,11 @@ resource "google_compute_instance" "mail" {
     scopes = ["cloud-platform"]
   }
   shielded_instance_config {
-    enable_secure_boot = true
+    enable_secure_boot          = false
+    enable_vtpm                 = true
+    enable_integrity_monitoring = true
   }
-  metadata = merge(local.host_files, {
+  metadata = {
     enable-oslogin         = "TRUE"
     block-project-ssh-keys = "TRUE"
     mail-project           = var.project_id
@@ -200,33 +200,8 @@ resource "google_compute_instance" "mail" {
     mail-bucket            = google_storage_bucket.blobs.name
     mail-runtime           = tostring(var.enable_runtime)
     mail-monitor           = tostring(var.monitor_delivery)
-  })
-  # File or phase changes rebuild the disposable host and rerun the same boot sequence.
-  metadata_startup_script = <<-SCRIPT
-    #!/bin/bash
-    set -euo pipefail
-    # Revision ${sha256(jsonencode([local.host_files, var.enable_runtime, var.domain, var.owner]))}
-    install -d /usr/local/lib/mail
-    for file in mail-setup mail-configure mail-operations; do
-      curl --fail --silent --show-error --retry 5 -H 'Metadata-Flavor: Google' \
-        "http://metadata.google.internal/computeMetadata/v1/instance/attributes/$file" \
-        -o "/usr/local/lib/mail/$file"
-    done
-    # SSH provisioning has its own unit. Its apt dependencies and recovery
-    # checks must not delay the mail service on a new or restored boot disk.
-    systemd-run --unit=mail-ssh-setup --collect --no-block /bin/bash -eu -c '
-      for file in mail-ssh-recovery mail-prepare-ssh mail-ssh-units; do
-        curl --fail --silent --show-error --retry 5 -H "Metadata-Flavor: Google" \
-          "http://metadata.google.internal/computeMetadata/v1/instance/attributes/$file" \
-          -o "/usr/local/lib/mail/$file.new"
-        install -m0755 "/usr/local/lib/mail/$file.new" "/usr/local/lib/mail/$file"
-        rm -f "/usr/local/lib/mail/$file.new"
-      done
-      exec /usr/local/lib/mail/mail-ssh-units bootstrap
-    ' || logger -t mail-ssh-setup 'Could not schedule SSH setup; check the guest unit'
-    exec bash /usr/local/lib/mail/mail-setup
-  SCRIPT
-  depends_on              = [google_project_iam_member.vm, google_secret_manager_secret_iam_member.vm, google_sql_database.mail]
+  }
+  depends_on = [google_project_iam_member.vm, google_secret_manager_secret_iam_member.vm, google_sql_database.mail]
 }
 
 output "ipv4_address" {
@@ -234,6 +209,9 @@ output "ipv4_address" {
 }
 output "blob_bucket" {
   value = google_storage_bucket.blobs.name
+}
+output "image_bucket" {
+  value = google_storage_bucket.images.name
 }
 output "sql_user" {
   value = google_sql_user.mail.name

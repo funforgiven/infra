@@ -12,6 +12,7 @@
           ../../ops
           ../../tofu
           ../hosts/cluster
+          ../hosts/mail-gcp
         ];
       };
       python = pkgs.python3.withPackages (ps: [
@@ -31,6 +32,7 @@
         cp -R ${source}/tofu ./tofu
         mkdir -p ./nix/hosts
         cp -R ${source}/nix/hosts/cluster ./nix/hosts/cluster
+        cp -R ${source}/nix/hosts/mail-gcp ./nix/hosts/mail-gcp
         chmod -R u+w cluster machines network ops tofu nix
         export ANSIBLE_HOME="$TMPDIR/ansible-home"
         export ANSIBLE_LOCAL_TEMP="$TMPDIR/ansible-local"
@@ -67,8 +69,8 @@
           (
             prepare
             + ''
-              python -m compileall -q ops network cluster machines
-              for folder in                 ops/validation                 machines/mail-gcp                 network                 cluster/apps/valheim                 cluster/apps/home-automation                 cluster/apps/legion-party                 cluster/apps/unifi                 cluster/apps/netbird; do
+              python -m compileall -q ops network cluster machines nix/hosts/mail-gcp
+              for folder in                 ops/validation                 machines/mail-gcp                 nix/hosts/mail-gcp                 network                 cluster/apps/valheim                 cluster/apps/home-automation                 cluster/apps/legion-party                 cluster/apps/unifi                 cluster/apps/netbird; do
                 python -m unittest discover -s "$folder/tests" -p 'test_*.py'
               done
               touch "$out"
