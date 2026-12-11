@@ -44,6 +44,7 @@
           {
             nativeBuildInputs = [
               python
+              pkgs.kubeconform
               pkgs.kustomize
             ];
           }

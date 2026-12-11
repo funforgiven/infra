@@ -2,18 +2,27 @@
 
 Nothing here prints values: failures name only the resource that failed.
 """
+import base64
 import copy
 import hashlib
 import json
 from pathlib import Path
 import re
 import subprocess
-import sys
 
 import yaml
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from encrypted_inputs import decrypt, values  # noqa: E402
 yaml.SafeLoader.add_constructor("tag:yaml.org,2002:value", lambda loader, node: loader.construct_scalar(node))
+
+
+def _decrypt_sops(path):
+    result = subprocess.run(["sops", "decrypt", str(path)], capture_output=True, check=True)
+    return [doc for doc in yaml.safe_load_all(result.stdout) if doc]
+
+
+def _secret_values(document):
+    return document.get("stringData") or {
+        k: base64.b64decode(v).decode() for k, v in (document.get("data") or {}).items()
+    }
 
 KUBE_VERSION = "1.36.4"
 API_VERSIONS = ("monitoring.coreos.com/v1", "monitoring.coreos.com/v1/ServiceMonitor", "monitoring.coreos.com/v1/PodMonitor")
@@ -188,7 +197,7 @@ def decrypted_objects(root):
     """Decrypt cluster SOPS Secrets and ConfigMaps into memory only."""
     objects = {}
     for path in (root / "cluster").rglob("*.sops.yaml"):
-        for document in decrypt(path):
+        for document in _decrypt_sops(path):
             if document.get("kind") in ["Secret", "ConfigMap"]:
                 objects[key(document)] = document
     return objects
@@ -229,7 +238,7 @@ def release_values(release, objects, decrypted=None):
             raise ValueError("Use --decrypt to validate encrypted Helm values")
         values_key = reference.get("valuesKey", "values.yaml")
         if document["kind"] == "Secret":
-            payload = values(document)[values_key]
+            payload = _secret_values(document)[values_key]
         else:
             payload = document["data"][values_key]
         merge(config, yaml.safe_load(payload) or {})

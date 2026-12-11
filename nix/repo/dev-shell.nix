@@ -21,6 +21,7 @@ _: {
             pkgs.age
             pkgs.gitMinimal
             pkgs.gitleaks
+            pkgs.kubeconform
             pkgs.kubectl
             pkgs.kubernetes-helm
             pkgs.kustomize

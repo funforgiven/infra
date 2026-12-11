@@ -125,50 +125,14 @@ certificates can be reissued as a group inside the recovery namespace.
 ```console
 python3 scripts/verify-harbor.py --port 25443 --hostname harbor.cloud.example.invalid \
   --ca-file recovered-core-ca.pem --robot-records recovered-robot-grants.json \
-  matrix/runtime@sha256:<production-digest> \
-  matrix/runtime@sha256:<restore-digest> sroster/api@sha256:<api-digest> \
+  homelab/home-assistant@sha256:<ha-digest> \
+  sroster/api@sha256:<api-digest> \
   sroster/web@sha256:<web-digest>
 ```
 
 Harbor describes the read-only capture and Redis handling in its
 [backup and restore procedure](https://goharbor.io/docs/2.15.0/administration/backup-restore/).
 Concrete cluster qualification receipts (backup/restore/PVC/PV UIDs and Kopia snapshot IDs) are kept in `infra-private/docs/velero-recovery-receipts.md`.
-
-### Qualify an image registry backup
-
-Before treating any registry snapshot as a recovery point, record the backup
-name, its CSI DataUpload and DataDownload, the distinct source and recovery
-PVCs, the application image references from the matching signed Git revision,
-and the result for **each** manifest. A completed transfer alone cannot detect
-a snapshot taken while an image is being published.
-
-1. Finish publishing and verify each pinned digest from the live registry.
-   Schedule registry writes outside the 04:15 UTC volume-snapshot run. For
-   an immediate qualification, leave the registry free of writes until CSI
-   creates the snapshot.
-2. For a historical zot backup, restore only the `image-registry/images` PVC from the selected protected
-   `volume-snapshots` backup to a fresh deny-all namespace. Include PVs and
-   PVCs, map the source namespace, and use `isolated-restore-modifiers` to
-   clear its production binding. Check both the namespace and the new PV/claim
-   UIDs before mounting the recovery copy read-only.
-3. Run the verifier below on the restored files with **all** production
-   repository/digest pairs from the signed manifests. It checks each entry
-   in the zot OCI index, its manifest, configuration, and every referenced
-   layer, including any nested image index. Save the result with the backup
-   and restore IDs. After a mismatch, keep the failed receipt, select or
-   create a later quiescent backup, and repeat the full restore before use.
-
-```console
-python3 scripts/verify-registry.py /mnt/restored-zot 'runtime/matrix@sha256:<digest>' \
-  'runtime/matrix@sha256:<second-digest>' 'runtime/sroster-api@sha256:<digest>' \
-  'runtime/sroster-web@sha256:<digest>'
-```
-
-The Sroster web image was republished around the first snapshot. The second started
-after publishing stopped and before the registry durability setting changed.
-The CSI mover reported 1,874,071,439 and 1,877,049,269 bytes respectively.
-The transfer difference equals the combined size of the four divergent files.
-The exact reason the first snapshot captured empty files is undetermined.
 
 AudioMuse's live PostgreSQL volume is excluded from filesystem backup. Its
 `audiomuse-postgres-backup` CronJob writes a PostgreSQL 15 custom-format dump at
@@ -184,18 +148,6 @@ state, resumes them, and validates file hashes and SQLite integrity. The monthly
 isolated namespace and executes only the offline verifier. It cannot start
 Home Assistant, MQTT, Zigbee or Matter. See the [automation runbook](../../../apps/home-automation/README.md)
 for the separate Thread dataset and activation requirements.
-
-Matrix keeps its CloudNativePG data out of Velero. It creates logical dumps of
-Synapse and MAS in a fail-on-error Velero pre-backup hook on the `matrix-dumps`
-pod.
-The relay hook snapshots its SQLite queue and crypto store, recording the bot
-device identity and an encrypted recovery canary. Velero copies these recovery
-sources and local media. A separate monthly `matrix-restore-qualification`
-controller restores only Matrix PVCs and inert pods into the deny-all
-`matrix-restore` namespace, restores both databases into disposable PostgreSQL,
-checks queue integrity, and decrypts the canary with its recovered session.
-See the [Matrix runbook](../../../apps/matrix/README.md) for on-demand restore checks,
-SOPS recovery requirements and the coordinated live recovery sequence.
 
 ## Run and inspect a backup
 

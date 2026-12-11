@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate all prepared Kustomize resources against pinned upstream schemas.
+"""Validate all prepared Kustomize resources with kubeconform and domain invariants.
 
 No cluster or provider calls. Optional Helm rendering uses an existing local
 chart cache. Secret values and schema failure instances are never printed.
@@ -9,9 +9,10 @@ import copy
 import gzip
 import json
 import re
+import subprocess
+import tempfile
 from pathlib import Path
 
-import jsonschema
 import yaml
 
 from manifests import (
@@ -28,28 +29,45 @@ from manifests import (
     verify_vendors,
 )
 
+SCHEMA_PATH_RE = re.compile(r"at '([^']*)'")
 
-def strict(schema):
+
+def normalize_schema(schema):
     if not isinstance(schema, dict):
         return
     if schema.get("x-kubernetes-int-or-string") or schema.get("format") == "int-or-string":
         schema.pop("type", None)
         schema.pop("format", None)
-        schema["anyOf"] = [{"type": "integer"}, {"type": "string"}]
+        schema["oneOf"] = [{"type": "string"}, {"type": "integer"}]
     if schema.get("nullable") and "type" in schema:
         value = schema["type"]
         schema["type"] = value + ["null"] if isinstance(value, list) else [value, "null"]
     if schema.get("type") == "object" and "properties" in schema and not schema.get("x-kubernetes-preserve-unknown-fields"):
         schema.setdefault("additionalProperties", False)
+    if "$ref" in schema and isinstance(schema["$ref"], str) and schema["$ref"].startswith("#/definitions/"):
+        schema["$ref"] = "_definitions.json" + schema["$ref"]
     for k, value in list(schema.items()):
-        if k in ["properties", "definitions", "patternProperties"]:
+        if k in ("properties", "definitions", "patternProperties") and isinstance(value, dict):
             for item in value.values():
-                strict(item)
-        elif k in ["items", "additionalProperties", "not"]:
-            strict(value)
-        elif k in ["allOf", "anyOf", "oneOf"]:
+                normalize_schema(item)
+        elif k in ("items", "additionalProperties", "not"):
+            normalize_schema(value)
+        elif k in ("allOf", "anyOf", "oneOf") and isinstance(value, list):
             for item in value:
-                strict(item)
+                normalize_schema(item)
+
+
+def write_schema_dir(bundle, directory):
+    definitions = copy.deepcopy(bundle["definitions"])
+    for definition in definitions.values():
+        normalize_schema(definition)
+    (directory / "_definitions.json").write_text(json.dumps({"definitions": definitions}, separators=(",", ":")))
+    for gvk, schema in bundle["schemas"].items():
+        api_version, kind = gvk.split(":", 1)
+        group, version = api_version.split("/", 1) if "/" in api_version else (api_version, api_version)
+        prepared = copy.deepcopy(schema)
+        normalize_schema(prepared)
+        (directory / f"{group}_{kind.lower()}_{version}.json").write_text(json.dumps(prepared, separators=(",", ":")))
 
 
 def omit_null_fields(value):
@@ -59,6 +77,64 @@ def omit_null_fields(value):
     if isinstance(value, list):
         return [omit_null_fields(item) for item in value]
     return value
+
+
+def sanitize_for_schema(document):
+    cleaned = omit_null_fields(copy.deepcopy(document))
+    cleaned.pop("sops", None)
+    if cleaned.get("kind") == "Secret":
+        # SOPS ciphertext is not Kubernetes base64; redact before passing to kubeconform.
+        if "data" in cleaned:
+            cleaned["data"] = {k: "AA==" for k in cleaned["data"]}
+        if "stringData" in cleaned:
+            cleaned["stringData"] = {k: "REDACTED" for k in cleaned["stringData"]}
+    return cleaned
+
+
+def run_kubeconform(kubeconform, schema_dir, batches):
+    """Validate rendered manifest batches with upstream kubeconform -strict."""
+    failures = []
+    checked = 0
+    if not batches:
+        return checked, failures
+    with tempfile.TemporaryDirectory() as docs_tmp:
+        docs_dir = Path(docs_tmp)
+        file_sources = {}
+        files = []
+        for idx, (source, documents) in enumerate(batches):
+            if not documents:
+                continue
+            target = docs_dir / f"{idx:04d}.yaml"
+            target.write_text(yaml.safe_dump_all(documents, sort_keys=False))
+            file_sources[str(target)] = source
+            files.append(str(target))
+            checked += len(documents)
+        if not files:
+            return checked, failures
+        location = str(schema_dir) + "/{{ .Group }}_{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json"
+        result = subprocess.run(
+            [kubeconform, "-strict", "-schema-location", location, "-summary", "-output", "json", *files],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode not in (0, 1) or not result.stdout.strip():
+            raise ValueError("kubeconform execution failed")
+        report = json.loads(result.stdout)
+        for entry in report.get("resources") or []:
+            status = entry.get("status")
+            if status == "statusValid":
+                continue
+            source = file_sources.get(entry.get("filename", ""), entry.get("filename", ""))
+            identity = f"{entry.get('version', '?')}:{entry.get('kind', '?')} {entry.get('name', '?')}"
+            msg = entry.get("msg", "")
+            if status == "statusError" and "could not find schema" in msg:
+                failures.append(f"{source}: missing schema {identity}")
+            else:
+                # Never echo full error messages that could contain field values.
+                match = SCHEMA_PATH_RE.search(msg)
+                detail = f" field {match.group(1)}" if match else ""
+                failures.append(f"{source}: {identity}{detail} failed kubeconform ({status})")
+    return checked, failures
 
 
 def require_bounded_postgres_wal(objects):
@@ -145,59 +221,53 @@ def require_recovery_hold(waves, recovery):
         raise ValueError("Recovery overlay suspends stages without the hold label")
 
 
-def validate(root, kustomize, helm_cache=None, decrypt=False, helm="helm", private_overlay=False):
+def collect_documents(document, source, batches):
+    cleaned = sanitize_for_schema(document)
+    batches.setdefault(source, []).append(cleaned)
+    if cleaned.get("kind") == "ConfigMap":
+        for name, value in (cleaned.get("data") or {}).items():
+            if not name.endswith((".yaml", ".json")):
+                continue
+            try:
+                embedded = list(yaml.safe_load_all(value))
+            except yaml.YAMLError:
+                continue
+            for item in embedded:
+                if isinstance(item, dict) and all(k in item for k in ("apiVersion", "kind", "metadata")):
+                    collect_documents(item, source + " embedded " + name, batches)
+
+
+def validate(root, kustomize, helm_cache=None, decrypt=False, helm="helm", private_overlay=False, kubeconform="kubeconform"):
     bundle = json.loads(gzip.decompress((root / "ops/validation/schemas.json.gz").read_bytes()))
-    strict(bundle["definitions"])
-    for definition in bundle["definitions"].values():
-        strict(definition)
-    for schema in bundle["schemas"].values():
-        strict(schema)
-    validators = {k: jsonschema.Draft7Validator({"allOf": [schema], "definitions": bundle["definitions"]}) for k, schema in bundle["schemas"].items()}
     verify_vendors(root)
     variables = load_substitute_vars(root)
-    failures = []
-    checked = 0
-
-    def check(document, source):
-        nonlocal checked
-        document = omit_null_fields(copy.deepcopy(document))
-        document.pop("sops", None)
-        if document.get("kind") == "Secret":
-            # SOPS ciphertext is not Kubernetes base64. Decrypted Helm values
-            # are validated in memory when --decrypt is requested.
-            if "data" in document:
-                document["data"] = {k: "AA==" for k in document["data"]}
-            if "stringData" in document:
-                document["stringData"] = {k: "REDACTED" for k in document["stringData"]}
-        schema_key = document["apiVersion"] + ":" + document["kind"]
-        identity = schema_key + " " + document["metadata"].get("namespace", "") + "/" + document["metadata"]["name"]
-        if schema_key not in validators:
-            failures.append(source + ": missing schema " + identity)
-            return
-        for error in validators[schema_key].iter_errors(document):
-            # Never include error.message: it can interpolate a secret value.
-            failures.append(source + ": " + identity + " field " + "/".join(map(str, error.absolute_path)) + " violates " + error.validator)
-        checked += 1
-        if document["kind"] == "ConfigMap":
-            for name, value in (document.get("data") or {}).items():
-                if not name.endswith((".yaml", ".json")):
-                    continue
-                try:
-                    embedded = list(yaml.safe_load_all(value))
-                except yaml.YAMLError:
-                    continue
-                for item in embedded:
-                    if isinstance(item, dict) and all(k in item for k in ["apiVersion", "kind", "metadata"]):
-                        check(item, source + " embedded " + name)
-
     all_objects = {}
     entrypoints = []
+    batches = {}
     for source, objects in rendered_entrypoints(root, kustomize, private_overlay=private_overlay):
         entrypoints.append(source)
         for document in objects:
             substituted = apply_postbuild_substitute(document, variables, source=source)
-            check(substituted, source)
+            collect_documents(substituted, source, batches)
             all_objects[key(substituted)] = substituted
+
+    helm_count = 0
+    if helm_cache:
+        charts = json.loads((helm_cache / "charts.json").read_text())
+        secrets = decrypted_objects(root) if decrypt else None
+        for release in [d for d in all_objects.values() if d["kind"] == "HelmRelease"]:
+            name = release["metadata"]["name"]
+            owner = chart_owner(release, all_objects)["metadata"]
+            chart = charts[owner["namespace"] + "/" + owner["name"]]
+            for document in helm_template(helm, release, chart["path"], release_values(release, all_objects, secrets)):
+                collect_documents(document, "Helm " + name, batches)
+                helm_count += 1
+
+    with tempfile.TemporaryDirectory() as schema_tmp:
+        schema_dir = Path(schema_tmp)
+        write_schema_dir(bundle, schema_dir)
+        checked, failures = run_kubeconform(kubeconform, schema_dir, list(batches.items()))
+
     waves = [document for document in render(kustomize, root / "cluster") if document["kind"] == "Kustomization" and document["metadata"]["name"] != "flux-system"]
     graph = {d["metadata"]["name"]: [dep["name"] for dep in d["spec"].get("dependsOn", [])] for d in waves}
 
@@ -238,17 +308,7 @@ def validate(root, kustomize, helm_cache=None, decrypt=False, helm="helm", priva
     if not inventory_path.is_file():
         inventory_path = root / "nix/hosts/cluster/inventory.example.json"
     require_inventory_copies(json.loads(inventory_path.read_text()), all_objects)
-    helm_count = 0
-    if helm_cache:
-        charts = json.loads((helm_cache / "charts.json").read_text())
-        secrets = decrypted_objects(root) if decrypt else None
-        for release in [d for d in all_objects.values() if d["kind"] == "HelmRelease"]:
-            name = release["metadata"]["name"]
-            owner = chart_owner(release, all_objects)["metadata"]
-            chart = charts[owner["namespace"] + "/" + owner["name"]]
-            for document in helm_template(helm, release, chart["path"], release_values(release, all_objects, secrets)):
-                check(document, "Helm " + name)
-                helm_count += 1
+
     for failure in sorted(set(failures)):
         print(failure)
     print(json.dumps({"entrypoints": len(entrypoints), "fluxStages": len(graph), "validatedResources": checked, "helmResources": helm_count, "failures": len(failures)}))
@@ -259,12 +319,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repository-root", type=Path, default=Path.cwd())
     parser.add_argument("--kustomize", default="kustomize")
+    parser.add_argument("--kubeconform", default="kubeconform")
     parser.add_argument("--helm", default="helm")
     parser.add_argument("--helm-cache", type=Path)
     parser.add_argument("--decrypt", action="store_true")
     parser.add_argument("--private-overlay", action="store_true")
     args = parser.parse_args()
-    return validate(args.repository_root, args.kustomize, args.helm_cache, args.decrypt, args.helm, private_overlay=args.private_overlay)
+    return validate(
+        args.repository_root,
+        args.kustomize,
+        args.helm_cache,
+        args.decrypt,
+        args.helm,
+        private_overlay=args.private_overlay,
+        kubeconform=args.kubeconform,
+    )
 
 
 if __name__ == "__main__":

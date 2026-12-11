@@ -58,8 +58,10 @@ the CRDs, controller and enabled RBD snapshot policy when snapshot classes exist
 The CSI sidecar alone does not supply the cluster controller.
 
 The schema bundle incorporates official Kubernetes 1.36.4 OpenAPI, the exact
-charts' CRDs, the vendored snapshot CRDs and KubeVirt's versioned API. Its
-immutable source references and hashes are recorded alongside chart provenance.
+charts' CRDs, the vendored snapshot CRDs and KubeVirt's versioned API. Offline
+validation runs `kubeconform -strict` against these pinned schemas alongside
+Flux/domain invariant checks. Its immutable source references and hashes are
+recorded alongside chart provenance.
 
 ZITADEL's external values-schema reference is localized in a derived chart.
 Source: commit `817113f21a2643311cbc3e992bb44ffe1c416c54` of
