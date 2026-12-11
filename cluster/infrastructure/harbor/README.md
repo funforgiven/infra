@@ -23,23 +23,16 @@ curl --tlsv1.3 --curves X25519 https://harbor.cloud.example.invalid/api/v2.0/pin
 
 | Project | Repositories | Access |
 | --- | --- | --- |
-| `matrix` | `matrix/runtime` | Matrix and its restore verifier share the project's pull-only robot. |
-| `sroster` | `sroster/api`, `sroster/web` | The API and web deployments use the Sroster pull-only robot. |
+| `sroster` | `sroster/api`, `sroster/web` | Managed declaratively by `tofu/harbor` (`tofu-controller`). Pull credentials (`sroster-pull`) flow via ESO to `sroster` and `flux-system`; push credentials (`sroster-push`) flow via ESO to `argo` for in-cluster BuildKit builds. |
 
-Each project has a separate publisher with repository pull and push permissions. Operator robot credentials are encrypted in `secrets/homelab/harbor-registry.yaml`. Consumer namespaces receive only their own reader. The empty default `library` project is private.
+The empty default `library` project is private.
 
 ## Publish an image
 
-From the repository's Linux development shell with an enrolled SOPS identity, run the publisher with an application name, a new tag and either an OCI image layout or a Docker image archive.
-
-```sh
-ops/tools/publish_image.py matrix release-20261207 /path/to/image.tar
-```
-
-The other application names are `sroster-api` and `sroster-web`. The command fetches the manifest back and prints the digest-qualified image name. Pin that digest in the workload and its recovery manifests.
+Application images are built and pushed in-cluster by Argo Workflows (`WorkflowTemplate/sroster-build`) using rootless BuildKit and the ESO-synced `argo-harbor-push` Secret. Flux Image Automation scans Harbor and commits digest-pinned image updates back to `infra-private`.
 
 ## Rotate project access
 
-The four robot grants have no automatic expiry. To rotate a grant without interrupting pulls or pushes, create a second robot in the same private project with the same repository permissions and a fresh random secret. For a reader, enroll the replacement in the relevant image pull Secrets, including `backup-qualification/matrix-registry` for Matrix. For a publisher, update the corresponding encrypted operator entry. Verify a fresh pull or publication, verify the other project denies access, then disable and remove the old robot. Preserve recovery access for retained backups according to the restore procedure.
+Robot accounts are managed by `tofu/harbor` (`Terraform/harbor`) and projected into consumer namespaces via External Secrets Operator (`ClusterSecretStore/tofu-outputs`). Rotating a robot secret in OpenTofu propagates automatically to `sroster`, `flux-system`, and `argo` on the next ESO refresh interval.
 
 Harbor stores project and grant information in PostgreSQL and stores manifests and image layers in the registry volume. Recover both and reapply the token-signing and runtime secrets from SOPS. [Protected volume recovery](../backups/README.md)
