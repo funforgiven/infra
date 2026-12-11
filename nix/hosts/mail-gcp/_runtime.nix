@@ -264,6 +264,17 @@ in
     ];
 
     systemd.services = {
+      mkswap-var-lib-swapfile = lib.mkIf cfg.enableSwap {
+        after = [
+          "growpart.service"
+          "systemd-growfs-root.service"
+        ];
+        wants = [
+          "growpart.service"
+          "systemd-growfs-root.service"
+        ];
+      };
+
       mail-ssh-announce = {
         description = "Announce post-quantum SSH host key on GCE serial console";
         wantedBy = [ "multi-user.target" ];
