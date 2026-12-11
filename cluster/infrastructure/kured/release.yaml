@@ -49,7 +49,7 @@ spec:
       annotateNodes: true
       drainGracePeriod: 120
       drainTimeout: 10m
-      skipWaitForDeleteTimeout: 60s
+      skipWaitForDeleteTimeout: 60
       lockReleaseDelay: 2m
       prometheusUrl: http://kube-prometheus-stack-prometheus.services-observability.svc.cluster.local:9090
       alertFiringOnly: true
