@@ -392,6 +392,7 @@ in
       "sops-install-secrets.service"
       "network-online.target"
     ];
+    wants = [ "network-online.target" ];
     requires = [ "sops-install-secrets.service" ];
   };
   users.users.root = {
