@@ -172,6 +172,13 @@ spec:
     ports:
     - protocol: TCP
       port: 5432
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: netbird-archive-writer
+    ports:
+    - protocol: TCP
+      port: 8443
   - ports:
     - protocol: TCP
       port: 443

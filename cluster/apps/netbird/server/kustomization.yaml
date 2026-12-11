@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
 - postgres.yaml
 - backup.yaml
+- encrypted-archive
 - workload.yaml
 - stun.yaml
 - routes.yaml

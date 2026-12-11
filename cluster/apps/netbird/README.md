@@ -10,7 +10,7 @@ administration uses GCP IAP and OS Login.
 | Component | Owner | State |
 | --- | --- | --- |
 | ZITADEL project, service-user grant and OIDC client | Identity OpenTofu | ZITADEL PostgreSQL |
-| NetBird combined server 0.80.0 | Flux | PostgreSQL; cryptographic keys in SOPS |
+| NetBird combined server 0.85.0 | Flux | PostgreSQL; cryptographic keys in SOPS |
 | Coturn 4.18.0 STUN workers | Flux DaemonSet | None; STUN only, TURN disabled |
 | PostgreSQL 18, three instances | CloudNativePG | Three `ceph-block` volumes, synchronous replica |
 | PostgreSQL recovery | Barman Cloud plugin | Continuous WAL and daily base backups in Cloudflare R2 |
@@ -114,12 +114,14 @@ Use the normal service URLs, including
 hosts above. NetBird supplies the private DNS and routes. Keep the native
 MikroTik WireGuard profile separately for infrastructure recovery.
 
-### Service-router preshared key
+### Service-router preshared key and ML-KEM-1024
 
-The Android service profile and routing peers share a random 256-bit
-WireGuard preshared key. NetBird 0.80 applies this key to every peer in the
-profile. It protects recorded payloads while the key remains secret. The
-native MikroTik administrator profile uses a separate key and permissions.
+The routing peers enable native hybrid post-quantum key exchange (`NB_ENABLE_PQ_MLKEM=true`),
+negotiating rotating `X25519 + ML-KEM-1024` WireGuard preshared keys with `0.85.0+` peers.
+The Android service profile and routing peers also share a random 256-bit
+WireGuard preshared key (`NB_PRESHARED_KEY`) as a fallback for pre-0.85 clients so no
+peer ever degrades to classical-only WireGuard. The native MikroTik administrator
+profile uses a separate key and permissions.
 
 The routing container receives `NB_PRESHARED_KEY` from the immutable Secret
 in `access/router-psk.sops.yaml`. On Android, disconnect NetBird, open

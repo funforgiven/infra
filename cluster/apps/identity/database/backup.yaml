@@ -49,5 +49,5 @@ spec:
   pluginConfiguration:
     name: barman-cloud.cloudnative-pg.io
     parameters:
-      barmanObjectName: zitadel-postgres-backup
+      barmanObjectName: zitadel-encrypted-writer
   target: prefer-standby

@@ -1,0 +1,48 @@
+node:
+  id: netbird-archive
+  cluster: netbird-archive
+static_resources:
+  listeners:
+  - name: strict
+    address:
+      socket_address:
+        address: 0.0.0.0
+        port_value: 8443
+    filter_chains:
+    - transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          common_tls_context:
+            tls_params:
+              tls_minimum_protocol_version: TLSv1_3
+              tls_maximum_protocol_version: TLSv1_3
+              ecdh_curves:
+              - X25519MLKEM768
+            alpn_protocols:
+            - http/1.1
+            tls_certificate_sds_secret_configs:
+            - name: archive-tls
+              sds_config:
+                resource_api_version: V3
+                path_config_source:
+                  path: /envoy/certificate.yaml
+      filters:
+      - name: envoy.filters.network.tcp_proxy
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
+          stat_prefix: s3
+          cluster: local
+  clusters:
+  - name: local
+    type: STATIC
+    connect_timeout: 3s
+    load_assignment:
+      cluster_name: local
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: 127.0.0.1
+                port_value: 8080

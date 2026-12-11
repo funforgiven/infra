@@ -45,7 +45,7 @@ spec:
     enabled: true
     isWALArchiver: true
     parameters:
-      barmanObjectName: zitadel-postgres-backup
+      barmanObjectName: zitadel-encrypted-writer
       # A rebuilt cluster cannot archive into a non-empty folder: bump this name
       # and point the backup cluster below at the previous one.
       serverName: zitadel-postgres

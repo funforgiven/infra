@@ -4,11 +4,46 @@ terraform {
     prefix = "opentofu/mail"
   }
 
+  encryption {
+    key_provider "pbkdf2" "state" {
+      passphrase = var.state_encryption_passphrase
+    }
+
+    method "aes_gcm" "state" {
+      keys = key_provider.pbkdf2.state
+    }
+
+    method "unencrypted" "migrate" {}
+
+    state {
+      method = method.aes_gcm.state
+      fallback {
+        method = method.unencrypted.migrate
+      }
+    }
+
+    plan {
+      method   = method.aes_gcm.state
+      enforced = true
+    }
+  }
+
   required_providers {
     google = {
       source  = "hashicorp/google"
       version = "= 8.12.0"
     }
+  }
+}
+
+variable "state_encryption_passphrase" {
+  description = "Passphrase (minimum 32 characters) for OpenTofu client-side state and plan encryption"
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(var.state_encryption_passphrase) >= 32
+    error_message = "State encryption passphrase must be at least 32 characters."
   }
 }
 

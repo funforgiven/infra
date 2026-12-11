@@ -1,0 +1,33 @@
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: netbird-encrypted-writer
+  namespace: netbird
+spec:
+  retentionPolicy: 30d
+  configuration:
+    destinationPath: s3://archive/postgresql
+    endpointURL: https://netbird-archive-writer.netbird.svc
+    endpointCA:
+      name: netbird-archive-ca
+      key: ca.crt
+    s3Credentials:
+      accessKeyId:
+        name: netbird-archive-auth-v1
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: netbird-archive-auth-v1
+        key: ACCESS_SECRET_KEY
+      region:
+        name: netbird-archive-auth-v1
+        key: AWS_REGION
+    data:
+      compression: gzip
+      jobs: 2
+    wal:
+      compression: gzip
+      maxParallel: 2
+  instanceSidecarConfiguration:
+    env:
+    - name: AWS_REQUEST_CHECKSUM_CALCULATION
+      value: when_required

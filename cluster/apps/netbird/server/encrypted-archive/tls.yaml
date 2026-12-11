@@ -1,0 +1,55 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: netbird-archive-selfsigned
+  namespace: netbird
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: netbird-archive-ca
+  namespace: netbird
+spec:
+  isCA: true
+  commonName: NetBird encrypted archive CA
+  secretName: netbird-archive-ca
+  duration: 87600h
+  renewBefore: 8760h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  issuerRef:
+    name: netbird-archive-selfsigned
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: netbird-archive-ca
+  namespace: netbird
+spec:
+  ca:
+    secretName: netbird-archive-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: netbird-archive-writer-tls
+  namespace: netbird
+spec:
+  secretName: netbird-archive-writer-tls
+  issuerRef:
+    name: netbird-archive-ca
+    kind: Issuer
+  dnsNames:
+  - netbird-archive-writer.netbird.svc
+  - netbird-archive-writer.netbird.svc.cluster.local
+  duration: 2160h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always

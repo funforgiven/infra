@@ -16,9 +16,10 @@ override_data {
 }
 
 variables {
-  project_id   = "test-mail-12345"
-  alert_email  = "operator@example.net"
-  budget_units = 40
+  state_encryption_passphrase = "test-passphrase-minimum-32-characters-long"
+  project_id                  = "test-mail-12345"
+  alert_email                 = "operator@example.net"
+  budget_units                = 40
 }
 
 run "foundation_is_private_and_waits_for_restore" {

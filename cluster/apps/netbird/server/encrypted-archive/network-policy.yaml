@@ -1,0 +1,37 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: netbird-archive-writer
+  namespace: netbird
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: netbird-archive-writer
+  ingress:
+  - fromEndpoints:
+    - matchLabels:
+        cnpg.io/cluster: netbird-postgres
+    - matchLabels:
+        backup.homelab.internal/archive: netbird-restore
+    toPorts:
+    - ports:
+      - port: '8443'
+        protocol: TCP
+  egress:
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: kube-system
+        k8s:k8s-app: kube-dns
+    toPorts:
+    - ports:
+      - port: '53'
+        protocol: ANY
+      rules:
+        dns:
+        - matchPattern: '*'
+  - toFQDNs:
+    - matchName: ${R2_ENDPOINT_HOST}
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
