@@ -253,6 +253,7 @@ spec:
   - name: gateway
   - name: backups
   - name: multus
+  - name: tofu-reconcilers
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization

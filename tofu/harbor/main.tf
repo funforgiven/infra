@@ -125,3 +125,95 @@ output "sroster_pull_dockerconfigjson" {
   })
   sensitive = true
 }
+
+resource "harbor_project" "homelab" {
+  name                   = "homelab"
+  public                 = false
+  vulnerability_scanning = true
+}
+
+resource "harbor_robot_account" "homelab_pull" {
+  name        = "homelab-pull"
+  description = "Pull-only robot for homelab cluster workloads"
+  level       = "project"
+  duration    = -1
+
+  permissions {
+    kind      = "project"
+    namespace = harbor_project.homelab.name
+
+    access {
+      action   = "pull"
+      resource = "repository"
+    }
+  }
+}
+
+resource "harbor_robot_account" "homelab_push" {
+  name        = "homelab-push"
+  description = "Push and pull robot for homelab CI image builds"
+  level       = "project"
+  duration    = -1
+
+  permissions {
+    kind      = "project"
+    namespace = harbor_project.homelab.name
+
+    access {
+      action   = "pull"
+      resource = "repository"
+    }
+
+    access {
+      action   = "push"
+      resource = "repository"
+    }
+  }
+}
+
+resource "harbor_retention_policy" "homelab" {
+  scope    = harbor_project.homelab.id
+  schedule = "Daily"
+
+  rule {
+    most_recently_pushed = 15
+    repo_matching        = "**"
+    tag_matching         = "**"
+    untagged_artifacts   = false
+  }
+}
+
+output "homelab_project_id" {
+  value = harbor_project.homelab.project_id
+}
+
+output "homelab_pull_name" {
+  value = harbor_robot_account.homelab_pull.full_name
+}
+
+output "homelab_pull_secret" {
+  value     = harbor_robot_account.homelab_pull.secret
+  sensitive = true
+}
+
+output "homelab_push_name" {
+  value = harbor_robot_account.homelab_push.full_name
+}
+
+output "homelab_push_secret" {
+  value     = harbor_robot_account.homelab_push.secret
+  sensitive = true
+}
+
+output "homelab_pull_dockerconfigjson" {
+  value = jsonencode({
+    auths = {
+      "harbor.cloud.${var.domain}" = {
+        username = harbor_robot_account.homelab_pull.full_name
+        password = harbor_robot_account.homelab_pull.secret
+        auth     = base64encode("${harbor_robot_account.homelab_pull.full_name}:${harbor_robot_account.homelab_pull.secret}")
+      }
+    }
+  })
+  sensitive = true
+}

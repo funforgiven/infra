@@ -6,4 +6,5 @@ resources:
 - image-automation.yaml
 - workflow-infra-ci.yaml
 - workflow-sroster-build.yaml
+- workflow-home-assistant-build.yaml
 - triggers.yaml

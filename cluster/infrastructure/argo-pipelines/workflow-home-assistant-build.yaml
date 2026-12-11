@@ -1,0 +1,140 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: home-assistant-build
+  namespace: argo
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  serviceAccountName: argo-ci-runner
+  activeDeadlineSeconds: 3600
+  synchronization:
+    mutexes:
+    - name: home-assistant-build
+  entrypoint: pipeline
+  arguments:
+    parameters:
+    - name: revision
+      value: main
+  volumes:
+  - name: harbor-push
+    secret:
+      secretName: argo-harbor-homelab-push
+      items:
+      - key: config.json
+        path: config.json
+  - name: buildkit-cache
+    emptyDir: {}
+  templates:
+  - name: pipeline
+    dag:
+      tasks:
+      - name: resolve
+        template: resolve-tag
+      - name: build-home-assistant
+        dependencies:
+        - resolve
+        template: build-image
+        arguments:
+          parameters:
+          - name: sha
+            value: '{{tasks.resolve.outputs.parameters.sha}}'
+          - name: tag
+            value: '{{tasks.resolve.outputs.parameters.tag}}'
+  - name: resolve-tag
+    container:
+      image: nixos/nix:2.36.0@sha256:746280551ddc1c72177d1a597c05eacac86dfaa18d5d649bf86411278bcd5470
+      command:
+      - bash
+      - -euo
+      - pipefail
+      - -c
+      args:
+      - |
+        REV="${TARGET_REVISION}"
+        if [[ "$REV" == *@sha1:* ]]; then
+          SHA="${REV##*@sha1:}"
+        elif [[ "$REV" =~ ^[0-9a-f]{40}$ ]]; then
+          SHA="$REV"
+        else
+          read -r SHA _ <<< "$(git ls-remote "https://github.com/${GITHUB_OWNER}/infra.git" refs/heads/main)"
+        fi
+        SHORT="${SHA:0:7}"
+        TS="$(date -u +%Y%m%d%H%M%S)"
+        TAG="${TS}-${SHORT}"
+        printf '%s' "$SHA" > /tmp/sha
+        printf '%s' "$TAG" > /tmp/tag
+        echo "Resolved infra sha=${SHA} tag=${TAG}"
+      envFrom:
+      - configMapRef:
+          name: argo-ci-config
+      env:
+      - name: TARGET_REVISION
+        value: '{{workflow.parameters.revision}}'
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+    outputs:
+      parameters:
+      - name: sha
+        valueFrom:
+          path: /tmp/sha
+      - name: tag
+        valueFrom:
+          path: /tmp/tag
+  - name: build-image
+    inputs:
+      parameters:
+      - name: sha
+      - name: tag
+    container:
+      image: moby/buildkit:v0.35.2-rootless@sha256:0d706fe3ed5604c894881c3c2b15a15f786f90520c3e40d3954b93c03db52585
+      command:
+      - sh
+      - -ceu
+      args:
+      - |
+        IMAGE="harbor.cloud.${CLUSTER_DOMAIN}/homelab/home-assistant:${TAG}"
+        CACHE="harbor.cloud.${CLUSTER_DOMAIN}/homelab/home-assistant:buildcache"
+        CONTEXT="https://github.com/${GITHUB_OWNER}/infra.git#${SHA}:cluster/apps/home-automation/image"
+        echo "Building ${IMAGE} from ${CONTEXT}"
+        buildctl-daemonless.sh build \
+          --frontend dockerfile.v0 \
+          --opt context="${CONTEXT}" \
+          --opt platform=linux/amd64 \
+          --import-cache "type=registry,ref=${CACHE}" \
+          --export-cache "type=registry,ref=${CACHE},mode=max" \
+          --output "type=image,name=${IMAGE},push=true"
+      envFrom:
+      - configMapRef:
+          name: argo-ci-config
+      env:
+      - name: BUILDKITD_FLAGS
+        value: --oci-worker-no-process-sandbox
+      - name: DOCKER_CONFIG
+        value: /home/user/.docker
+      - name: SHA
+        value: '{{inputs.parameters.sha}}'
+      - name: TAG
+        value: '{{inputs.parameters.tag}}'
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      resources:
+        requests:
+          cpu: 500m
+          memory: 1Gi
+        limits:
+          cpu: '4'
+          memory: 6Gi
+      volumeMounts:
+      - name: harbor-push
+        mountPath: /home/user/.docker
+        readOnly: true
+      - name: buildkit-cache
+        mountPath: /home/user/.local/share/buildkit

@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
 - storage.yaml
 - network-attachment.yaml
+- external-secrets.yaml
 - workload.yaml
 - routes.yaml
 - network-policy.yaml

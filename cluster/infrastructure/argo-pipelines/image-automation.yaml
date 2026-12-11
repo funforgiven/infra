@@ -22,6 +22,30 @@ spec:
       key: tofu-harbor-outputs
       property: sroster_pull_dockerconfigjson
 ---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: harbor-homelab-pull
+  namespace: flux-system
+spec:
+  refreshInterval: 15m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: tofu-outputs
+  target:
+    name: harbor-homelab-pull
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: '{{ .dockerconfigjson }}'
+  data:
+  - secretKey: dockerconfigjson
+    remoteRef:
+      key: tofu-harbor-outputs
+      property: homelab_pull_dockerconfigjson
+---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageRepository
 metadata:
@@ -79,6 +103,34 @@ spec:
       order: asc
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: home-assistant
+  namespace: flux-system
+spec:
+  image: harbor.cloud.${CLUSTER_DOMAIN}/homelab/home-assistant
+  interval: 1m
+  secretRef:
+    name: harbor-homelab-pull
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: home-assistant
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: home-assistant
+  digestReflectionPolicy: Always
+  interval: 2m
+  filterTags:
+    pattern: '^(?P<ts>[0-9]{14})-[0-9a-f]{7,}$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageUpdateAutomation
 metadata:
   name: infra-private
@@ -97,12 +149,12 @@ spec:
         name: flux-image-automation
         email: flux-image-automation@homelab.internal
       messageTemplate: |
-        chore(sroster): update container images
+        chore(images): update container images
 
         {{range $resource, $changes := .Changed.Objects}}{{range $changes}}- {{.OldValue}} -> {{.NewValue}}
         {{end}}{{end}}
     push:
       branch: main
   update:
-    path: ./cluster/apps/sroster
+    path: ./cluster/apps
     strategy: Setters
