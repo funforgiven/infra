@@ -116,12 +116,11 @@ MikroTik WireGuard profile separately for infrastructure recovery.
 
 ### Service-router preshared key and ML-KEM-1024
 
-The routing peers enable native hybrid post-quantum key exchange (`NB_ENABLE_PQ_MLKEM=true`),
-negotiating rotating `X25519 + ML-KEM-1024` WireGuard preshared keys with `0.85.0+` peers.
-The Android service profile and routing peers also share a random 256-bit
-WireGuard preshared key (`NB_PRESHARED_KEY`) as a fallback for pre-0.85 clients so no
-peer ever degrades to classical-only WireGuard. The native MikroTik administrator
-profile uses a separate key and permissions.
+The routing peers enforce native hybrid post-quantum key exchange (`NB_ENABLE_PQ_MLKEM=true`
+and `NB_PQ_MLKEM_STRICT=true`), negotiating rotating `X25519 + ML-KEM-1024` WireGuard
+preshared keys and blocking traffic to any peer that has not established an ML-KEM key.
+The routing peers also retain a random 256-bit WireGuard preshared key (`NB_PRESHARED_KEY`)
+as defense-in-depth. The native MikroTik administrator profile uses a separate key and permissions.
 
 The routing container receives `NB_PRESHARED_KEY` from the immutable Secret
 in `access/router-psk.sops.yaml`. On Android, disconnect NetBird, open

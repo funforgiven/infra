@@ -95,6 +95,8 @@ spec:
             value: /var/lib/netbird/config
           - name: NB_ENABLE_PQ_MLKEM
             value: 'true'
+          - name: NB_PQ_MLKEM_STRICT
+            value: 'true'
           - name: NB_PRESHARED_KEY
             valueFrom:
               secretKeyRef:
