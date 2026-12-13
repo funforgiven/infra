@@ -67,11 +67,11 @@ Navidrome and AudioMuse browser sessions use ZITADEL refresh tokens and
 valid for 30 days. Existing sessions need one new login to receive refresh tokens.
 
 Create the first Navidrome administrator through its one-time setup page.
-Last.fm and ListenBrainz authorization is performed separately by each
-Navidrome user. Provider tokens remain in Navidrome state and its encrypted
-backups.
+ListenBrainz authorization is performed separately by each Navidrome user;
+Last.fm integration is disabled (`ND_LASTFM_ENABLED=false`). Provider tokens
+remain in Navidrome state and its encrypted backups.
 
-Navidrome sends plays directly to both linked providers. Its metadata agents are
+Navidrome sends plays directly to ListenBrainz. Its metadata agents are
 AudioMuse, ListenBrainz and Deezer. Koito stores a separate listening history on
 the `koito-data` PVC, which participates in the daily off-cluster volume snapshots.
 Open its dashboard through a loopback port-forward:

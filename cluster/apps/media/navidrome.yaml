@@ -147,18 +147,8 @@ spec:
           value: 'true'
         - name: ND_ENABLESHARING
           value: 'false'
-        - name: ND_LASTFM_APIKEY
-          valueFrom:
-            secretKeyRef:
-              name: media-runtime
-              key: ND_LASTFM_APIKEY
-        - name: ND_LASTFM_LANGUAGE
-          value: en
-        - name: ND_LASTFM_SECRET
-          valueFrom:
-            secretKeyRef:
-              name: media-runtime
-              key: ND_LASTFM_SECRET
+        - name: ND_LASTFM_ENABLED
+          value: 'false'
         - name: ND_LYRICSPRIORITY
           value: embedded,.lrc,.elrc,.ttml,.srt,.txt,nd-lyrics
         - name: ND_MUSICFOLDER
@@ -222,18 +212,8 @@ spec:
           value: 127.0.0.1/32,::1/128
         - name: ND_EXTAUTH_USERHEADER
           value: X-Forwarded-Preferred-Username
-        - name: ND_LASTFM_APIKEY
-          valueFrom:
-            secretKeyRef:
-              name: media-runtime
-              key: ND_LASTFM_APIKEY
-        - name: ND_LASTFM_LANGUAGE
-          value: en
-        - name: ND_LASTFM_SECRET
-          valueFrom:
-            secretKeyRef:
-              name: media-runtime
-              key: ND_LASTFM_SECRET
+        - name: ND_LASTFM_ENABLED
+          value: 'false'
         - name: ND_LOGLEVEL
           value: info
         - name: ND_LYRICSPRIORITY
