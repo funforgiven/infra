@@ -12,6 +12,12 @@ _: {
     - This public repository is owner- and host-agnostic. Never commit SOPS secrets, public keys, personal domains/emails, WAN IPs, Wi-Fi SSIDs/MACs, or concrete host-to-hardware bindings here; those belong in the companion private deployment repo (`infra-private`).
     - Run `nix run .#repository-secret-scan --accept-flake-config` before committing to enforce both `gitleaks` and privacy-pattern guards.
 
+    ## Security and post-quantum posture
+
+    - Default to the strongest supported security and post-quantum/hybrid cryptography across transport, authentication, storage, backups, and state; never weaken existing hardening or re-introduce classical-only or unencrypted fallbacks without explicit approval.
+    - Preserve the enforced baseline: TLS 1.3 with `X25519MLKEM768` (strict on private/management Envoy Gateways and Watchdog; keep Gateway certificates non-overlapping when mixing TLS policies or HTTP/2 `alpnProtocols`), NetBird strict ML-KEM (`NB_ENABLE_PQ_MLKEM=true`, `NB_PQ_MLKEM_STRICT=true`), Cilium IPsec, Ceph `msgr2 secure`, SSH `mlkem768x25519-sha256` + `ssh-mldsa44-ed25519` on managed Linux hosts, client-side encrypted offsite backups (`rclone crypt`, Kopia, Restic), and enforced OpenTofu state encryption (`tofu/mail-gcp`).
+    - Keep `cert-manager` internal CAs on ECDSA P-256 until Envoy/BoringSSL supports ML-DSA X.509 certificates.
+
     ## Nix and generated files
 
     - Never hand-edit generated files (`AGENTS.md`, `flake.nix`, `.gitignore`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `.pre-commit-config.yaml`); edit their Nix sources under `nix/` and regenerate via `write-flake`, `write-files`, or `nix develop`.
