@@ -16,6 +16,11 @@
 - Preserve the enforced baseline: TLS 1.3 with `X25519MLKEM768` (strict on private/management Envoy Gateways and Watchdog; keep Gateway certificates non-overlapping when mixing TLS policies or HTTP/2 `alpnProtocols`), NetBird strict ML-KEM (`NB_ENABLE_PQ_MLKEM=true`, `NB_PQ_MLKEM_STRICT=true`), Cilium IPsec, Ceph `msgr2 secure`, SSH `mlkem768x25519-sha256` + `ssh-mldsa44-ed25519` on managed Linux hosts, client-side encrypted offsite backups (`rclone crypt`, Kopia, Restic), and enforced OpenTofu state encryption (`tofu/mail-gcp`).
 - Keep `cert-manager` internal CAs on ECDSA P-256 until Envoy/BoringSSL supports ML-DSA X.509 certificates.
 
+## Declarative and pull-first architecture
+
+- Favor declarative, pull-reconciled infrastructure over imperative scripts or manual pushes; merging to `main` should converge hosts, cluster workloads, and cloud resources automatically without workstation steps (core physical networking is the intentional manual exception).
+- Avoid adding bespoke Python/shell installers, reconcilers, or wrappers when declarative manifests, NixOS/OpenTofu modules, baked OCI images, or standard upstream CLIs can express the same state.
+
 ## Nix and generated files
 
 - Never hand-edit generated files (`AGENTS.md`, `flake.nix`, `.gitignore`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `.pre-commit-config.yaml`); edit their Nix sources under `nix/` and regenerate via `write-flake`, `write-files`, or `nix develop`.
