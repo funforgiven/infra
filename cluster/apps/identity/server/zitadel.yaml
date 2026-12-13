@@ -28,6 +28,12 @@ spec:
         name: zitadel-charts
   driftDetection:
     mode: enabled
+    ignore:
+    - paths:
+      - /data
+      target:
+        kind: Secret
+        name: zitadel-login-service-key
   install:
     remediation:
       retries: 3
