@@ -204,7 +204,7 @@ locals {
       pkce_enabled         = false
       callback_urls        = ["https://netbird.${var.domain}/oauth2/callback"]
       logout_callback_urls = []
-      launch_url           = "https://netbird.${var.domain}"
+      launch_url           = null
       logo_url             = "${local.icon_base}/svg/netbird.svg"
       dark_logo_url        = "${local.icon_base}/svg/netbird-light.svg"
       allowed_groups       = ["infra_admin", "netbird_services"]

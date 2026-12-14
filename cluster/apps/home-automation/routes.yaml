@@ -11,6 +11,19 @@ spec:
   hostnames:
   - home.${CLUSTER_DOMAIN}
   rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /auth
+    filters:
+    - type: ResponseHeaderModifier
+      responseHeaderModifier:
+        set:
+        - name: Cache-Control
+          value: no-store
+    backendRefs:
+    - name: home-assistant
+      port: 8123
   - backendRefs:
     - name: home-assistant
       port: 8123
@@ -98,6 +111,10 @@ spec:
       authorizationEndpoint: https://id.${CLUSTER_DOMAIN}/authorize
       tokenEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/token
       endSessionEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/end-session
+      backendRefs:
+      - name: pocket-id
+        namespace: identity
+        port: 1411
     clientIDRef:
       name: zigbee-oidc
     clientSecret:
@@ -124,6 +141,10 @@ spec:
       - zigbee2mqtt
       remoteJWKS:
         uri: https://id.${CLUSTER_DOMAIN}/.well-known/jwks.json
+        backendRefs:
+        - name: pocket-id
+          namespace: identity
+          port: 1411
       extractFrom:
         cookies:
         - homelab-zigbee-id-token

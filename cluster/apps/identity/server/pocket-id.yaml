@@ -113,87 +113,92 @@ spec:
     path: /metrics
     interval: 30s
 ---
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
 metadata:
   name: pocket-id
   namespace: identity
 spec:
-  endpointSelector:
+  podSelector:
     matchLabels:
       app.kubernetes.io/name: pocket-id
       app.kubernetes.io/instance: pocket-id
+  policyTypes:
+  - Ingress
+  - Egress
   ingress:
-  - fromEndpoints:
-    - matchLabels:
-        k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-    - matchLabels:
-        k8s:io.kubernetes.pod.namespace: tofu-system
-        app.kubernetes.io/name: tf-runner
-    toPorts:
-    - ports:
-      - port: '1411'
-        protocol: TCP
-  - fromEndpoints:
-    - matchLabels:
-        app.kubernetes.io/name: pocket-id
-        app.kubernetes.io/instance: pocket-id
-    toPorts:
-    - ports:
-      - port: '1414'
-        protocol: UDP
-  - fromEndpoints:
-    - matchLabels:
-        k8s:io.kubernetes.pod.namespace: services-observability
-    toPorts:
-    - ports:
-      - port: '9464'
-        protocol: TCP
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: envoy-gateway-system
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: tofu-system
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: tf-runner
+    ports:
+    - port: 1411
+      protocol: TCP
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: pocket-id
+          app.kubernetes.io/instance: pocket-id
+    ports:
+    - port: 1414
+      protocol: UDP
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: services-observability
+    ports:
+    - port: 9464
+      protocol: TCP
   egress:
-  - toEndpoints:
-    - matchLabels:
-        k8s:io.kubernetes.pod.namespace: kube-system
-        k8s:k8s-app: kube-dns
-    toPorts:
-    - ports:
-      - port: '53'
-        protocol: ANY
-      rules:
-        dns:
-        - matchPattern: '*'
-  - toEndpoints:
-    - matchLabels:
-        cnpg.io/cluster: pocket-id-postgres
-    toPorts:
-    - ports:
-      - port: '5432'
-        protocol: TCP
-  - toEndpoints:
-    - matchLabels:
-        app.kubernetes.io/name: pocket-id
-        app.kubernetes.io/instance: pocket-id
-    toPorts:
-    - ports:
-      - port: '1414'
-        protocol: UDP
-  - toEndpoints:
-    - matchLabels:
-        k8s:io.kubernetes.pod.namespace: services-observability
-    toPorts:
-    - ports:
-      - port: '9880'
-        protocol: TCP
-  - toFQDNs:
-    - matchName: smtp.resend.com
-    toPorts:
-    - ports:
-      - port: '587'
-        protocol: TCP
-  - toFQDNs:
-    - matchName: cdn.jsdelivr.net
-    - matchName: mds.fidoalliance.org
-    - matchName: c-mds.fidoalliance.org
-    toPorts:
-    - ports:
-      - port: '443'
-        protocol: TCP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+  - to:
+    - podSelector:
+        matchLabels:
+          cnpg.io/cluster: pocket-id-postgres
+    ports:
+    - port: 5432
+      protocol: TCP
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: pocket-id
+          app.kubernetes.io/instance: pocket-id
+    ports:
+    - port: 1414
+      protocol: UDP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: services-observability
+    ports:
+    - port: 9880
+      protocol: TCP
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+    ports:
+    - port: 443
+      protocol: TCP
+    - port: 587
+      protocol: TCP

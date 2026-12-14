@@ -86,6 +86,10 @@ spec:
       authorizationEndpoint: https://id.${CLUSTER_DOMAIN}/authorize
       tokenEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/token
       endSessionEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/end-session
+      backendRefs:
+      - name: pocket-id
+        namespace: identity
+        port: 1411
     clientIDRef:
       name: navidrome-oidc
     clientSecret:
@@ -112,6 +116,10 @@ spec:
       - navidrome
       remoteJWKS:
         uri: https://id.${CLUSTER_DOMAIN}/.well-known/jwks.json
+        backendRefs:
+        - name: pocket-id
+          namespace: identity
+          port: 1411
       extractFrom:
         cookies:
         - homelab-navidrome-id-token
@@ -222,6 +230,10 @@ spec:
       authorizationEndpoint: https://id.${CLUSTER_DOMAIN}/authorize
       tokenEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/token
       endSessionEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/end-session
+      backendRefs:
+      - name: pocket-id
+        namespace: identity
+        port: 1411
     clientIDRef:
       name: audiomuse-oidc
     clientSecret:
@@ -248,6 +260,10 @@ spec:
       - audiomuse
       remoteJWKS:
         uri: https://id.${CLUSTER_DOMAIN}/.well-known/jwks.json
+        backendRefs:
+        - name: pocket-id
+          namespace: identity
+          port: 1411
       extractFrom:
         cookies:
         - homelab-audiomuse-id-token

@@ -151,3 +151,21 @@ spec:
     backendRefs:
     - name: pocket-id
       port: 1411
+---
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-sso-security-policies
+  namespace: identity
+spec:
+  from:
+  - group: gateway.envoyproxy.io
+    kind: SecurityPolicy
+    namespace: home-automation
+  - group: gateway.envoyproxy.io
+    kind: SecurityPolicy
+    namespace: media
+  to:
+  - group: ''
+    kind: Service
+    name: pocket-id
