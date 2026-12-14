@@ -8,6 +8,30 @@ anonymous:
     - path: /healthz
 jwt:
   - issuer:
+      url: https://id.example.invalid
+      audiences:
+        - kubernetes-homelab
+    claimValidationRules:
+      - expression: >-
+          'groups' in claims &&
+          ('infra-admin' in claims.groups || 'infra-viewer' in claims.groups)
+        message: an Infrastructure group is required
+    claimMappings:
+      username:
+        expression: "'pocketid:' + claims.sub"
+      uid:
+        expression: claims.sub
+      groups:
+        expression: >-
+          'infra-admin' in claims.groups
+          ? ['homelab:infra-admin']
+          : ['homelab:infra-viewer']
+    userValidationRules:
+      - expression: "!user.username.startsWith('system:')"
+        message: usernames in the system namespace are reserved
+      - expression: "user.groups.all(group, !group.startsWith('system:'))"
+        message: groups in the system namespace are reserved
+  - issuer:
       url: https://auth.cloud.example.invalid
       audiences:
         - "000000000000000001"

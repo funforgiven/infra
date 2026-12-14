@@ -102,7 +102,7 @@ spec:
       - client
       sso:
         enabled: true
-        issuer: https://auth.cloud.${CLUSTER_DOMAIN}
+        issuer: https://id.${CLUSTER_DOMAIN}
         redirectUrl: https://argo.ops.${CLUSTER_DOMAIN}/oauth2/callback
         clientId:
           name: argo-server-sso
@@ -114,6 +114,7 @@ spec:
         - openid
         - profile
         - email
+        - groups
         rbac:
           enabled: true
           secretWhitelist:

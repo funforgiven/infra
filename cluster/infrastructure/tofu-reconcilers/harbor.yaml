@@ -9,6 +9,8 @@ spec:
   approvePlan: auto
   destroyResourcesOnDeletion: false
   upgradeOnInit: false
+  dependsOn:
+  - name: pocket-id
   path: ./tofu/harbor
   sourceRef:
     kind: GitRepository
@@ -22,6 +24,11 @@ spec:
     name: tofu-harbor-vars
   - kind: Secret
     name: tofu-harbor-credentials
+  - kind: Secret
+    name: tofu-pocket-id-outputs
+    varsKeys:
+    - harbor_client_id
+    - harbor_client_secret
   writeOutputsToSecret:
     name: tofu-harbor-outputs
     outputs:

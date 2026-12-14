@@ -227,22 +227,28 @@ spec:
           strict_transport_security: true
         users:
           allow_sign_up: false
+        auth:
+          disable_login_form: true
+          oauth_allow_insecure_email_lookup: true
+        auth.basic:
+          enabled: false
         auth.anonymous:
           enabled: false
         auth.generic_oauth:
           enabled: true
-          name: ZITADEL
+          name: ${CLUSTER_BRAND} ID
           allow_sign_up: true
-          auto_login: false
-          scopes: openid profile email offline_access
-          auth_url: https://auth.cloud.${CLUSTER_DOMAIN}/oauth/v2/authorize
-          token_url: https://auth.cloud.${CLUSTER_DOMAIN}/oauth/v2/token
-          api_url: https://auth.cloud.${CLUSTER_DOMAIN}/oidc/v1/userinfo
+          auto_login: true
+          use_pkce: true
+          scopes: openid profile email groups offline_access
+          auth_url: https://id.${CLUSTER_DOMAIN}/authorize
+          token_url: https://id.${CLUSTER_DOMAIN}/api/oidc/token
+          api_url: https://id.${CLUSTER_DOMAIN}/api/oidc/userinfo
+          signout_redirect_url: https://id.${CLUSTER_DOMAIN}/api/oidc/end-session?post_logout_redirect_uri=https%3A%2F%2Fgrafana.ops.${CLUSTER_DOMAIN}%2F
           use_refresh_token: true
-          groups_attribute_path: keys("urn:zitadel:iam:org:project:${ZITADEL_INFRA_PROJECT_ID}:roles")
+          groups_attribute_path: groups
           allowed_groups: infra-admin infra-viewer
-          role_attribute_path: contains(keys("urn:zitadel:iam:org:project:${ZITADEL_INFRA_PROJECT_ID}:roles"),
-            'infra-admin') && 'GrafanaAdmin' || 'Viewer'
+          role_attribute_path: contains(groups[*], 'infra-admin') && 'GrafanaAdmin' || 'Viewer'
           allow_assign_grafana_admin: true
           role_attribute_strict: true
         plugins:

@@ -213,7 +213,7 @@ locals {
       name                 = "Sroster"
       client_id            = "sroster-production"
       is_public            = false
-      pkce_enabled         = false
+      pkce_enabled         = true
       callback_urls        = ["https://sroster.${var.domain}/auth/callback"]
       logout_callback_urls = ["https://sroster.${var.domain}/"]
       launch_url           = "https://sroster.${var.domain}"
@@ -225,7 +225,7 @@ locals {
       name                 = "Sroster Local Development"
       client_id            = "sroster-development"
       is_public            = false
-      pkce_enabled         = false
+      pkce_enabled         = true
       callback_urls        = ["http://localhost:8000/auth/callback"]
       logout_callback_urls = ["http://localhost:8000/"]
       launch_url           = null
@@ -276,6 +276,10 @@ resource "pocketid_client" "app" {
   logo_url             = each.value.logo_url
   dark_logo_url        = each.value.dark_logo_url
   allowed_user_groups  = [for g in each.value.allowed_groups : pocketid_group.role[g].id]
+}
+
+output "owner_user_id" {
+  value = pocketid_user.owner.id
 }
 
 output "kubernetes_client_id" {

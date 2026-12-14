@@ -10,7 +10,7 @@ spec:
   destroyResourcesOnDeletion: false
   upgradeOnInit: false
   dependsOn:
-  - name: identity
+  - name: pocket-id
   path: ./tofu/netbird
   sourceRef:
     kind: GitRepository
@@ -28,7 +28,7 @@ spec:
   - kind: Secret
     name: tofu-netbird-credentials
   - kind: Secret
-    name: tofu-identity-outputs
+    name: tofu-pocket-id-outputs
     varsKeys:
     - netbird_client_id
     - netbird_client_secret

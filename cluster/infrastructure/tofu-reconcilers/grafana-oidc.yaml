@@ -15,9 +15,9 @@ spec:
   data:
   - secretKey: GF_AUTH_GENERIC_OAUTH_CLIENT_ID
     remoteRef:
-      key: tofu-identity-outputs
+      key: tofu-pocket-id-outputs
       property: grafana_client_id
   - secretKey: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
     remoteRef:
-      key: tofu-identity-outputs
+      key: tofu-pocket-id-outputs
       property: grafana_client_secret

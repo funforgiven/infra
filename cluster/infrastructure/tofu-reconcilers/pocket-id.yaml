@@ -25,6 +25,7 @@ spec:
   writeOutputsToSecret:
     name: tofu-pocket-id-outputs
     outputs:
+    - owner_user_id
     - kubernetes_client_id
     - grafana_client_id
     - grafana_client_secret

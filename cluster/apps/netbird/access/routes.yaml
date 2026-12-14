@@ -46,7 +46,7 @@ spec:
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: netbird-navidrome
+  name: netbird-navidrome-subsonic
   namespace: media
 spec:
   parentRefs:
@@ -82,6 +82,9 @@ spec:
     - path:
         type: PathPrefix
         value: /rest
+    - path:
+        type: Exact
+        value: /ping
     filters:
     - type: RequestHeaderModifier
       requestHeaderModifier:
@@ -94,9 +97,86 @@ spec:
     backendRefs:
     - name: navidrome
       port: 4533
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: netbird-navidrome
+  namespace: media
+spec:
+  parentRefs:
+  - name: netbird-services
+    namespace: services-network
+    sectionName: https
+  hostnames:
+  - music.${CLUSTER_DOMAIN}
+  rules:
   - backendRefs:
     - name: navidrome
-      port: 4180
+      port: 4533
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: netbird-navidrome-sso
+  namespace: media
+spec:
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: netbird-navidrome
+  oidc:
+    provider:
+      issuer: https://id.${CLUSTER_DOMAIN}
+      authorizationEndpoint: https://id.${CLUSTER_DOMAIN}/authorize
+      tokenEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/token
+      endSessionEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/end-session
+    clientIDRef:
+      name: navidrome-oidc
+    clientSecret:
+      name: navidrome-oidc
+    redirectURL: https://music.${CLUSTER_DOMAIN}/oauth2/callback
+    logoutPath: /oauth2/sign_out
+    scopes:
+    - openid
+    - profile
+    - email
+    - groups
+    - offline_access
+    refreshToken: true
+    cookieConfig:
+      sameSite: Lax
+    cookieNames:
+      accessToken: homelab-navidrome-access-token
+      idToken: homelab-navidrome-id-token
+  jwt:
+    providers:
+    - name: pocket-id
+      issuer: https://id.${CLUSTER_DOMAIN}
+      audiences:
+      - navidrome
+      remoteJWKS:
+        uri: https://id.${CLUSTER_DOMAIN}/.well-known/jwks.json
+      extractFrom:
+        cookies:
+        - homelab-navidrome-id-token
+      claimToHeaders:
+      - claim: preferred_username
+        header: X-Forwarded-Preferred-Username
+  authorization:
+    defaultAction: Deny
+    rules:
+    - name: media-users
+      action: Allow
+      principal:
+        jwt:
+          provider: pocket-id
+          claims:
+          - name: groups
+            valueType: StringArray
+            values:
+            - infra-admin
+            - media-users
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -130,4 +210,63 @@ spec:
   rules:
   - backendRefs:
     - name: audiomuse
-      port: 4180
+      port: 8000
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: netbird-audiomuse-sso
+  namespace: media
+spec:
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: netbird-audiomuse
+  oidc:
+    provider:
+      issuer: https://id.${CLUSTER_DOMAIN}
+      authorizationEndpoint: https://id.${CLUSTER_DOMAIN}/authorize
+      tokenEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/token
+      endSessionEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/end-session
+    clientIDRef:
+      name: audiomuse-oidc
+    clientSecret:
+      name: audiomuse-oidc
+    redirectURL: https://audiomuse.${CLUSTER_DOMAIN}/oauth2/callback
+    logoutPath: /oauth2/sign_out
+    scopes:
+    - openid
+    - profile
+    - email
+    - groups
+    - offline_access
+    refreshToken: true
+    cookieConfig:
+      sameSite: Lax
+    cookieNames:
+      accessToken: homelab-audiomuse-access-token
+      idToken: homelab-audiomuse-id-token
+  jwt:
+    providers:
+    - name: pocket-id
+      issuer: https://id.${CLUSTER_DOMAIN}
+      audiences:
+      - audiomuse
+      remoteJWKS:
+        uri: https://id.${CLUSTER_DOMAIN}/.well-known/jwks.json
+      extractFrom:
+        cookies:
+        - homelab-audiomuse-id-token
+  authorization:
+    defaultAction: Deny
+    rules:
+    - name: operators
+      action: Allow
+      principal:
+        jwt:
+          provider: pocket-id
+          claims:
+          - name: groups
+            valueType: StringArray
+            values:
+            - infra-admin

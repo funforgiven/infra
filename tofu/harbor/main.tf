@@ -27,11 +27,45 @@ variable "harbor_password" {
   sensitive   = true
 }
 
+variable "harbor_client_id" {
+  description = "Pocket ID OIDC client ID for Harbor SSO"
+  type        = string
+  sensitive   = true
+}
+
+variable "harbor_client_secret" {
+  description = "Pocket ID OIDC client secret for Harbor SSO"
+  type        = string
+  sensitive   = true
+}
+
+variable "oidc_name" {
+  description = "Display name of the OIDC provider in Harbor"
+  type        = string
+  default     = "Pocket ID"
+}
+
 provider "harbor" {
   url      = "https://harbor.ops.${var.domain}"
   username = var.harbor_username
   password = var.harbor_password
   insecure = false
+}
+
+resource "harbor_config_auth" "oidc" {
+  auth_mode          = "oidc_auth"
+  primary_auth_mode  = true
+  oidc_name          = var.oidc_name
+  oidc_endpoint      = "https://id.${var.domain}"
+  oidc_client_id     = var.harbor_client_id
+  oidc_client_secret = var.harbor_client_secret
+  oidc_scope         = "openid,profile,email,groups"
+  oidc_groups_claim  = "groups"
+  oidc_admin_group   = "infra-admin"
+  oidc_user_claim    = "preferred_username"
+  oidc_verify_cert   = true
+  oidc_auto_onboard  = true
+  oidc_logout        = true
 }
 
 resource "harbor_project" "sroster" {

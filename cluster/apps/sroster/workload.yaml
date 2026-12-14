@@ -42,7 +42,7 @@ spec:
       labels:
         app.kubernetes.io/name: sroster-api
       annotations:
-        sroster.homelab.internal/oidc-config: production-project-v2
+        sroster.homelab.internal/oidc-config: pocket-id-v1
         sroster.homelab.internal/telegram-config: production-v1
     spec:
       automountServiceAccountToken: false
@@ -62,6 +62,8 @@ spec:
         env:
         - name: SROSTER_ORIGIN
           value: https://sroster.${CLUSTER_DOMAIN}
+        - name: SROSTER_OIDC_ISSUER
+          value: https://id.${CLUSTER_DOMAIN}
         - name: MALLOC_ARENA_MAX
           value: "4"
         - name: SROSTER_MAP_ASSETS

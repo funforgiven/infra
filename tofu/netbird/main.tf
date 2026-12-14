@@ -101,10 +101,15 @@ resource "netbird_account_settings" "homelab" {
   auto_update_version                = "disabled"
 }
 
-resource "netbird_identity_provider" "zitadel" {
+moved {
+  from = netbird_identity_provider.zitadel
+  to   = netbird_identity_provider.pocket_id
+}
+
+resource "netbird_identity_provider" "pocket_id" {
   name          = var.brand
-  type          = "zitadel"
-  issuer        = "https://auth.cloud.${var.domain}"
+  type          = "pocketid"
+  issuer        = "https://id.${var.domain}"
   client_id     = var.netbird_client_id
   client_secret = var.netbird_client_secret
   depends_on    = [netbird_policy.default, netbird_account_settings.homelab]

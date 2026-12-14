@@ -72,9 +72,6 @@ spec:
   - group: gateway.networking.k8s.io
     kind: HTTPRoute
     name: home-assistant-onboarding
-  - group: gateway.networking.k8s.io
-    kind: HTTPRoute
-    name: zigbee2mqtt
   authorization:
     defaultAction: Deny
     rules:
@@ -84,6 +81,68 @@ spec:
         clientCIDRs:
         - ${CLUSTER_LAN_CIDR}
         - ${CLUSTER_VPN_ADMIN_CIDR}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: zigbee2mqtt-sso
+  namespace: home-automation
+spec:
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: zigbee2mqtt
+  oidc:
+    provider:
+      issuer: https://id.${CLUSTER_DOMAIN}
+      authorizationEndpoint: https://id.${CLUSTER_DOMAIN}/authorize
+      tokenEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/token
+      endSessionEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/end-session
+    clientIDRef:
+      name: zigbee-oidc
+    clientSecret:
+      name: zigbee-oidc
+    redirectURL: https://zigbee.ops.${CLUSTER_DOMAIN}/oauth2/callback
+    logoutPath: /oauth2/sign_out
+    scopes:
+    - openid
+    - profile
+    - email
+    - groups
+    - offline_access
+    refreshToken: true
+    cookieConfig:
+      sameSite: Lax
+    cookieNames:
+      accessToken: homelab-zigbee-access-token
+      idToken: homelab-zigbee-id-token
+  jwt:
+    providers:
+    - name: pocket-id
+      issuer: https://id.${CLUSTER_DOMAIN}
+      audiences:
+      - zigbee2mqtt
+      remoteJWKS:
+        uri: https://id.${CLUSTER_DOMAIN}/.well-known/jwks.json
+      extractFrom:
+        cookies:
+        - homelab-zigbee-id-token
+  authorization:
+    defaultAction: Deny
+    rules:
+    - name: operators
+      action: Allow
+      principal:
+        clientCIDRs:
+        - ${CLUSTER_LAN_CIDR}
+        - ${CLUSTER_VPN_ADMIN_CIDR}
+        jwt:
+          provider: pocket-id
+          claims:
+          - name: groups
+            valueType: StringArray
+            values:
+            - infra-admin
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: BackendTrafficPolicy

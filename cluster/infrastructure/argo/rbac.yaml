@@ -4,7 +4,7 @@ metadata:
   name: argo-sso-admin
   namespace: argo
   annotations:
-    workflows.argoproj.io/rbac-rule: 'true'
+    workflows.argoproj.io/rbac-rule: "'infra-admin' in groups"
     workflows.argoproj.io/rbac-rule-precedence: '1'
 ---
 apiVersion: v1

@@ -48,6 +48,46 @@ if not http.exists():
         },
     }))
 
+# Render declarative OIDC auth configuration whenever auth_oidc is baked into the image.
+oidc_dir = Path('/oidc-credentials')
+if (ha / 'custom_components/auth_oidc/manifest.json').exists() and (oidc_dir / 'client_id').exists():
+    client_id = (oidc_dir / 'client_id').read_text().strip()
+    client_secret = (oidc_dir / 'client_secret').read_text().strip()
+    if not client_id or not client_secret:
+        raise SystemExit('Invalid Home Assistant OIDC credential')
+    domain = os.environ.get('CLUSTER_DOMAIN', 'example.invalid')
+    brand = os.environ.get('CLUSTER_BRAND', 'Homelab')
+    auth_oidc_path = ha / 'auth_oidc.yaml'
+    auth_oidc_path.write_text(
+        f'client_id: {json.dumps(client_id)}\n'
+        f'client_secret: {json.dumps(client_secret)}\n'
+        f'discovery_url: {json.dumps(f"https://id.{domain}/.well-known/openid-configuration")}\n'
+        f'display_name: {json.dumps(f"{brand} ID")}\n'
+        'id_token_signing_alg: RS256\n'
+        'groups_scope: groups\n'
+        'claims:\n'
+        '  display_name: name\n'
+        '  username: preferred_username\n'
+        '  groups: groups\n'
+        'roles:\n'
+        '  admin: infra-admin\n'
+        '  user: home-users\n'
+        'features:\n'
+        '  automatic_user_linking: true\n'
+        '  automatic_person_creation: false\n'
+        '  include_groups_scope: true\n'
+        '  force_https: true\n'
+        '  default_redirect: true\n'
+        'network:\n'
+        '  tls_verify: true\n'
+    )
+    os.chmod(auth_oidc_path, 0o600)
+    ha_config = ha / 'configuration.yaml'
+    config_text = ha_config.read_text()
+    if not any(line.strip().startswith('auth_oidc:') for line in config_text.splitlines()):
+        suffix = '' if config_text.endswith('\n') else '\n'
+        ha_config.write_text(f'{config_text}{suffix}auth_oidc: !include auth_oidc.yaml\n')
+
 credentials = Path('/credentials')
 runtime = Path('/runtime')
 runtime.mkdir(exist_ok=True)
