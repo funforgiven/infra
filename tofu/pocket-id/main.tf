@@ -21,7 +21,7 @@ variable "api_token" {
 }
 
 variable "domain" {
-  description = "Primary DNS domain for OIDC client URLs and break-glass identity"
+  description = "Primary DNS domain for OIDC client URLs"
   type        = string
 }
 
@@ -241,16 +241,6 @@ resource "pocketid_group" "role" {
 
   name          = each.value.name
   friendly_name = each.value.friendly_name
-}
-
-resource "pocketid_user" "breakglass" {
-  username       = "iam-breakglass"
-  email          = "iam-breakglass@${var.domain}"
-  first_name     = "IAM"
-  last_name      = "Breakglass"
-  is_admin       = true
-  email_verified = true
-  groups         = local.admin_groups
 }
 
 resource "pocketid_user" "owner" {
