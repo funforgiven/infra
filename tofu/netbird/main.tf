@@ -101,11 +101,6 @@ resource "netbird_account_settings" "homelab" {
   auto_update_version                = "disabled"
 }
 
-moved {
-  from = netbird_identity_provider.zitadel
-  to   = netbird_identity_provider.pocket_id
-}
-
 resource "netbird_identity_provider" "pocket_id" {
   name          = var.brand
   type          = "pocketid"
