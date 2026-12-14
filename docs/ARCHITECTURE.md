@@ -5,7 +5,7 @@ servers. Every server also schedules applications and is a Ceph failure domain.
 
 K3s is used for the NixOS-native module, embedded-etcd lifecycle and lower
 host maintenance burden. Kubernetes is pinned by `flake.lock`, currently
-1.36.4+k3s1. Traefik, ServiceLB, local-path storage, bundled network policy and
+1.36.6+k3s1. Traefik, ServiceLB, local-path storage, bundled network policy and
 the bundled Helm controller are disabled. Flux owns application/Helm lifecycles.
 The first server initializes etcd; the other two join through the API VIP.
 
@@ -13,16 +13,17 @@ Cilium 1.20.2 supplies the primary VXLAN pod network and eBPF service routing.
 Kube-proxy is disabled. Its official OCI chart is pinned by manifest digest;
 the matching upstream CRDs are vendored and hash checked. Flux owns the Helm
 release after the identical configuration is installed during CNI bootstrap.
-Standard Kubernetes NetworkPolicies enforce Matrix and NetBird allowlists.
+Standard Kubernetes NetworkPolicies enforce Pocket ID and NetBird allowlists.
 Backup jobs use Cilium policies to isolate restore helpers.
 
-MetalLB announces IPv4 VIPs on the management and services VLANs. It keeps
-the `externalTrafficPolicy: Local` client-address behavior. Cilium L2
-announcements are incompatible with that setting, so replacing MetalLB needs a
-separate BGP or service-routing design. Envoy Gateway handles listeners,
-admission and routing. Cilium's Gateway API, ingress, L2 announcement and BGP
-controllers are disabled, and it does not allocate LoadBalancer addresses. Its
-unused L7 proxy/Envoy and Hubble relay/UI are disabled to limit workloads.
+Cilium BGP Control Plane and LB-IPAM allocate and announce IPv4 `/32` VIPs on
+the management and services VLANs by peering over eBGP with the core router,
+preserving `externalTrafficPolicy: Local` client-address behavior across all
+three Gateways (`management`, `services`, `public`). Envoy Gateway handles
+listeners, admission and routing. Cilium's Gateway API, ingress, and L2
+announcement controllers are disabled. Its unused L7 proxy/Envoy and Hubble
+relay/UI are disabled to limit workloads (so L7 `CiliumNetworkPolicy` rules are
+unsupported).
 
 The host-level keepalived service owns only the Kubernetes API VIP and does
 not require CNI or Flux to bootstrap. Multus/macvlan provides IoT and the
@@ -54,7 +55,7 @@ The recovery overlay holds stateful applications and `tofu-reconcilers` until
 their data is restored. External cloud and SaaS OpenTofu roots (`tofu/r2`,
 `tofu/dns`, `tofu/resend`, `tofu/monitoring-gcp`, `tofu/mail-gcp`) run via
 path-filtered GitHub Actions on `infra-private` with encrypted remote state;
-cluster-local roots (`tofu/identity`, `tofu/netbird`, `tofu/harbor`) reconcile
+cluster-local roots (`tofu/pocket-id`, `tofu/netbird`, `tofu/harbor`) reconcile
 continuously in K3s via `flux-iac/tofu-controller` (state in `tofu-system`
 Kubernetes Secrets) and distribute dynamic OIDC/Harbor outputs through an
 in-cluster-only External Secrets Operator (`ClusterSecretStore/tofu-outputs`).
@@ -63,14 +64,14 @@ UniFi OS Server requires its supported Ubuntu environment. A single small
 KubeVirt VM runs it with a fixed IP, controlled through Kubernetes; the three
 physical machines are NixOS.
 
-K3s v1.36.4+k3s1 `pkg/executor/embed/embed.go` sets embedded CNI paths only
+K3s v1.36.6+k3s1 `pkg/executor/embed/embed.go` sets embedded CNI paths only
 when flannel is enabled. With flannel disabled, Cilium, Multus and the pinned
 static secondary plugins use the standard containerd CNI paths `/opt/cni/bin`
 and `/etc/cni/net.d`. Recheck this when upgrading K3s. Router/switch VLAN
 tables live in `network/inventory`. NixOS hosts create VLANs 20, 30,
 40 and 50.
 
-Home Assistant uses a dedicated HTTP-only MetalLB Service (`CLUSTER_HA_VIP`) on
+Home Assistant uses a dedicated HTTP-only Cilium LB-IPAM Service (`CLUSTER_HA_VIP`) on
 port 8123. The internal Service carries Zigbee UI and metrics ports for
 gateway/monitoring access. LAN access is restricted to the trusted VLAN and the
 workstation's administrative WireGuard address; the IoT attachment keeps its

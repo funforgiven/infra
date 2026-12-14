@@ -15,8 +15,8 @@ deployment repository (`infra-private`) that consumes this repository as:
 
 - `nix/`: reusable dendritic NixOS/Home Manager modules (`core/`, `hardware/`, `workstation/`, `users/`, `hosts/`, `homelab/`, `packages/`, `repo/`) exported as `flakeModules.default`, plus fixture hosts under `nix/_public/` for standalone validation.
   - `nix/hosts/cluster/`: parameterized cluster node modules, declarative mirrored-SATA disko, NixOS networking, K3s, and example inventory (`inventory.example.json`).
-- `cluster/`: sanitized Kustomize bases for Flux infrastructure (`metallb/`, `rook/`, `velero/`, `cilium/`, `gateway/`, `observability/`, etc.), applications, and disaster-recovery overlay (`recovery/`).
-- `tofu/`: parameterized OpenTofu roots for identity (ZITADEL), Cloudflare DNS, GCP mail, and NetBird.
+- `cluster/`: sanitized Kustomize bases for Flux infrastructure (`cilium/`, `gateway/`, `rook/`, `velero/`, `observability/`, etc.), applications, and disaster-recovery overlay (`recovery/`).
+- `tofu/`: parameterized OpenTofu roots for identity (Pocket ID), Harbor, NetBird, Cloudflare DNS, Resend, R2, and GCP mail/monitoring.
 - `network/`: RouterOS and Omada Ansible/Python reconcilers, example inventory fixtures (`inventory/`), and runbooks.
 - `machines/`: generic non-NixOS host setup scripts and runbooks (`mail-gcp/`, `windows/`, `pikvm/`).
 - `ops/`: validation (`validation/`), example credential/backup contracts (`contracts/`), activation CLIs (`activation/`), and shared helpers (`tools/`).
