@@ -51,6 +51,15 @@ spec:
     kubernetes:
       envoyDeployment:
         replicas: 2
+        pod:
+          topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels:
+                gateway.envoyproxy.io/owning-gateway-name: services
+                gateway.envoyproxy.io/owning-gateway-namespace: services-network
         container:
           resources:
             requests:
@@ -63,8 +72,7 @@ spec:
         externalTrafficPolicy: Local
         allocateLoadBalancerNodePorts: false
         annotations:
-          metallb.io/address-pool: services
-          metallb.io/loadBalancerIPs: ${CLUSTER_SERVICES_GW_VIP}
+          lbipam.cilium.io/ips: ${CLUSTER_SERVICES_GW_VIP}
       envoyPDB:
         minAvailable: 1
 ---

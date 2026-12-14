@@ -26,8 +26,7 @@ metadata:
   name: home-assistant-lan
   namespace: home-automation
   annotations:
-    metallb.io/address-pool: services
-    metallb.io/loadBalancerIPs: ${CLUSTER_HA_VIP}
+    lbipam.cilium.io/ips: ${CLUSTER_HA_VIP}
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Local

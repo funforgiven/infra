@@ -163,8 +163,7 @@ metadata:
   name: netbird-stun
   namespace: netbird
   annotations:
-    metallb.io/address-pool: services
-    metallb.io/loadBalancerIPs: ${CLUSTER_NETBIRD_STUN_VIP}
+    lbipam.cilium.io/ips: ${CLUSTER_NETBIRD_STUN_VIP}
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Local

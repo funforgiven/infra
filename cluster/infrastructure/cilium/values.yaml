@@ -67,7 +67,7 @@ l2announcements:
   enabled: false
 bgpControlPlane:
   enabled: true
-defaultLBServiceIPAM: none
+defaultLBServiceIPAM: lbipam
 hubble:
   enabled: true
   relay:

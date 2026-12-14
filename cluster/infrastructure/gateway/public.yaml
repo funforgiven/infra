@@ -44,6 +44,15 @@ spec:
     kubernetes:
       envoyDeployment:
         replicas: 2
+        pod:
+          topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels:
+                gateway.envoyproxy.io/owning-gateway-name: public
+                gateway.envoyproxy.io/owning-gateway-namespace: services-network
         container:
           resources:
             requests:
@@ -58,7 +67,8 @@ spec:
           type: StrategicMerge
           value:
             metadata:
-              annotations: {}
+              annotations:
+                lbipam.cilium.io/ips: ${CLUSTER_PUBLIC_GW_VIP}
             spec:
               loadBalancerIP: ${CLUSTER_PUBLIC_GW_VIP}
 ---

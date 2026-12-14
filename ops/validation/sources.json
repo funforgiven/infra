@@ -105,12 +105,6 @@
   "vendors": {
     "files": [
       {
-        "file": "cluster/infrastructure/metallb/install/vendor/install.yaml",
-        "url": "https://raw.githubusercontent.com/metallb/metallb/v0.16.1/config/manifests/metallb-native.yaml",
-        "sourceSHA256": "bf25feebb7582ca7df845efd52ffbc2960d6cbf4cfc972f47fded9f788b67f0b",
-        "localSHA256": "bf25feebb7582ca7df845efd52ffbc2960d6cbf4cfc972f47fded9f788b67f0b"
-      },
-      {
         "file": "cluster/infrastructure/multus/vendor/multus.yaml",
         "url": "https://raw.githubusercontent.com/k8snetworkplumbingwg/multus-cni/v4.3.1/deployments/multus-daemonset-thick.yml",
         "sourceSHA256": "24fb29530b760d28126bba76bd91fac8fd74100b53d9fc65943c223e3a82be30",
@@ -294,16 +288,6 @@
     ],
     "images": [
       {
-        "image": "quay.io/metallb/controller",
-        "tag": "v0.16.1",
-        "digest": "sha256:f51ab515de9ccd20dc3dccb093e48df8adddac019326c456f449e55ba91b6420"
-      },
-      {
-        "image": "quay.io/metallb/speaker",
-        "tag": "v0.16.1",
-        "digest": "sha256:16561e96531e1852d5c229ad7fae6e994dcfa983ff7f4de6b6208b34a4e2ddbc"
-      },
-      {
         "image": "registry.k8s.io/sig-storage/snapshot-controller",
         "tag": "v8.5.0",
         "digest": "sha256:74ca61ab13e978f03cf0f336a607281d15f04cda0a38a881306365473b28a3d8"
@@ -404,6 +388,10 @@
       "resources": 25
     },
     {
+      "path": "cluster/infrastructure/cilium/bgp",
+      "resources": 5
+    },
+    {
       "path": "cluster/infrastructure/controllers",
       "resources": 20
     },
@@ -438,14 +426,6 @@
     {
       "path": "cluster/infrastructure/kubevirt",
       "resources": 11
-    },
-    {
-      "path": "cluster/infrastructure/metallb/install",
-      "resources": 26
-    },
-    {
-      "path": "cluster/infrastructure/metallb/pools",
-      "resources": 4
     },
     {
       "path": "cluster/infrastructure/multus",

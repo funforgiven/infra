@@ -1,7 +1,7 @@
 # One homelab Kubernetes cluster
 
 The three NixOS hosts run K3s with embedded etcd, Cilium with kube-proxy replacement,
-MetalLB, Multus and direct Rook-Ceph CSI. Flux owns the semantic dependency
+Cilium BGP Control Plane, Multus and direct Rook-Ceph CSI. Flux owns the semantic dependency
 graph in [`waves/stages.yaml`](waves/stages.yaml); folder numbering is unnecessary.
 Shared settings for every stage are set once in
 [`waves/kustomization.yaml`](waves/kustomization.yaml). Identity, DNS, GCP mail

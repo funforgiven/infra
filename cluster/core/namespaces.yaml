@@ -141,14 +141,6 @@ metadata:
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: metallb-system
-  labels:
-    pod-security.kubernetes.io/enforce: privileged
-    gateway.homelab.internal/private: allowed
----
-apiVersion: v1
-kind: Namespace
-metadata:
   name: kubevirt
   labels:
     pod-security.kubernetes.io/enforce: privileged

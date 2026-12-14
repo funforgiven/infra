@@ -6,8 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/name: valheim
   annotations:
-    metallb.io/address-pool: services
-    metallb.io/loadBalancerIPs: ${CLUSTER_VALHEIM_VIP}
+    lbipam.cilium.io/ips: ${CLUSTER_VALHEIM_VIP}
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Cluster

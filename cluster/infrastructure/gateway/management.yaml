@@ -82,8 +82,7 @@ spec:
         allocateLoadBalancerNodePorts: false
         externalTrafficPolicy: Cluster
         annotations:
-          metallb.io/address-pool: management
-          metallb.io/loadBalancerIPs: ${CLUSTER_MGMT_GW_VIP}
+          lbipam.cilium.io/ips: ${CLUSTER_MGMT_GW_VIP}
         labels:
           infra.homelab.internal/vip-purpose: management-gateway
       envoyPDB:

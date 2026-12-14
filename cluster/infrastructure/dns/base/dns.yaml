@@ -107,11 +107,9 @@ metadata:
   namespace: network-services
   labels:
     app.kubernetes.io/name: internal-coredns
-    infra.homelab.internal/l2-announcement: vlan20
     infra.homelab.internal/vip-purpose: internal-dns
   annotations:
-    metallb.io/address-pool: management
-    metallb.io/loadBalancerIPs: ${CLUSTER_DNS_VIP}
+    lbipam.cilium.io/ips: ${CLUSTER_DNS_VIP}
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Cluster

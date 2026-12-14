@@ -135,11 +135,9 @@ in
             6443
             10250
             4240
-            7946
           ];
           allowedUDPPorts = [
             8472
-            7946
           ];
         };
         ${cephVlanIf} = {

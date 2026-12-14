@@ -4,8 +4,7 @@ metadata:
   name: beamng-earth
   namespace: games
   annotations:
-    metallb.io/address-pool: services
-    metallb.io/loadBalancerIPs: ${CLUSTER_BEAMNG_VIP}
+    lbipam.cilium.io/ips: ${CLUSTER_BEAMNG_VIP}
 spec:
   type: LoadBalancer
   allocateLoadBalancerNodePorts: false
