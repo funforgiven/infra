@@ -1,17 +1,17 @@
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: ClientTrafficPolicy
 metadata:
-  name: matrix-public-https
+  name: public-https
   namespace: services-network
 spec:
   targetRefs:
   - group: gateway.networking.k8s.io
     kind: Gateway
-    name: matrix-public
+    name: public
     sectionName: https
   - group: gateway.networking.k8s.io
     kind: Gateway
-    name: matrix-public
+    name: public
     sectionName: https-sroster
   tls:
     minVersion: '1.3'
@@ -23,7 +23,7 @@ spec:
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyProxy
 metadata:
-  name: matrix-public
+  name: public
   namespace: envoy-gateway-system
 spec:
   telemetry:
@@ -65,22 +65,22 @@ spec:
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata:
-  name: matrix-public
+  name: public
 spec:
   controllerName: gateway.envoyproxy.io/gatewayclass-controller
   parametersRef:
     group: gateway.envoyproxy.io
     kind: EnvoyProxy
-    name: matrix-public
+    name: public
     namespace: envoy-gateway-system
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: matrix-public
+  name: public
   namespace: services-network
 spec:
-  secretName: matrix-public-tls
+  secretName: public-tls
   privateKey:
     algorithm: ECDSA
     size: 256
@@ -90,16 +90,17 @@ spec:
     kind: ClusterIssuer
     name: letsencrypt-cloudflare
   dnsNames:
+  - id.${CLUSTER_DOMAIN}
   - auth.cloud.${CLUSTER_DOMAIN}
   - netbird.${CLUSTER_DOMAIN}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
-  name: matrix-public
+  name: public
   namespace: services-network
 spec:
-  gatewayClassName: matrix-public
+  gatewayClassName: public
   listeners:
   - name: https
     protocol: HTTPS
@@ -108,13 +109,13 @@ spec:
       mode: Terminate
       certificateRefs:
       - kind: Secret
-        name: matrix-public-tls
+        name: public-tls
     allowedRoutes:
       namespaces:
         from: Selector
         selector:
           matchLabels:
-            gateway.homelab.internal/matrix: allowed
+            gateway.homelab.internal/public: allowed
   - name: https-sroster
     hostname: sroster.${CLUSTER_DOMAIN}
     protocol: HTTPS

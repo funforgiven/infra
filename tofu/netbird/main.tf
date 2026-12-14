@@ -146,7 +146,7 @@ resource "netbird_dns_zone" "operator" {
 
 locals {
   service_hosts = toset([
-    "audiomuse", "home", "music", "phbot", "unifi", "upload",
+    "audiomuse", "home", "music", "upload",
   ])
 }
 

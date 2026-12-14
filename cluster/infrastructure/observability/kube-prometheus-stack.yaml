@@ -220,8 +220,8 @@ spec:
           check_for_updates: false
           check_for_plugin_updates: false
         server:
-          domain: grafana.cloud.${CLUSTER_DOMAIN}
-          root_url: https://grafana.cloud.${CLUSTER_DOMAIN}
+          domain: grafana.ops.${CLUSTER_DOMAIN}
+          root_url: https://grafana.ops.${CLUSTER_DOMAIN}
         security:
           cookie_secure: true
           strict_transport_security: true

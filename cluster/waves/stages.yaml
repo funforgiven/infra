@@ -374,17 +374,6 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: legion-dashboard
-  namespace: flux-system
-spec:
-  path: ./cluster/apps/legion-party
-  wait: true
-  dependsOn:
-  - name: gateway
----
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
   name: sroster
   namespace: flux-system
 spec:

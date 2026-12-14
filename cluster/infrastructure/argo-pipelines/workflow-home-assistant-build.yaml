@@ -98,8 +98,8 @@ spec:
       - -ceu
       args:
       - |
-        IMAGE="harbor.cloud.${CLUSTER_DOMAIN}/homelab/home-assistant:${TAG}"
-        CACHE="harbor.cloud.${CLUSTER_DOMAIN}/homelab/home-assistant:buildcache"
+        IMAGE="harbor.ops.${CLUSTER_DOMAIN}/homelab/home-assistant:${TAG}"
+        CACHE="harbor.ops.${CLUSTER_DOMAIN}/homelab/home-assistant:buildcache"
         CONTEXT="https://github.com/${GITHUB_OWNER}/infra.git#${SHA}:cluster/apps/home-automation/image"
         echo "Building ${IMAGE} from ${CONTEXT}"
         buildctl-daemonless.sh build \

@@ -57,21 +57,3 @@ subsets:
     port: 9100
   - name: ap-metrics
     port: 9130
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: BackendTLSPolicy
-metadata:
-  name: unifi
-  namespace: unifi
-spec:
-  targetRefs:
-  - group: ''
-    kind: Service
-    name: unifi
-    sectionName: https
-  validation:
-    hostname: unifi-origin.internal
-    caCertificateRefs:
-    - group: ''
-      kind: Secret
-      name: unifi-origin-ca

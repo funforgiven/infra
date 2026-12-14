@@ -52,7 +52,7 @@ metadata:
   name: sroster-api
   namespace: flux-system
 spec:
-  image: harbor.cloud.${CLUSTER_DOMAIN}/sroster/api
+  image: harbor.ops.${CLUSTER_DOMAIN}/sroster/api
   interval: 1m
   secretRef:
     name: harbor-sroster-pull
@@ -63,7 +63,7 @@ metadata:
   name: sroster-web
   namespace: flux-system
 spec:
-  image: harbor.cloud.${CLUSTER_DOMAIN}/sroster/web
+  image: harbor.ops.${CLUSTER_DOMAIN}/sroster/web
   interval: 1m
   secretRef:
     name: harbor-sroster-pull
@@ -108,7 +108,7 @@ metadata:
   name: home-assistant
   namespace: flux-system
 spec:
-  image: harbor.cloud.${CLUSTER_DOMAIN}/homelab/home-assistant
+  image: harbor.ops.${CLUSTER_DOMAIN}/homelab/home-assistant
   interval: 1m
   secretRef:
     name: harbor-homelab-pull

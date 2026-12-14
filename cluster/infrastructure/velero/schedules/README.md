@@ -44,9 +44,6 @@ runtime Secrets, recover the required class as follows.
 | Prometheus and Alertmanager generated configuration, TLS assets, web config and Thanos HTTP client files | Reconcile their SOPS-backed inputs, Helm release and custom resources. The Prometheus Operator regenerates these derived Secrets. |
 | Base Alertmanager configuration and Helm release history | Reconcile the pinned Helm releases and their SOPS-backed values. Helm writes the new release state. For exact historical Helm state, use the protected cluster snapshot. |
 | Prometheus admission and root certificates | The two cert-manager Certificates in `services-observability` issue these Secrets. To preserve existing trust, recover the matching source CA before reconciling cert-manager. |
-| Matrix PostgreSQL CA, replication and server certificates | The CNPG Cluster declares the associated certificate names and can bootstrap a new chain. For continuity with existing clients, recover the original CA and matching leaf Secrets from the same protected cluster snapshot before starting CNPG. |
-| `games/legion-publisher-token` | The repository declares the ServiceAccount and token Secret. Kubernetes populates a newly issued token on a fresh cluster. Re-enroll external phBot clients with the Legion publisher installer. Recover the exact prior token only with its matching ServiceAccount, UID and cluster signing material when the original trust must be preserved. |
-| `games/legion-dashboard-tls` | There is no matching Certificate or tracked consumer. Recover the exact legacy key and chain from a protected snapshot if an older deployed consumer requires them. |
 
 The recovery-encrypted etcd backup preserves a consistent copy of Kubernetes
 Secrets and cluster state. For an exact value, restore the matching snapshot
@@ -54,8 +51,7 @@ and K3s material into an isolated recovery environment. Export only the needed
 Secret through an authenticated Kubernetes API, strip server-managed metadata,
 and apply it to the matching consumer through a private channel. A fresh
 ServiceAccount UID or service-account signing key requires a new token even if
-the old Secret can be read. See [recovering individual Kubernetes Secrets](../../../../nix/hosts/cluster/README.md#recovering-individual-kubernetes-secrets)
-and [publisher installation](../../../apps/legion-party/README.md).
+the old Secret can be read. See [recovering individual Kubernetes Secrets](../../../../nix/hosts/cluster/README.md#recovering-individual-kubernetes-secrets).
 
 For an isolated PVC-only CSI restore into a `WaitForFirstConsumer` scratch
 storage class, create an inert consumer after the restored PVCs appear. Velero
@@ -123,7 +119,7 @@ certificates can be reissued as a group inside the recovery namespace.
    this recovery point for use.
 
 ```console
-python3 scripts/verify-harbor.py --port 25443 --hostname harbor.cloud.example.invalid \
+python3 scripts/verify-harbor.py --port 25443 --hostname harbor.ops.example.invalid \
   --ca-file recovered-core-ca.pem --robot-records recovered-robot-grants.json \
   homelab/home-assistant@sha256:<ha-digest> \
   sroster/api@sha256:<api-digest> \

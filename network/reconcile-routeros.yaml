@@ -425,11 +425,13 @@
           - routeros_management_dhcp.gateway | length > 0
           - routeros_management_dhcp.dns_server | length > 0
           - routeros_management_dhcp.lease_time | length > 0
-          - routeros_private_dns_forward.name | length > 0
-          - routeros_private_dns_forward.type == 'FWD'
-          - routeros_private_dns_forward.forward_to | length > 0
-          - routeros_private_dns_forward.match_subdomain is boolean
-          - routeros_private_dns_forward.comment | length > 0
+          - routeros_private_dns_forwards | length > 0
+          - >-
+            routeros_private_dns_forwards | map(attribute='name') | list |
+            unique | length == routeros_private_dns_forwards | length
+          - >-
+            routeros_private_dns_forwards | map(attribute='comment') | list |
+            unique | length == routeros_private_dns_forwards | length
           - routeros_provider_network.name | length > 0
           - routeros_provider_network.interface | length > 0
           - routeros_provider_network.vlan_id | int > 0
@@ -507,6 +509,18 @@
       tags:
         - always
         - inventory-contract
+
+    - name: Validate private DNS forwarders
+      ansible.builtin.assert:
+        that:
+          - item.name | length > 0
+          - item.type == 'FWD'
+          - item.forward_to | length > 0
+          - item.match_subdomain is boolean
+          - item.comment | length > 0
+        fail_msg: "Invalid private DNS forwarder: {{ item.comment | default('unnamed') }}"
+      loop: "{{ routeros_private_dns_forwards }}"
+      tags: [always, inventory-contract]
 
     - name: Validate WAN port forwards
       ansible.builtin.assert:
@@ -770,18 +784,19 @@
         commands:
           - >-
             :local owned [/ip dns static find where
-            comment="{{ routeros_private_dns_forward.comment }}"];
+            comment="{{ item.comment }}"];
             :local named [/ip dns static find where
-            name="{{ routeros_private_dns_forward.name }}"];
+            name="{{ item.name }}"];
             :if ([:len $owned] > 1) do={
             :error "duplicate Git-owned private DNS forwarder" };
             :if ([:len $named] > 1) do={
             :error "duplicate private DNS name" };
             :if ([:len $named] = 1) do={
             :if ([:len [/ip dns static find where
-            name="{{ routeros_private_dns_forward.name }}" and
-            comment="{{ routeros_private_dns_forward.comment }}"]] != 1) do={
+            name="{{ item.name }}" and
+            comment="{{ item.comment }}"]] != 1) do={
             :error "private DNS name is owned by another row" } }
+      loop: "{{ routeros_private_dns_forwards }}"
       changed_when: false
       tags: [always]
 
@@ -1340,25 +1355,27 @@
         commands:
           - >-
             :local row [/ip dns static find where
-            comment="{{ routeros_private_dns_forward.comment }}"];
+            comment="{{ item.comment }}"];
             :if ([:len $row] = 0) do={
-            /ip dns static add comment="{{ routeros_private_dns_forward.comment }}"
-            disabled=no forward-to={{ routeros_private_dns_forward.forward_to }}
+            /ip dns static add comment="{{ item.comment }}"
+            disabled=no forward-to={{ item.forward_to }}
             match-subdomain={{
-            routeros_private_dns_forward.match_subdomain | ternary('yes', 'no') }}
-            name="{{ routeros_private_dns_forward.name }}"
-            type={{ routeros_private_dns_forward.type }} } else={
+            item.match_subdomain | ternary('yes', 'no') }}
+            name="{{ item.name }}"
+            type={{ item.type }} } else={
             :if ([:len $row] != 1) do={
             :error "duplicate Git-owned private DNS forwarder" };
             /ip dns static set $row disabled=no
-            forward-to={{ routeros_private_dns_forward.forward_to }}
+            forward-to={{ item.forward_to }}
             match-subdomain={{
-            routeros_private_dns_forward.match_subdomain | ternary('yes', 'no') }}
-            name="{{ routeros_private_dns_forward.name }}"
-            type={{ routeros_private_dns_forward.type }} }
+            item.match_subdomain | ternary('yes', 'no') }}
+            name="{{ item.name }}"
+            type={{ item.type }} }
+      loop: "{{ routeros_private_dns_forwards }}"
       tags:
         - never
         - apply
+        - dns-forwards
 
     - name: Prove every Git-owned private DNS forwarder
       community.routeros.command:
@@ -1367,23 +1384,25 @@
             :if ([/ip dns get allow-remote-requests] != true) do={
             :error "private DNS postflight: allow-remote-requests is disabled" };
             :if ([:len [/ip dns static find where
-            comment="{{ routeros_private_dns_forward.comment }}"]] != 1) do={
+            comment="{{ item.comment }}"]] != 1) do={
             :error "private DNS postflight: invalid comment identity" };
             :if ([:len [/ip dns static find where
-            name="{{ routeros_private_dns_forward.name }}"]] != 1) do={
+            name="{{ item.name }}"]] != 1) do={
             :error "private DNS postflight: invalid name identity" };
             :if ([:len [/ip dns static find where
-            comment="{{ routeros_private_dns_forward.comment }}" and disabled=no and
-            forward-to={{ routeros_private_dns_forward.forward_to }} and
+            comment="{{ item.comment }}" and disabled=no and
+            forward-to={{ item.forward_to }} and
             match-subdomain={{
-            routeros_private_dns_forward.match_subdomain | ternary('yes', 'no') }} and
-            name="{{ routeros_private_dns_forward.name }}" and
-            type={{ routeros_private_dns_forward.type }}]] != 1) do={
+            item.match_subdomain | ternary('yes', 'no') }} and
+            name="{{ item.name }}" and
+            type={{ item.type }}]] != 1) do={
             :error "private DNS postflight: row does not match Git" }
+      loop: "{{ routeros_private_dns_forwards }}"
       changed_when: false
       tags:
         - never
         - apply
+        - dns-forwards
 
     - name: Retire inventoried legacy API permissions after final exports
       ansible.builtin.import_tasks: tasks/retire-api-rules.yaml

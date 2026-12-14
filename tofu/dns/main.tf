@@ -134,10 +134,8 @@ locals {
     "mail-admin",
     "music",
     "netbird-api",
-    "phbot",
     "sroster-publisher",
     "upload",
-    "unifi",
   ])
   mail_hosts = toset([
     "autoconfig",

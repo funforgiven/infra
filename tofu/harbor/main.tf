@@ -10,7 +10,7 @@ terraform {
 }
 
 variable "domain" {
-  description = "Primary DNS domain hosting harbor.cloud.<domain>"
+  description = "Primary DNS domain hosting harbor.ops.<domain>"
   type        = string
   default     = "example.invalid"
 }
@@ -28,7 +28,7 @@ variable "harbor_password" {
 }
 
 provider "harbor" {
-  url      = "https://harbor.cloud.${var.domain}"
+  url      = "https://harbor.ops.${var.domain}"
   username = var.harbor_username
   password = var.harbor_password
   insecure = false
@@ -116,7 +116,7 @@ output "sroster_push_secret" {
 output "sroster_pull_dockerconfigjson" {
   value = jsonencode({
     auths = {
-      "harbor.cloud.${var.domain}" = {
+      "harbor.ops.${var.domain}" = {
         username = harbor_robot_account.sroster_pull.full_name
         password = harbor_robot_account.sroster_pull.secret
         auth     = base64encode("${harbor_robot_account.sroster_pull.full_name}:${harbor_robot_account.sroster_pull.secret}")
@@ -208,7 +208,7 @@ output "homelab_push_secret" {
 output "homelab_pull_dockerconfigjson" {
   value = jsonencode({
     auths = {
-      "harbor.cloud.${var.domain}" = {
+      "harbor.ops.${var.domain}" = {
         username = harbor_robot_account.homelab_pull.full_name
         password = harbor_robot_account.homelab_pull.secret
         auth     = base64encode("${harbor_robot_account.homelab_pull.full_name}:${harbor_robot_account.homelab_pull.secret}")

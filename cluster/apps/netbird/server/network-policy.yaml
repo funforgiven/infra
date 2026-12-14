@@ -97,7 +97,7 @@ spec:
           kubernetes.io/metadata.name: envoy-gateway-system
       podSelector:
         matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: matrix-public
+          gateway.envoyproxy.io/owning-gateway-name: public
           gateway.envoyproxy.io/owning-gateway-namespace: services-network
     ports:
     - protocol: TCP
@@ -110,17 +110,6 @@ spec:
         matchLabels:
           gateway.envoyproxy.io/owning-gateway-name: management
           gateway.envoyproxy.io/owning-gateway-namespace: network-services
-    ports:
-    - protocol: TCP
-      port: 10443
-  - to:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
-      podSelector:
-        matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: matrix-public
-          gateway.envoyproxy.io/owning-gateway-namespace: services-network
     ports:
     - protocol: TCP
       port: 10443

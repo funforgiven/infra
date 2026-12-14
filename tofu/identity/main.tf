@@ -185,13 +185,13 @@ locals {
   web_oidc_apps = {
     grafana = {
       name         = "Grafana"
-      redirect_uri = "https://grafana.cloud.${var.domain}/login/generic_oauth"
-      post_logout  = "https://grafana.cloud.${var.domain}/"
+      redirect_uri = "https://grafana.ops.${var.domain}/login/generic_oauth"
+      post_logout  = "https://grafana.ops.${var.domain}/"
     }
     argo = {
       name         = "Argo Workflows"
-      redirect_uri = "https://argo.cloud.${var.domain}/oauth2/callback"
-      post_logout  = "https://argo.cloud.${var.domain}/"
+      redirect_uri = "https://argo.ops.${var.domain}/oauth2/callback"
+      post_logout  = "https://argo.ops.${var.domain}/"
     }
     sftpgo = {
       name         = "SFTPGo Music Upload"

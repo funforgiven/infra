@@ -171,7 +171,7 @@ spec:
           kubernetes.io/metadata.name: envoy-gateway-system
       podSelector:
         matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: matrix-public
+          gateway.envoyproxy.io/owning-gateway-name: public
           gateway.envoyproxy.io/owning-gateway-namespace: services-network
     ports:
     - protocol: TCP

@@ -118,8 +118,8 @@ spec:
       - -ceu
       args:
       - |
-        IMAGE="harbor.cloud.${CLUSTER_DOMAIN}/sroster/${COMPONENT}:${TAG}"
-        CACHE="harbor.cloud.${CLUSTER_DOMAIN}/sroster/${COMPONENT}:buildcache"
+        IMAGE="harbor.ops.${CLUSTER_DOMAIN}/sroster/${COMPONENT}:${TAG}"
+        CACHE="harbor.ops.${CLUSTER_DOMAIN}/sroster/${COMPONENT}:buildcache"
         CONTEXT="https://github.com/${GITHUB_OWNER}/sroster.git#${SHA}:${SUBDIR}"
         echo "Building ${IMAGE} from ${CONTEXT}"
         buildctl-daemonless.sh build \

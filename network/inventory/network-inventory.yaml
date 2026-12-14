@@ -199,8 +199,18 @@ all:
             code: 43
             value: '0x01040a00287f'
             force: true
-          routeros_private_dns_forward:
-            name: cloud.example.invalid
+          routeros_private_dns_forwards:
+          - name: ops.example.invalid
+            type: FWD
+            forward_to: 10.0.20.129
+            match_subdomain: true
+            comment: 'infra: private ops split DNS'
+          - name: id.example.invalid
+            type: FWD
+            forward_to: 10.0.20.129
+            match_subdomain: false
+            comment: 'infra: private id split DNS'
+          - name: cloud.example.invalid
             type: FWD
             forward_to: 10.0.20.129
             match_subdomain: true

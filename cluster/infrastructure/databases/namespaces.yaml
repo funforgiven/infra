@@ -9,7 +9,7 @@ metadata:
   name: netbird
   labels:
     gateway.homelab.internal/services: allowed
-    gateway.homelab.internal/matrix: allowed
+    gateway.homelab.internal/public: allowed
     pod-security.kubernetes.io/enforce: restricted
 ---
 apiVersion: v1

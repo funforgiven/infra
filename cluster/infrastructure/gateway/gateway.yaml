@@ -98,12 +98,9 @@ spec:
   dnsNames:
   - audiomuse.${CLUSTER_DOMAIN}
   - music.${CLUSTER_DOMAIN}
-  - phbot.${CLUSTER_DOMAIN}
   - upload.${CLUSTER_DOMAIN}
   - home.${CLUSTER_DOMAIN}
-  - unifi.${CLUSTER_DOMAIN}
   - netbird-api.${CLUSTER_DOMAIN}
-  - matrix-alerts.${CLUSTER_DOMAIN}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -114,7 +111,7 @@ spec:
   gatewayClassName: services-envoy
   listeners:
   - name: harbor
-    hostname: harbor.cloud.${CLUSTER_DOMAIN}
+    hostname: harbor.ops.${CLUSTER_DOMAIN}
     protocol: TLS
     port: 443
     tls:
@@ -175,7 +172,6 @@ spec:
     sectionName: http
   hostnames:
   - music.${CLUSTER_DOMAIN}
-  - phbot.${CLUSTER_DOMAIN}
   - upload.${CLUSTER_DOMAIN}
   - home.${CLUSTER_DOMAIN}
   rules:

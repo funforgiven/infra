@@ -79,7 +79,7 @@ spec:
                 - name: hybrid-cert
                   secret: {secretName: harbor-core-tls, defaultMode: 0440}
   values:
-    externalURL: https://harbor.cloud.${CLUSTER_DOMAIN}
+    externalURL: https://harbor.ops.${CLUSTER_DOMAIN}
     expose:
       # Only the separate TLS passthrough edge accepts clients.
       type: ingress
@@ -88,7 +88,7 @@ spec:
       ingress:
         className: harbor-private
         hosts:
-          core: harbor.cloud.${CLUSTER_DOMAIN}
+          core: harbor.ops.${CLUSTER_DOMAIN}
     internalTLS:
       enabled: true
       strong_ssl_ciphers: true

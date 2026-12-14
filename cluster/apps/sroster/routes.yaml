@@ -5,7 +5,7 @@ metadata:
   namespace: sroster
 spec:
   parentRefs:
-  - name: matrix-public
+  - name: public
     namespace: services-network
     sectionName: https-sroster
   hostnames:

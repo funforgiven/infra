@@ -9,7 +9,7 @@ spec:
     namespace: network-services
     sectionName: https-argo
   hostnames:
-  - argo.cloud.${CLUSTER_DOMAIN}
+  - argo.ops.${CLUSTER_DOMAIN}
   rules:
   - backendRefs:
     - name: argo-workflows-server

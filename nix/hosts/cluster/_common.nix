@@ -355,7 +355,7 @@ in
       accept-flake-config = true;
     }
     (lib.mkIf (homelab.atticPublicKey != null) {
-      substituters = lib.mkBefore [ "https://attic.cloud.${homelab.domain}/homelab" ];
+      substituters = lib.mkBefore [ "https://attic.ops.${homelab.domain}/homelab" ];
       trusted-public-keys = [ homelab.atticPublicKey ];
     })
   ];

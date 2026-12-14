@@ -58,7 +58,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: api
-        image: harbor.cloud.${CLUSTER_DOMAIN}/sroster/api:9b4180c@sha256:28e4b63f9649b5cf3776611433ecedcdc60e87dbc0e68ccbf5e74904e86349b6
+        image: harbor.ops.${CLUSTER_DOMAIN}/sroster/api:9b4180c@sha256:28e4b63f9649b5cf3776611433ecedcdc60e87dbc0e68ccbf5e74904e86349b6
         env:
         - name: SROSTER_ORIGIN
           value: https://sroster.${CLUSTER_DOMAIN}
@@ -154,7 +154,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: web
-        image: harbor.cloud.${CLUSTER_DOMAIN}/sroster/web:f72edfc@sha256:4d6af7411ea67bc39aeb01e2867b300ba630bfb313d8ab18695cad6c4811ee12
+        image: harbor.ops.${CLUSTER_DOMAIN}/sroster/web:f72edfc@sha256:4d6af7411ea67bc39aeb01e2867b300ba630bfb313d8ab18695cad6c4811ee12
         ports:
         - name: http
           containerPort: 8080

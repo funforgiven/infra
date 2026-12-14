@@ -49,17 +49,13 @@ metadata:
   namespace: home-automation
 spec:
   parentRefs:
-  - name: services
-    namespace: services-network
-    sectionName: https
+  - name: management
+    namespace: network-services
+    sectionName: https-zigbee
   hostnames:
-  - home.${CLUSTER_DOMAIN}
+  - zigbee.ops.${CLUSTER_DOMAIN}
   rules:
-  - matches:
-    - path:
-        type: PathPrefix
-        value: /zigbee2mqtt
-    backendRefs:
+  - backendRefs:
     - name: home-assistant
       port: 8080
     timeouts:

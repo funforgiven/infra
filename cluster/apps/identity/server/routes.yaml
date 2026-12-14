@@ -43,7 +43,7 @@ metadata:
   namespace: identity
 spec:
   parentRefs:
-  - name: matrix-public
+  - name: public
     namespace: services-network
     sectionName: https
   hostnames:

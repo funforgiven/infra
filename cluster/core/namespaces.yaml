@@ -52,7 +52,6 @@ kind: Namespace
 metadata:
   name: games
   labels:
-    gateway.homelab.internal/services: allowed
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: v1.35
 ---
@@ -62,6 +61,7 @@ metadata:
   name: home-automation
   labels:
     gateway.homelab.internal/services: allowed
+    gateway.homelab.internal/management: allowed
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/warn: restricted
@@ -101,7 +101,6 @@ kind: Namespace
 metadata:
   name: unifi
   labels:
-    gateway.homelab.internal/services: allowed
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/enforce-version: v1.35
 ---
@@ -121,7 +120,7 @@ metadata:
     pod-security.kubernetes.io/enforce: baseline
     gateway.homelab.internal/private: allowed
     gateway.homelab.internal/management: allowed
-    gateway.homelab.internal/matrix: allowed
+    gateway.homelab.internal/public: allowed
 ---
 apiVersion: v1
 kind: Namespace

@@ -1,6 +1,6 @@
 # Private Harbor registry
 
-Harbor serves the cluster and workstation at `https://harbor.cloud.example.invalid`. The private DNS zone points to the services gateway. SNI selects the Harbor TLSRoute, which passes the original TLS connection to either Harbor edge pod. The public certificate uses the existing DNS01 issuer. A cold install may wait for a cached negative TXT answer to expire at the issuer's recursive DNS resolvers.
+Harbor serves the cluster and workstation at `https://harbor.ops.example.invalid`. The private DNS zone points to the services gateway. SNI selects the Harbor TLSRoute, which passes the original TLS connection to either Harbor edge pod. The public certificate uses the existing DNS01 issuer. A cold install may wait for a cached negative TXT answer to expire at the issuer's recursive DNS resolvers.
 
 The client connection and each edge-to-backend connection require TLS 1.3 with X25519MLKEM768. Envoy verifies the private CA and the backend service's DNS name. The portal accepts hybrid TLS directly. For the API and image transfers, a second Envoy in the Core pod accepts hybrid TLS and forwards over authenticated TLS 1.3 to Core on loopback. The underlying chart components use their supported internal TLS. The public certificate, internal CA and Harbor token signer use conventional signatures.
 
@@ -13,10 +13,10 @@ The recovery identity opens the operator login in `secrets/escrow/harbor.yaml`. 
 Verify the split DNS and client TLS from the workstation. The first request returns `Pong`, the second returns HTTP 401 and a Bearer challenge, and the final connection fails during the TLS handshake.
 
 ```sh
-getent ahostsv4 harbor.cloud.example.invalid
-curl --fail --tlsv1.3 --curves X25519MLKEM768 https://harbor.cloud.example.invalid/api/v2.0/ping
-curl --head --tlsv1.3 --curves X25519MLKEM768 https://harbor.cloud.example.invalid/v2/
-curl --tlsv1.3 --curves X25519 https://harbor.cloud.example.invalid/api/v2.0/ping
+getent ahostsv4 harbor.ops.example.invalid
+curl --fail --tlsv1.3 --curves X25519MLKEM768 https://harbor.ops.example.invalid/api/v2.0/ping
+curl --head --tlsv1.3 --curves X25519MLKEM768 https://harbor.ops.example.invalid/v2/
+curl --tlsv1.3 --curves X25519 https://harbor.ops.example.invalid/api/v2.0/ping
 ```
 
 ## Private projects

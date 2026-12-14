@@ -1,7 +1,7 @@
 {
   "cluster": {
     "apiVip": "10.0.20.128",
-    "apiName": "cluster-api.mgmt.cloud.example.invalid",
+    "apiName": "cluster-api.mgmt.ops.example.invalid",
     "managementPrefixLength": 24,
     "managementGateway": "10.0.20.1",
     "clusterCidr": "10.244.0.0/16",

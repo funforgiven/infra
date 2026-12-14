@@ -137,7 +137,7 @@ def capture():
     if kubectl("get", f"backups.velero.io/{options.backup}", "--ignore-not-found", "-o", "name", namespace=BACKUPS):
         raise RuntimeError("Choose a new backup name")
     release = get(RELEASE)
-    expected_url = f"https://harbor.cloud.{os.environ.get('CLUSTER_DOMAIN', 'example.invalid')}"
+    expected_url = f"https://harbor.ops.{os.environ.get('CLUSTER_DOMAIN', 'example.invalid')}"
     if release["spec"]["values"]["externalURL"] != expected_url:
         raise RuntimeError("Unexpected Harbor release URL")
     if any(c["type"] == "Reconciling" and c["status"] == "True" for c in release.get("status", {}).get("conditions", [])):
