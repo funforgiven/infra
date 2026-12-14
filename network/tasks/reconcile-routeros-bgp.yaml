@@ -65,18 +65,18 @@
     commands:
       - >-
         :if ([:len [/interface vlan find where
-        name="{{ routeros_bgp.source_interface }}" and disabled=no]] != 1) do={
+        name="{{ routeros_bgp.source_interface }}" and !disabled]] != 1) do={
         :error "BGP prerequisite: missing source interface
         {{ routeros_bgp.source_interface }}" };
         :if ([:len [/ip address find where
         interface="{{ routeros_bgp.source_interface }}" and
-        address~"^{{ routeros_bgp.local_address }}/" and disabled=no]] != 1)
+        address~"^{{ routeros_bgp.local_address | regex_replace('\\.', '\\\\.') }}/" and !disabled]] != 1)
         do={ :error "BGP prerequisite: missing local address
         {{ routeros_bgp.local_address }}" };
         :if ([:len [/ip firewall filter find where
         chain="{{ routeros_bgp.input_chain }}" and
         comment="{{ routeros_bgp.input_final_drop_comment }}" and
-        disabled=no]] != 1) do={
+        !disabled]] != 1) do={
         :error "BGP prerequisite: input final drop missing" };
         :if ([:len [/routing bgp instance find where
         name="{{ routeros_bgp.instance_name }}"]] > 1) do={
@@ -331,13 +331,18 @@
   community.routeros.command:
     commands:
       - >-
-        :if ([:len [/ip firewall filter find where
+        :local row [/ip firewall filter find where
         chain="{{ routeros_bgp.input_chain }}" and
-        comment="{{ item.comment }}" and action=accept and disabled=no and
-        src-address={{ item.address }} and
-        dst-address={{ routeros_bgp.local_address }} and
-        in-interface="{{ routeros_bgp.source_interface }}" and
-        protocol=tcp and dst-port=179]] != 1) do={
+        comment="{{ item.comment }}"];
+        :if ([:len $row] != 1) do={
+        :error "BGP postflight: missing firewall rule {{ item.name }}" };
+        :if ([/ip firewall filter get $row action] != "accept" or
+        [/ip firewall filter get $row disabled] != false or
+        [:tostr [/ip firewall filter get $row src-address]] != "{{ item.address }}" or
+        [:tostr [/ip firewall filter get $row dst-address]] != "{{ routeros_bgp.local_address }}" or
+        [/ip firewall filter get $row in-interface] != "{{ routeros_bgp.source_interface }}" or
+        [/ip firewall filter get $row protocol] != "tcp" or
+        [:tostr [/ip firewall filter get $row dst-port]] != "179") do={
         :error "BGP postflight: firewall rule mismatch for {{ item.name }}" };
         :put ("__infra_" . "bgp_ok__")
     wait_for:
@@ -349,31 +354,33 @@
   changed_when: false
   tags: [never, apply, bgp]
 
-- name: Prove Kubernetes BGP filters, instance, template, and connections
+- name: Prove Kubernetes BGP filters, instance, and template
   community.routeros.command:
     commands:
       - >-
         :if ([:len [/routing filter rule find where
         chain="{{ routeros_bgp.input_filter_chain }}" and
         comment="infra: Kubernetes BGP filter in reject" and
-        disabled=no and rule="reject;"]] != 1) do={
+        !disabled and rule="reject;"]] != 1) do={
         :error "BGP postflight: missing input reject filter" };
         :if ([:len [/routing filter rule find where
         chain="{{ routeros_bgp.output_filter_chain }}" and
         comment="infra: Kubernetes BGP filter out reject" and
-        disabled=no and rule="reject;"]] != 1) do={
+        !disabled and rule="reject;"]] != 1) do={
         :error "BGP postflight: missing output reject filter" };
-        :if ([:len [/routing bgp instance find where
-        name="{{ routeros_bgp.instance_name }}" and
-        as={{ routeros_bgp.local_asn }} and
-        router-id={{ routeros_bgp.router_id }} and
-        disabled=no]] != 1) do={
+        :local inst [/routing bgp instance find where
+        name="{{ routeros_bgp.instance_name }}"];
+        :if ([:len $inst] != 1 or
+        [/routing bgp instance get $inst disabled] != false or
+        [:tostr [/routing bgp instance get $inst as]] != "{{ routeros_bgp.local_asn }}" or
+        [:tostr [/routing bgp instance get $inst router-id]] != "{{ routeros_bgp.router_id }}") do={
         :error "BGP postflight: instance mismatch" };
-        :if ([:len [/routing bgp template find where
-        name="{{ routeros_bgp.template_name }}" and
-        input.filter="{{ routeros_bgp.input_filter_chain }}" and
-        output.filter-chain="{{ routeros_bgp.output_filter_chain }}" and
-        disabled=no]] != 1) do={
+        :local tmpl [/routing bgp template find where
+        name="{{ routeros_bgp.template_name }}"];
+        :if ([:len $tmpl] != 1 or
+        [/routing bgp template get $tmpl disabled] != false or
+        [:tostr [/routing bgp template get $tmpl input.filter]] != "{{ routeros_bgp.input_filter_chain }}" or
+        [:tostr [/routing bgp template get $tmpl output.filter-chain]] != "{{ routeros_bgp.output_filter_chain }}") do={
         :error "BGP postflight: template mismatch" };
         :put ("__infra_" . "bgp_ok__")
     wait_for:
@@ -389,7 +396,7 @@
         :if ([:len [/routing filter rule find where
         chain="{{ routeros_bgp.input_filter_chain }}" and
         comment="infra: Kubernetes BGP filter in {{ item }}" and
-        disabled=no and rule="if (dst == {{ item }}) { accept; }"]] != 1) do={
+        !disabled and rule="if (dst == {{ item }}) { accept; }"]] != 1) do={
         :error "BGP postflight: missing prefix filter {{ item }}" };
         :put ("__infra_" . "bgp_ok__")
     wait_for:
@@ -403,16 +410,21 @@
   community.routeros.command:
     commands:
       - >-
-        :if ([:len [/routing bgp connection find where
-        name="{{ item.name }}" and
-        instance="{{ routeros_bgp.instance_name }}" and
-        local.address={{ routeros_bgp.local_address }} and
-        local.role=ebgp and
-        remote.address={{ item.address }}/32 and
-        remote.as={{ routeros_bgp.peer_asn }} and
-        listen=yes and connect=no and disabled=no and
-        comment="{{ item.comment }}"]] != 1) do={
+        :local conn [/routing bgp connection find where
+        name="{{ item.name }}"];
+        :if ([:len $conn] != 1 or
+        [/routing bgp connection get $conn disabled] != false or
+        [:tostr [/routing bgp connection get $conn instance]] != "{{ routeros_bgp.instance_name }}" or
+        [:tostr [/routing bgp connection get $conn local.address]] != "{{ routeros_bgp.local_address }}" or
+        [:tostr [/routing bgp connection get $conn local.role]] != "ebgp" or
+        [:tostr [/routing bgp connection get $conn remote.as]] != "{{ routeros_bgp.peer_asn }}" or
+        [/routing bgp connection get $conn listen] != true or
+        [/routing bgp connection get $conn connect] != false or
+        [/routing bgp connection get $conn comment] != "{{ item.comment }}") do={
         :error "BGP postflight: peer mismatch {{ item.name }}" };
+        :local raddr [:tostr [/routing bgp connection get $conn remote.address]];
+        :if ($raddr != "{{ item.address }}/32" and $raddr != "{{ item.address }}") do={
+        :error "BGP postflight: peer remote.address mismatch {{ item.name }}" };
         :put ("__infra_" . "bgp_ok__")
     wait_for:
       - result[0] contains "__infra_bgp_ok__"
