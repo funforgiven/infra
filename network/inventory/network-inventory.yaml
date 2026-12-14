@@ -239,6 +239,44 @@ all:
               destination: 10.0.91.3
               destination_port: '8080'
               grants: []
+          routeros_bgp:
+            instance_name: infra-k8s
+            template_name: infra-k8s
+            input_filter_chain: infra-k8s-bgp-in
+            output_filter_chain: infra-k8s-bgp-out
+            local_asn: 65001
+            peer_asn: 65020
+            router_id: 10.0.20.1
+            local_address: 10.0.20.1
+            source_interface: vlan20-servers
+            input_chain: infra-input
+            input_final_drop_comment: 'infra: input final drop'
+            hold_time: 15s
+            keepalive_time: 5s
+            max_ipv4_prefixes: 32
+            allowed_prefixes:
+            - 10.0.20.129/32
+            - 10.0.20.131/32
+            - 10.0.40.120/32
+            - 10.0.40.122/32
+            - 10.0.40.123/32
+            - 10.0.40.124/32
+            - 10.0.40.125/32
+            - 10.0.40.128/32
+            - 10.0.40.129/32
+            peers:
+            - name: infra-k8s-node-1
+              host: node-1
+              address: 10.0.20.10
+              comment: 'infra: Kubernetes BGP node-1'
+            - name: infra-k8s-node-2
+              host: node-2
+              address: 10.0.20.11
+              comment: 'infra: Kubernetes BGP node-2'
+            - name: infra-k8s-node-3
+              host: node-3
+              address: 10.0.20.12
+              comment: 'infra: Kubernetes BGP node-3'
           routeros_provider_network:
             name: CLOUD-EXTERNAL
             interface: vlan40-external

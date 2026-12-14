@@ -1,0 +1,424 @@
+---
+- name: Validate the Kubernetes BGP inventory contract
+  ansible.builtin.assert:
+    that:
+      - routeros_bgp is defined
+      - routeros_bgp.instance_name | length > 0
+      - routeros_bgp.template_name | length > 0
+      - routeros_bgp.input_filter_chain | length > 0
+      - routeros_bgp.output_filter_chain | length > 0
+      - routeros_bgp.local_asn | int >= 64512
+      - routeros_bgp.local_asn | int <= 65534
+      - routeros_bgp.peer_asn | int >= 64512
+      - routeros_bgp.peer_asn | int <= 65534
+      - routeros_bgp.local_asn | int != routeros_bgp.peer_asn | int
+      - routeros_bgp.router_id | length > 0
+      - routeros_bgp.local_address | length > 0
+      - routeros_bgp.source_interface | length > 0
+      - routeros_bgp.input_chain == 'infra-input'
+      - routeros_bgp.input_final_drop_comment | length > 0
+      - routeros_bgp.hold_time | length > 0
+      - routeros_bgp.keepalive_time | length > 0
+      - routeros_bgp.max_ipv4_prefixes | int > 0
+      - routeros_bgp.allowed_prefixes | length > 0
+      - >-
+        routeros_bgp.allowed_prefixes | unique | length ==
+        routeros_bgp.allowed_prefixes | length
+      - routeros_bgp.peers | length > 0
+      - >-
+        routeros_bgp.peers | map(attribute='name') | list | unique | length ==
+        routeros_bgp.peers | length
+      - >-
+        routeros_bgp.peers | map(attribute='address') | list | unique | length ==
+        routeros_bgp.peers | length
+      - >-
+        routeros_bgp.peers | map(attribute='comment') | list | unique | length ==
+        routeros_bgp.peers | length
+    fail_msg: >-
+      Refusing core router BGP reconciliation: routeros_bgp inventory is
+      incomplete or violates the private-ASN peering contract.
+  tags: [always, inventory-contract]
+
+- name: Validate each Kubernetes BGP allowed prefix
+  ansible.builtin.assert:
+    that:
+      - item is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/32$')
+    fail_msg: "Invalid Kubernetes BGP allowed prefix (must be /32): {{ item }}"
+  loop: "{{ routeros_bgp.allowed_prefixes }}"
+  tags: [always, inventory-contract]
+
+- name: Validate each Kubernetes BGP peer
+  ansible.builtin.assert:
+    that:
+      - item.name | length > 0
+      - item.host | length > 0
+      - item.address is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$')
+      - item.comment is match('^infra: Kubernetes BGP ')
+    fail_msg: "Invalid Kubernetes BGP peer: {{ item.name | default('unnamed') }}"
+  loop: "{{ routeros_bgp.peers }}"
+  loop_control:
+    label: "{{ item.name | default('unnamed') }}"
+  tags: [always, inventory-contract]
+
+- name: Require the Kubernetes BGP prerequisites
+  community.routeros.command:
+    commands:
+      - >-
+        :if ([:len [/interface vlan find where
+        name="{{ routeros_bgp.source_interface }}" and disabled=no]] != 1) do={
+        :error "BGP prerequisite: missing source interface
+        {{ routeros_bgp.source_interface }}" };
+        :if ([:len [/ip address find where
+        interface="{{ routeros_bgp.source_interface }}" and
+        address~"^{{ routeros_bgp.local_address }}/" and disabled=no]] != 1)
+        do={ :error "BGP prerequisite: missing local address
+        {{ routeros_bgp.local_address }}" };
+        :if ([:len [/ip firewall filter find where
+        chain="{{ routeros_bgp.input_chain }}" and
+        comment="{{ routeros_bgp.input_final_drop_comment }}" and
+        disabled=no]] != 1) do={
+        :error "BGP prerequisite: input final drop missing" };
+        :if ([:len [/routing bgp instance find where
+        name="{{ routeros_bgp.instance_name }}"]] > 1) do={
+        :error "BGP prerequisite: duplicate instance" };
+        :if ([:len [/routing bgp template find where
+        name="{{ routeros_bgp.template_name }}"]] > 1) do={
+        :error "BGP prerequisite: duplicate template" };
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  changed_when: false
+  tags: [always]
+
+- name: Read current Kubernetes BGP state
+  community.routeros.command:
+    commands:
+      - /routing bgp instance print detail without-paging
+      - /routing bgp template print detail without-paging
+      - /routing bgp connection print detail without-paging
+      - /routing bgp session print detail without-paging
+      - >-
+        /routing filter rule print detail without-paging where
+        chain="{{ routeros_bgp.input_filter_chain }}" or
+        chain="{{ routeros_bgp.output_filter_chain }}"
+  register: ccr_bgp_preflight
+  changed_when: false
+  tags: [always]
+
+- name: Show current Kubernetes BGP state without credentials
+  ansible.builtin.debug:
+    var: ccr_bgp_preflight.stdout_lines
+  tags: [always]
+
+- name: Reconcile Kubernetes BGP peer firewall rules
+  community.routeros.command:
+    commands:
+      - >-
+        :local drop [/ip firewall filter find where
+        chain="{{ routeros_bgp.input_chain }}" and
+        comment="{{ routeros_bgp.input_final_drop_comment }}"];
+        :local row [/ip firewall filter find where
+        comment="{{ item.comment }}"];
+        :if ([:len $drop] != 1) do={ :error "BGP input final drop missing" };
+        :if ([:len $row] > 1) do={ :error "duplicate BGP firewall rule" };
+        :if ([:len $row] = 0) do={
+        /ip firewall filter add action=accept
+        chain={{ routeros_bgp.input_chain }}
+        comment="{{ item.comment }}" disabled=no
+        src-address={{ item.address }}/32
+        dst-address={{ routeros_bgp.local_address }}/32
+        in-interface={{ routeros_bgp.source_interface }}
+        protocol=tcp dst-port=179 place-before=$drop } else={
+        /ip firewall filter set $row action=accept
+        chain={{ routeros_bgp.input_chain }} disabled=no
+        src-address={{ item.address }}/32
+        dst-address={{ routeros_bgp.local_address }}/32
+        in-interface={{ routeros_bgp.source_interface }}
+        protocol=tcp dst-port=179 };
+        :set row [/ip firewall filter find where
+        comment="{{ item.comment }}"];
+        /ip firewall filter move $row destination=$drop;
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  loop: "{{ routeros_bgp.peers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  tags: [never, apply, bgp]
+
+- name: Reconcile Kubernetes BGP routing filter reject defaults
+  community.routeros.command:
+    commands:
+      - >-
+        :local row [/routing filter rule find where
+        chain="{{ routeros_bgp.input_filter_chain }}" and
+        comment="infra: Kubernetes BGP filter in reject"];
+        :if ([:len $row] > 1) do={ :error "duplicate BGP input reject filter" };
+        :if ([:len $row] = 0) do={
+        /routing filter rule add
+        chain="{{ routeros_bgp.input_filter_chain }}"
+        comment="infra: Kubernetes BGP filter in reject"
+        disabled=no rule="reject;" } else={
+        /routing filter rule set $row disabled=no rule="reject;" };
+        :set row [/routing filter rule find where
+        chain="{{ routeros_bgp.output_filter_chain }}" and
+        comment="infra: Kubernetes BGP filter out reject"];
+        :if ([:len $row] > 1) do={ :error "duplicate BGP output reject filter" };
+        :if ([:len $row] = 0) do={
+        /routing filter rule add
+        chain="{{ routeros_bgp.output_filter_chain }}"
+        comment="infra: Kubernetes BGP filter out reject"
+        disabled=no rule="reject;" } else={
+        /routing filter rule set $row disabled=no rule="reject;" };
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  tags: [never, apply, bgp]
+
+- name: Reconcile Kubernetes BGP allowed prefix filters
+  community.routeros.command:
+    commands:
+      - >-
+        :local reject [/routing filter rule find where
+        chain="{{ routeros_bgp.input_filter_chain }}" and
+        comment="infra: Kubernetes BGP filter in reject"];
+        :local row [/routing filter rule find where
+        chain="{{ routeros_bgp.input_filter_chain }}" and
+        comment="infra: Kubernetes BGP filter in {{ item }}"];
+        :if ([:len $reject] != 1) do={ :error "BGP input reject filter missing" };
+        :if ([:len $row] > 1) do={ :error "duplicate BGP prefix filter {{ item }}" };
+        :if ([:len $row] = 0) do={
+        /routing filter rule add
+        chain="{{ routeros_bgp.input_filter_chain }}"
+        comment="infra: Kubernetes BGP filter in {{ item }}"
+        disabled=no rule="if (dst == {{ item }}) { accept; }"
+        place-before=$reject } else={
+        /routing filter rule set $row disabled=no
+        rule="if (dst == {{ item }}) { accept; }" };
+        :set row [/routing filter rule find where
+        chain="{{ routeros_bgp.input_filter_chain }}" and
+        comment="infra: Kubernetes BGP filter in {{ item }}"];
+        /routing filter rule move $row destination=$reject;
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  loop: "{{ routeros_bgp.allowed_prefixes }}"
+  tags: [never, apply, bgp]
+
+- name: Remove retired Kubernetes BGP allowed prefix filters
+  community.routeros.command:
+    commands:
+      - >-
+        :foreach row in=[/routing filter rule find where
+        chain="{{ routeros_bgp.input_filter_chain }}" and
+        comment~"^infra: Kubernetes BGP filter in " and
+        comment!="infra: Kubernetes BGP filter in reject"] do={
+        :local c [/routing filter rule get $row comment];
+        :if ({{ routeros_bgp.allowed_prefixes |
+        map('regex_replace', '^', 'infra: Kubernetes BGP filter in ') |
+        map('tojson') | map('regex_replace', '^', '$c != ') |
+        join(' and ') }}) do={
+        /routing filter rule remove $row } };
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  tags: [never, apply, bgp]
+
+- name: Reconcile Kubernetes BGP instance and template
+  community.routeros.command:
+    commands:
+      - >-
+        :local inst [/routing bgp instance find where
+        name="{{ routeros_bgp.instance_name }}"];
+        :if ([:len $inst] = 0) do={
+        /routing bgp instance add
+        name="{{ routeros_bgp.instance_name }}"
+        as={{ routeros_bgp.local_asn }}
+        router-id={{ routeros_bgp.router_id }}
+        routing-table=main disabled=no
+        comment="infra: Kubernetes BGP instance" } else={
+        /routing bgp instance set $inst
+        as={{ routeros_bgp.local_asn }}
+        router-id={{ routeros_bgp.router_id }}
+        routing-table=main disabled=no
+        comment="infra: Kubernetes BGP instance" };
+        :local tmpl [/routing bgp template find where
+        name="{{ routeros_bgp.template_name }}"];
+        :if ([:len $tmpl] = 0) do={
+        /routing bgp template add
+        name="{{ routeros_bgp.template_name }}"
+        afi=ip
+        hold-time={{ routeros_bgp.hold_time }}
+        keepalive-time={{ routeros_bgp.keepalive_time }}
+        multihop=no routing-table=main
+        input.filter={{ routeros_bgp.input_filter_chain }}
+        input.limit-process-routes-ipv4={{ routeros_bgp.max_ipv4_prefixes }}
+        output.filter-chain={{ routeros_bgp.output_filter_chain }}
+        disabled=no comment="infra: Kubernetes BGP template" } else={
+        /routing bgp template set $tmpl
+        afi=ip
+        hold-time={{ routeros_bgp.hold_time }}
+        keepalive-time={{ routeros_bgp.keepalive_time }}
+        multihop=no routing-table=main
+        input.filter={{ routeros_bgp.input_filter_chain }}
+        input.limit-process-routes-ipv4={{ routeros_bgp.max_ipv4_prefixes }}
+        output.filter-chain={{ routeros_bgp.output_filter_chain }}
+        disabled=no comment="infra: Kubernetes BGP template" };
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  tags: [never, apply, bgp]
+
+- name: Reconcile Kubernetes BGP peer connections
+  community.routeros.command:
+    commands:
+      - >-
+        :local conn [/routing bgp connection find where
+        name="{{ item.name }}"];
+        :if ([:len $conn] > 1) do={ :error "duplicate BGP connection {{ item.name }}" };
+        :if ([:len $conn] = 0) do={
+        /routing bgp connection add
+        name="{{ item.name }}"
+        instance="{{ routeros_bgp.instance_name }}"
+        templates="{{ routeros_bgp.template_name }}"
+        local.address={{ routeros_bgp.local_address }}
+        local.role=ebgp
+        remote.address={{ item.address }}/32
+        remote.as={{ routeros_bgp.peer_asn }}
+        listen=yes connect=no disabled=no
+        comment="{{ item.comment }}" } else={
+        /routing bgp connection set $conn
+        instance="{{ routeros_bgp.instance_name }}"
+        templates="{{ routeros_bgp.template_name }}"
+        local.address={{ routeros_bgp.local_address }}
+        local.role=ebgp
+        remote.address={{ item.address }}/32
+        remote.as={{ routeros_bgp.peer_asn }}
+        listen=yes connect=no disabled=no
+        comment="{{ item.comment }}" };
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  loop: "{{ routeros_bgp.peers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  tags: [never, apply, bgp]
+
+- name: Remove retired Kubernetes BGP peer connections
+  community.routeros.command:
+    commands:
+      - >-
+        :foreach row in=[/routing bgp connection find where
+        comment~"^infra: Kubernetes BGP "] do={
+        :local n [/routing bgp connection get $row name];
+        :if ({{ routeros_bgp.peers | map(attribute='name') | map('tojson') |
+        map('regex_replace', '^', '$n != ') | join(' and ') }}) do={
+        /routing bgp connection remove $row } };
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  tags: [never, apply, bgp]
+
+- name: Prove Kubernetes BGP peer firewall rules
+  community.routeros.command:
+    commands:
+      - >-
+        :if ([:len [/ip firewall filter find where
+        chain="{{ routeros_bgp.input_chain }}" and
+        comment="{{ item.comment }}" and action=accept and disabled=no and
+        src-address={{ item.address }} and
+        dst-address={{ routeros_bgp.local_address }} and
+        in-interface="{{ routeros_bgp.source_interface }}" and
+        protocol=tcp and dst-port=179]] != 1) do={
+        :error "BGP postflight: firewall rule mismatch for {{ item.name }}" };
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  loop: "{{ routeros_bgp.peers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  tags: [never, apply, bgp]
+
+- name: Prove Kubernetes BGP filters, instance, template, and connections
+  community.routeros.command:
+    commands:
+      - >-
+        :if ([:len [/routing filter rule find where
+        chain="{{ routeros_bgp.input_filter_chain }}" and
+        comment="infra: Kubernetes BGP filter in reject" and
+        disabled=no and rule="reject;"]] != 1) do={
+        :error "BGP postflight: missing input reject filter" };
+        :if ([:len [/routing filter rule find where
+        chain="{{ routeros_bgp.output_filter_chain }}" and
+        comment="infra: Kubernetes BGP filter out reject" and
+        disabled=no and rule="reject;"]] != 1) do={
+        :error "BGP postflight: missing output reject filter" };
+        :if ([:len [/routing bgp instance find where
+        name="{{ routeros_bgp.instance_name }}" and
+        as={{ routeros_bgp.local_asn }} and
+        router-id={{ routeros_bgp.router_id }} and
+        disabled=no]] != 1) do={
+        :error "BGP postflight: instance mismatch" };
+        :if ([:len [/routing bgp template find where
+        name="{{ routeros_bgp.template_name }}" and
+        input.filter="{{ routeros_bgp.input_filter_chain }}" and
+        output.filter-chain="{{ routeros_bgp.output_filter_chain }}" and
+        disabled=no]] != 1) do={
+        :error "BGP postflight: template mismatch" };
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  changed_when: false
+  tags: [never, apply, bgp]
+
+- name: Prove every Kubernetes BGP allowed prefix filter
+  community.routeros.command:
+    commands:
+      - >-
+        :if ([:len [/routing filter rule find where
+        chain="{{ routeros_bgp.input_filter_chain }}" and
+        comment="infra: Kubernetes BGP filter in {{ item }}" and
+        disabled=no and rule="if (dst == {{ item }}) { accept; }"]] != 1) do={
+        :error "BGP postflight: missing prefix filter {{ item }}" };
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  loop: "{{ routeros_bgp.allowed_prefixes }}"
+  changed_when: false
+  tags: [never, apply, bgp]
+
+- name: Prove every Kubernetes BGP peer connection
+  community.routeros.command:
+    commands:
+      - >-
+        :if ([:len [/routing bgp connection find where
+        name="{{ item.name }}" and
+        instance="{{ routeros_bgp.instance_name }}" and
+        local.address={{ routeros_bgp.local_address }} and
+        local.role=ebgp and
+        remote.address={{ item.address }}/32 and
+        remote.as={{ routeros_bgp.peer_asn }} and
+        listen=yes and connect=no and disabled=no and
+        comment="{{ item.comment }}"]] != 1) do={
+        :error "BGP postflight: peer mismatch {{ item.name }}" };
+        :put ("__infra_" . "bgp_ok__")
+    wait_for:
+      - result[0] contains "__infra_bgp_ok__"
+    retries: 1
+  loop: "{{ routeros_bgp.peers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  tags: [never, apply, bgp]

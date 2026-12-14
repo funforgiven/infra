@@ -156,6 +156,44 @@ class NetworkInventoryContractTests(unittest.TestCase):
             )
         )
 
+    def test_bgp_tag_preserves_preflight_and_limits_writes(self) -> None:
+        bgp = self.router["routeros_bgp"]
+        self.assertNotEqual(bgp["local_asn"], bgp["peer_asn"])
+        self.assertEqual(len(self.host_inventory), len(bgp["peers"]))
+        self.assertEqual(
+            {host["management"] for host in self.host_inventory.values()},
+            {peer["address"] for peer in bgp["peers"]},
+        )
+
+        def selected_tasks(*arguments: str) -> str:
+            return subprocess.run(
+                [
+                    "ansible-playbook",
+                    "--list-tasks",
+                    "--limit",
+                    "core_router",
+                    *arguments,
+                    "reconcile-routeros.yaml",
+                ],
+                cwd=PLAYBOOK.parent,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout
+
+        readonly = selected_tasks()
+        selected = selected_tasks("--tags", "bgp")
+        mutation = "Reconcile Kubernetes BGP peer connections"
+        self.assertNotIn(mutation, readonly)
+        self.assertIn("Read current Kubernetes BGP state", readonly)
+        self.assertIn(mutation, selected)
+        self.assertLess(
+            selected.index("Read current Kubernetes BGP state"),
+            selected.index(mutation),
+        )
+        self.assertIn("Prove every Kubernetes BGP peer connection", selected)
+        self.assertNotIn("Reconcile Git-owned WAN port forwards\t", selected)
+
 
 if __name__ == "__main__":
     unittest.main()

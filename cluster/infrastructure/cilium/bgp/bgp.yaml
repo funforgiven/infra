@@ -1,0 +1,54 @@
+apiVersion: cilium.io/v2
+kind: CiliumBGPAdvertisement
+metadata:
+  name: loadbalancer-services
+  labels:
+    bgp.homelab.internal/advertise: loadbalancer
+spec:
+  advertisements:
+  - advertisementType: Service
+    service:
+      addresses:
+      - LoadBalancerIP
+    selector:
+      matchExpressions:
+      - key: bgp.homelab.internal/exclude
+        operator: DoesNotExist
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: core-router
+spec:
+  ebgpMultihop: 1
+  timers:
+    connectRetryTimeSeconds: 5
+    holdTimeSeconds: 15
+    keepAliveTimeSeconds: 5
+  gracefulRestart:
+    enabled: true
+    restartTimeSeconds: 60
+  families:
+  - afi: ipv4
+    safi: unicast
+    advertisements:
+      matchLabels:
+        bgp.homelab.internal/advertise: loadbalancer
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPClusterConfig
+metadata:
+  name: homelab
+spec:
+  nodeSelector:
+    matchLabels:
+      kubernetes.io/os: linux
+  bgpInstances:
+  - name: homelab
+    localASN: 65020
+    peers:
+    - name: core-router
+      peerASN: 65001
+      peerAddress: ${CLUSTER_MGMT_ROUTER_IP}
+      peerConfigRef:
+        name: core-router

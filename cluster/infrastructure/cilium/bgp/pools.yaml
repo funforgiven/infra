@@ -1,0 +1,22 @@
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: management
+spec:
+  blocks:
+  - cidr: ${CLUSTER_DNS_VIP}/32
+  - cidr: ${CLUSTER_MGMT_GW_VIP}/32
+---
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: services
+spec:
+  blocks:
+  - cidr: ${CLUSTER_HA_VIP}/32
+  - cidr: ${CLUSTER_SERVICES_GW_VIP}/32
+  - cidr: ${CLUSTER_FACTORIO_VIP}/32
+  - cidr: ${CLUSTER_VALHEIM_VIP}/32
+  - cidr: ${CLUSTER_BEAMNG_VIP}/32
+  - cidr: ${CLUSTER_PUBLIC_GW_VIP}/32
+  - cidr: ${CLUSTER_NETBIRD_STUN_VIP}/32
