@@ -16,6 +16,7 @@ _: {
 
     - Default to the strongest supported security and post-quantum/hybrid cryptography across transport, authentication, storage, backups, and state.
     - Never weaken existing hardening or re-introduce classical-only or unencrypted fallbacks without explicit approval.
+    - Protect every exposed web UI with Pocket ID SSO by default (native OIDC, or Envoy Gateway OIDC + JWT / trusted-header forwarding when native OIDC is unavailable) and enable automatic login/redirect so single sign-on is genuinely single without redundant login prompts.
 
     ## Declarative and pull-first architecture
 
