@@ -4,5 +4,6 @@ resources:
 - namespace.yaml
 - backup.yaml
 - postgres.yaml
+- pocket-id-postgres.yaml
 - restore-test.yaml
 - encrypted-archive

@@ -13,6 +13,7 @@ spec:
   targets:
     staticConfig:
       static:
+      - https://id.${CLUSTER_DOMAIN}/.well-known/openid-configuration
       - https://home.${CLUSTER_DOMAIN}
       - https://upload.${CLUSTER_DOMAIN}/web/client/
       - https://music.${CLUSTER_DOMAIN}/ping

@@ -17,6 +17,7 @@ rules:
   - secrets
   resourceNames:
   - tofu-identity-outputs
+  - tofu-pocket-id-outputs
   - tofu-harbor-outputs
   verbs:
   - get

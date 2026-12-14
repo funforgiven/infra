@@ -9,6 +9,11 @@
     "swaggerSHA256": "2c12b9c092941cff4dddabc65567e44a42c70d6b6c8a70d1c2a644f4960743c5"
   },
   "charts": {
+    "identity/pocket-id": {
+      "url": "oci://ghcr.io/pocket-id/charts/pocket-id",
+      "ref": "sha256:04498d0b917a3ac1ff656edd3c558ae8c9fb18d30e5c0421aa10b32594745cb2",
+      "archiveSHA256": "c7cbb5341ce2398b0cbda356f8f5a665fbdcc4ad5d19164c148e589401f0e0f4"
+    },
     "identity/zitadel": {
       "url": "https://codeload.github.com/zitadel/zitadel-charts/tar.gz/b05bb603b2ffd0b3284a4b37bad613871bfed94a",
       "ref": "b05bb603b2ffd0b3284a4b37bad613871bfed94a",

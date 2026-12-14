@@ -35,6 +35,7 @@ derived offline charts, without decrypted values or rendered Secrets.
 | Helm release | Immutable reference | Chart archive SHA-256 |
 | --- | --- | --- |
 | `kube-system/cilium` | `sha256:a7c12d330dd96bfcda3bf057b24be8f36566c34868265f930f776dff6f42d838` | `b2afd87b7f75f875f92a14559f14f59b7babbb479d968e3fd625a20bf30ec20e` |
+| `identity/pocket-id` | `sha256:04498d0b917a3ac1ff656edd3c558ae8c9fb18d30e5c0421aa10b32594745cb2` | `c7cbb5341ce2398b0cbda356f8f5a665fbdcc4ad5d19164c148e589401f0e0f4` |
 | `identity/zitadel` | `b05bb603b2ffd0b3284a4b37bad613871bfed94a` | `40b605788f0edf39e987d8328314a697c1bb7449b5f113ae94df4d7f6e3f1c14` |
 | `netbird-routing/netbird-operator` | `41d995671f55d790a4f4e1c37da8c9e41a36abee` | `a7e1523a5ad37f6383afbb8b3edc2b63dacd16e21e25810f8f4d2a4d8388dbbe` |
 | `cert-manager/cert-manager` | `sha256:ab80a572c7c1ee61b7a4bae5612cec82c054aff1c9992f3a306056900a693da7` | `9d3f40c2cb8af416ce5c0aa225d38d53dde106ad9a1ab41f0563f13ec65f8936` |
