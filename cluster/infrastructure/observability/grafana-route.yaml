@@ -7,7 +7,7 @@ spec:
   parentRefs:
   - name: management
     namespace: network-services
-    sectionName: https-grafana
+    sectionName: https-ops
   hostnames:
   - grafana.ops.${CLUSTER_DOMAIN}
   rules:

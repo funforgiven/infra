@@ -29,19 +29,7 @@ spec:
   - group: gateway.networking.k8s.io
     kind: Gateway
     name: management
-    sectionName: https-attic
-  - group: gateway.networking.k8s.io
-    kind: Gateway
-    name: management
-    sectionName: https-argo
-  - group: gateway.networking.k8s.io
-    kind: Gateway
-    name: management
-    sectionName: https-grafana
-  - group: gateway.networking.k8s.io
-    kind: Gateway
-    name: management
-    sectionName: https-zigbee
+    sectionName: https-ops
   tls:
     minVersion: '1.3'
     alpnProtocols:
@@ -171,53 +159,8 @@ spec:
         selector:
           matchLabels:
             gateway.homelab.internal/management: allowed
-  - name: https-attic
-    hostname: attic.ops.${CLUSTER_DOMAIN}
-    protocol: HTTPS
-    port: 443
-    tls:
-      mode: Terminate
-      certificateRefs:
-      - kind: Secret
-        name: management-tls
-    allowedRoutes:
-      namespaces:
-        from: Selector
-        selector:
-          matchLabels:
-            gateway.homelab.internal/management: allowed
-  - name: https-argo
-    hostname: argo.ops.${CLUSTER_DOMAIN}
-    protocol: HTTPS
-    port: 443
-    tls:
-      mode: Terminate
-      certificateRefs:
-      - kind: Secret
-        name: management-tls
-    allowedRoutes:
-      namespaces:
-        from: Selector
-        selector:
-          matchLabels:
-            gateway.homelab.internal/management: allowed
-  - name: https-grafana
-    hostname: grafana.ops.${CLUSTER_DOMAIN}
-    protocol: HTTPS
-    port: 443
-    tls:
-      mode: Terminate
-      certificateRefs:
-      - kind: Secret
-        name: management-tls
-    allowedRoutes:
-      namespaces:
-        from: Selector
-        selector:
-          matchLabels:
-            gateway.homelab.internal/management: allowed
-  - name: https-zigbee
-    hostname: zigbee.ops.${CLUSTER_DOMAIN}
+  - name: https-ops
+    hostname: '*.ops.${CLUSTER_DOMAIN}'
     protocol: HTTPS
     port: 443
     tls:

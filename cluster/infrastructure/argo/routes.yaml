@@ -7,7 +7,7 @@ spec:
   parentRefs:
   - name: management
     namespace: network-services
-    sectionName: https-argo
+    sectionName: https-ops
   hostnames:
   - argo.ops.${CLUSTER_DOMAIN}
   rules:

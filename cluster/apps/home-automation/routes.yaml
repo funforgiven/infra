@@ -64,7 +64,7 @@ spec:
   parentRefs:
   - name: management
     namespace: network-services
-    sectionName: https-zigbee
+    sectionName: https-ops
   hostnames:
   - zigbee.ops.${CLUSTER_DOMAIN}
   rules:

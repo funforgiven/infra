@@ -151,7 +151,7 @@ spec:
   parentRefs:
   - name: management
     namespace: network-services
-    sectionName: https-attic
+    sectionName: https-ops
   hostnames:
   - attic.ops.${CLUSTER_DOMAIN}
   rules:
