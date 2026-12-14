@@ -27,7 +27,6 @@ locals {
 resource "cloudflare_dns_record" "public_identity" {
   for_each = local.homelab_wan_ipv4 == "" ? toset([]) : toset([
     "id.${var.domain}",
-    "auth.cloud.${var.domain}",
   ])
   zone_id = data.cloudflare_zone.primary.zone_id
   name    = each.value

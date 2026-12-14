@@ -129,7 +129,7 @@ locals {
       name                 = "Harbor"
       client_id            = "harbor"
       is_public            = false
-      pkce_enabled         = false
+      pkce_enabled         = true
       callback_urls        = ["https://harbor.ops.${var.domain}/c/oidc/callback"]
       logout_callback_urls = ["https://harbor.ops.${var.domain}/"]
       launch_url           = "https://harbor.ops.${var.domain}"
@@ -153,7 +153,7 @@ locals {
       name                 = "Zigbee2MQTT"
       client_id            = "zigbee2mqtt"
       is_public            = false
-      pkce_enabled         = false
+      pkce_enabled         = true
       callback_urls        = ["https://zigbee.ops.${var.domain}/oauth2/callback"]
       logout_callback_urls = ["https://zigbee.ops.${var.domain}/"]
       launch_url           = "https://zigbee.ops.${var.domain}"
@@ -165,7 +165,7 @@ locals {
       name                 = "Navidrome"
       client_id            = "navidrome"
       is_public            = false
-      pkce_enabled         = false
+      pkce_enabled         = true
       callback_urls        = ["https://music.${var.domain}/oauth2/callback"]
       logout_callback_urls = ["https://music.${var.domain}/"]
       launch_url           = "https://music.${var.domain}"
@@ -177,7 +177,7 @@ locals {
       name                 = "AudioMuse"
       client_id            = "audiomuse"
       is_public            = false
-      pkce_enabled         = false
+      pkce_enabled         = true
       callback_urls        = ["https://audiomuse.${var.domain}/oauth2/callback"]
       logout_callback_urls = ["https://audiomuse.${var.domain}/"]
       launch_url           = "https://audiomuse.${var.domain}"

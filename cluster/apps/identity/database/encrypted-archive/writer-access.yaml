@@ -30,8 +30,6 @@ spec:
   ingress:
   - fromEndpoints:
     - matchLabels:
-        cnpg.io/cluster: zitadel-postgres
-    - matchLabels:
         cnpg.io/cluster: pocket-id-postgres
     toPorts:
     - ports:

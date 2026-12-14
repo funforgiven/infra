@@ -44,7 +44,6 @@ EXAMPLE_SUBSTITUTE_VARS = {
     "R2_VELERO_BUCKET": "homelab-example-homelab-velero",
     "R2_ZITADEL_BUCKET": "homelab-example-homelab-zitadel",
     "R2_NETBIRD_BUCKET": "homelab-example-homelab-netbird",
-    "ZITADEL_INFRA_PROJECT_ID": "000000000000000000",
     "HOME_WAN_IPV4": "198.51.100.10",
     "CLUSTER_TIMEZONE": "UTC",
     "CLUSTER_COUNTRY": "US",

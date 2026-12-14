@@ -23,13 +23,6 @@ data:
             reload 30s
         }
     }
-    cloud.example.invalid:53 {
-        errors
-        cache 30
-        file /etc/coredns/cloud.example.invalid.zone {
-            reload 30s
-        }
-    }
   ops.example.invalid.zone: |
     $ORIGIN ops.example.invalid.
     $TTL 60
@@ -55,15 +48,3 @@ data:
     )
     @ IN NS ns1.ops.example.invalid.
     @ IN A  10.0.20.131
-  cloud.example.invalid.zone: |
-    $ORIGIN cloud.example.invalid.
-    $TTL 60
-    @ IN SOA ns1.ops.example.invalid. hostmaster.ops.example.invalid. (
-        2026121401 3600 600 86400 60
-    )
-    @    IN NS ns1.ops.example.invalid.
-    auth IN A  10.0.20.131
-    node-1.mgmt IN A 10.0.20.10
-    node-2.mgmt IN A 10.0.20.11
-    node-3.mgmt IN A 10.0.20.12
-    cluster-api.mgmt IN A 10.0.20.128

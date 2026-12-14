@@ -1377,6 +1377,22 @@
         - apply
         - dns-forwards
 
+    - name: Remove retired Git-owned private DNS forwarders
+      community.routeros.command:
+        commands:
+          - >-
+            :foreach row in=[/ip dns static find where
+            comment~"^infra: private .* split DNS$"] do={
+            :local c [/ip dns static get $row comment];
+            :if ({{ routeros_private_dns_forwards | map(attribute='comment') |
+            map('tojson') | map('regex_replace', '^', '$c != ') |
+            join(' and ') }}) do={
+            /ip dns static remove $row } }
+      tags:
+        - never
+        - apply
+        - dns-forwards
+
     - name: Prove every Git-owned private DNS forwarder
       community.routeros.command:
         commands:

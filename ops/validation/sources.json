@@ -14,32 +14,6 @@
       "ref": "sha256:04498d0b917a3ac1ff656edd3c558ae8c9fb18d30e5c0421aa10b32594745cb2",
       "archiveSHA256": "c7cbb5341ce2398b0cbda356f8f5a665fbdcc4ad5d19164c148e589401f0e0f4"
     },
-    "identity/zitadel": {
-      "url": "https://codeload.github.com/zitadel/zitadel-charts/tar.gz/b05bb603b2ffd0b3284a4b37bad613871bfed94a",
-      "ref": "b05bb603b2ffd0b3284a4b37bad613871bfed94a",
-      "archiveSHA256": "40b605788f0edf39e987d8328314a697c1bb7449b5f113ae94df4d7f6e3f1c14",
-      "dependencies": [
-        {
-          "url": "oci://registry-1.docker.io/bitnamicharts/postgresql:18.5.13",
-          "version": "18.5.13",
-          "archiveSHA256": "af98a8b6eb66e42add4c6e27d723ed843ff8ea838b9e870ebc199e3723055b10"
-        }
-      ],
-      "offlineValuesSchemas": [
-        {
-          "file": "values.schema.json",
-          "originalSHA256": "7c841b1e6f0d3ef3dbabca1f394d9e7e0e7c4c3f2ffda146048587a8537a957a",
-          "derivedSHA256": "83738ac940ebb1f34090619c62307cc62fbfec383bbf99d763b9d9dfc31e8c8e",
-          "externalSources": [
-            {
-              "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/817113f21a2643311cbc3e992bb44ffe1c416c54/v1.30.0/_definitions.json",
-              "sha256": "428559f7d50d8624ce29ea144ba079309a025168e8bb7714e954dcb80d50cd9a",
-              "sourceReference": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json"
-            }
-          ]
-        }
-      ]
-    },
     "netbird-routing/netbird-operator": {
       "url": "https://codeload.github.com/netbirdio/kubernetes-operator/tar.gz/41d995671f55d790a4f4e1c37da8c9e41a36abee",
       "ref": "41d995671f55d790a4f4e1c37da8c9e41a36abee",

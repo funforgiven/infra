@@ -210,11 +210,6 @@ all:
             forward_to: 10.0.20.129
             match_subdomain: false
             comment: 'infra: private id split DNS'
-          - name: cloud.example.invalid
-            type: FWD
-            forward_to: 10.0.20.129
-            match_subdomain: true
-            comment: 'infra: private cloud split DNS'
           routeros_unifi_dns:
             name: unifi
             address: 10.0.40.127
