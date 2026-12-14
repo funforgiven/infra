@@ -28,6 +28,41 @@ for source, destination in [('configuration.yaml', ha / 'configuration.yaml'),
             rendered = rendered.replace(token, value)
         destination.write_text(rendered)
 
+# Reconcile declarative Zigbee2MQTT frontend origin after migrating off the HA subpath.
+zigbee_config = state / 'zigbee2mqtt/configuration.yaml'
+if zigbee_config.exists():
+    domain = replacements['__CLUSTER_DOMAIN__']
+    target_url = f'  url: https://zigbee.ops.{domain}/'
+    lines = zigbee_config.read_text().splitlines()
+    updated = []
+    in_frontend = False
+    saw_url = False
+    for line in lines:
+        if line and not line[0].isspace():
+            if in_frontend and not saw_url:
+                updated.append(target_url)
+            in_frontend = line == 'frontend:'
+            saw_url = False
+            updated.append(line)
+            continue
+        if in_frontend:
+            key = line.lstrip().split(':', 1)[0]
+            if key in ('base_url', 'auth_token'):
+                continue
+            if key == 'url':
+                updated.append(target_url)
+                saw_url = True
+                continue
+        updated.append(line)
+    if in_frontend and not saw_url:
+        updated.append(target_url)
+    new_text = '\n'.join(updated) + '\n'
+    if new_text != zigbee_config.read_text():
+        tmp = zigbee_config.with_suffix('.yaml.tmp')
+        tmp.write_text(new_text)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, zigbee_config)
+
 # Seed HTTP settings once in HA's 2026.9 storage schema; later changes belong to HA's UI.
 (ha / '.storage').mkdir(exist_ok=True)
 http = ha / '.storage/http'
