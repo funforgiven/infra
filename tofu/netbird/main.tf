@@ -101,7 +101,7 @@ resource "netbird_account_settings" "homelab" {
   auto_update_version                = "disabled"
 }
 
-resource "netbird_identity_provider" "pocket_id" {
+resource "netbird_identity_provider" "oidc" {
   name          = var.brand
   type          = "pocketid"
   issuer        = "https://id.${var.domain}"

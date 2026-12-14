@@ -52,6 +52,10 @@ provider "harbor" {
   insecure = false
 }
 
+resource "harbor_config_system" "main" {
+  project_creation_restriction = "adminonly"
+}
+
 resource "harbor_config_auth" "oidc" {
   auth_mode          = "oidc_auth"
   primary_auth_mode  = true
