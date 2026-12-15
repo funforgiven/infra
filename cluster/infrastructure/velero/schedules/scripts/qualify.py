@@ -137,6 +137,23 @@ def verify(pod, claims):
     return phase == 'Succeeded'
 
 
+def check_bytes(claim, backup_bytes, progress, reader):
+    restored = progress['bytesDone']
+    require(restored == progress['totalBytes'] > 0, 'Incomplete restore progress')
+    if claim == 'drill-valheim':
+        # Kopia's cached-entry fast path includes symlink text in the
+        # snapshot size. Neither new symlinks nor restore stats count it.
+        status, = reader['status']['containerStatuses']
+        result = status['state']['terminated']
+        proof = re.fullmatch(r'files=(\d+) link=(\d+)', result.get('message', ''))
+        require(result['exitCode'] == 0 and proof and int(proof[1]) == restored
+                and int(proof[2]) == len('/data/server/linux64/steamclient.so')
+                and backup_bytes in (restored, restored + int(proof[2])),
+                'Valheim file and symlink sizes do not reconcile')
+    else:
+        require(restored == backup_bytes, 'Unexpected restored byte count')
+
+
 def qualify(suite, job, selected=None):
     backup = latest_backup(selected)
     expected = transfers(suite, backup)
@@ -203,12 +220,15 @@ def qualify(suite, job, selected=None):
         ns, pod = ref['pod']['namespace'], ref['pod']['name']
         name, saved = expected.pop((ns, pod, ref['volume']))
         claim_uid = cleanup[path(ns, 'persistentvolumeclaims', name)]
-        require(labels['velero.io/restore-uid'] == uid and labels['velero.io/pvc-uid'] == claim_uid
+        location = path(ns, 'pods', pod)
+        reader = request('GET', location)
+        require(owned(reader, restore) == cleanup[location] and verify(reader, pods[ns, pod])
+                and labels['velero.io/restore-uid'] == uid and labels['velero.io/pvc-uid'] == claim_uid
                 and labels['velero.io/pod-uid'] == cleanup[path(ns, 'pods', pod)]
                 and claim_uid != saved['metadata']['labels']['velero.io/pvc-uid']
-                and ref['snapshotID'] == saved['status']['snapshotID'] and status['phase'] == 'Completed'
-                and status['progress']['bytesDone'] == saved['status']['progress']['bytesDone'],
-                'Restored source, owner or bytes do not match')
+                and ref['snapshotID'] == saved['status']['snapshotID'] and status['phase'] == 'Completed',
+                'Restored source or owner does not match')
+        check_bytes(name, saved['status']['progress']['bytesDone'], status['progress'], reader)
     # No deletes until every read and provenance check has passed. Pods go first.
     for location, resource_uid in cleanup.items():
         request('DELETE', location, {'preconditions': {'uid': resource_uid}, 'propagationPolicy': 'Foreground'})

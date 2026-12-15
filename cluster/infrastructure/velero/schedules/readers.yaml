@@ -90,7 +90,7 @@ resourceModifierRules:
     value: 'ghcr.io/community-valheim-tools/valheim-server@sha256:138c6f10759e8342309cfefe0b191221a956771ada1ea87157013d62e2befa19'
   - operation: add
     path: /spec/containers/0/command
-    value: '["/bin/bash", "/checks/verify-backup.sh"]'
+    value: '["/bin/bash", "/checks/verify-restore.sh"]'
   - operation: add
     path: /spec/containers/0/env
     value: '[{"name": "WORLD_NAME", "value": "${CLUSTER_BRAND}"}]'

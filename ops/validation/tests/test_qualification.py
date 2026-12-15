@@ -118,6 +118,24 @@ class Qualification(unittest.TestCase):
         with patch.object(qualify, 'listed', return_value=[good]):
             self.assertEqual(qualify.latest_backup(None), good)
 
+    def test_only_accounted_symlink_bytes_pass(self):
+        terminated = {'exitCode': 0, 'message': 'files=400 link=35'}
+        reader = {'status': {'containerStatuses': [{'state': {'terminated': terminated}}]}}
+        progress = {'totalBytes': 400, 'bytesDone': 400}
+        for total in (400, 435):
+            qualify.check_bytes('drill-valheim', total, progress, reader)
+        for claim, total, proof in [('drill-valheim', 434, 'files=400 link=35'),
+                                    ('drill-valheim', 436, 'files=400 link=35'),
+                                    ('drill-valheim', 435, 'files=399 link=35'),
+                                    ('drill-valheim', 435, 'files=400 link=34'),
+                                    ('drill-valheim', 400, ''),
+                                    ('drill-factorio', 435, 'files=400 link=35')]:
+            terminated['message'] = proof
+            with self.assertRaises(RuntimeError):
+                qualify.check_bytes(claim, total, progress, reader)
+        with self.assertRaises(RuntimeError):
+            qualify.check_bytes('drill-canary', 400, dict(progress, totalBytes=401), reader)
+
     def test_foreign_objects_are_never_recycled(self):
         restore = {'metadata': {'name': 'ours'}, 'spec': {'backupName': 'point'}}
         metadata = {'uid': 'expected', 'labels': {'velero.io/restore-name': 'ours', 'velero.io/backup-name': 'point'}}

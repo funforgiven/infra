@@ -69,6 +69,28 @@ if [[ "$3" == start && "${FAIL_START:-0}" == 1 ]]; then exit 1; fi
             )
             self.assertEqual(b"Steam_123\n", archive.extractfile("./adminlist.txt").read())
 
+    def test_restore_requires_the_exact_single_steam_symlink_and_target(self):
+        self.assertEqual(0, self.run_script("backup.sh").returncode)
+        report = self.data.parent / (self.data.name + "-report")
+        self.addCleanup(report.unlink, missing_ok=True)
+        self.env["TERMINATION_LOG"] = str(report)
+        link = self.data / "home/.steam/sdk64/steamclient.so"
+        link.parent.mkdir(parents=True)
+        target = self.data / "server/linux64/steamclient.so"
+        target.parent.mkdir(parents=True)
+        link.symlink_to("/data/server/linux64/steamclient.so")
+        self.assertNotEqual(0, self.run_script("verify-restore.sh").returncode)
+        target.write_bytes(b"library")
+        expected = sum(p.stat().st_size for p in self.data.rglob("*") if not p.is_symlink() and p.is_file())
+        self.assertEqual(0, self.run_script("verify-restore.sh").returncode)
+        self.assertEqual(f"files={expected} link=35", report.read_text())
+        (self.data / "extra").symlink_to("unexpected")
+        self.assertNotEqual(0, self.run_script("verify-restore.sh").returncode)
+        (self.data / "extra").unlink()
+        link.unlink()
+        link.symlink_to("/data/server/linux64/wrong-link.so")
+        self.assertNotEqual(0, self.run_script("verify-restore.sh").returncode)
+
     def test_copy_failure_keeps_previous_archive_and_restarts_game(self):
         self.assertEqual(0, self.run_script("backup.sh").returncode)
         previous = (self.data / "backups/recovery.tar").read_bytes()
