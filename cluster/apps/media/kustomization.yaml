@@ -57,3 +57,12 @@ configMapGenerator:
   files:
   - reconcile-audiomuse.py=scripts/reconcile-audiomuse.py
   - postgres-backup.sh=scripts/postgres-backup.sh
+- name: media-recovery-tools
+  namespace: media-restore
+  options:
+    disableNameSuffixHash: true
+    annotations:
+      kustomize.toolkit.fluxcd.io/substitute: disabled
+  files:
+  - scripts/originals.py
+  - scripts/verify_media.py

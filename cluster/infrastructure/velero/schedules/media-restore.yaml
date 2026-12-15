@@ -1,0 +1,112 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: media-restore
+mountOptions:
+- ms_mode=secure
+provisioner: rook-ceph.cephfs.csi.ceph.com
+parameters:
+  clusterID: rook-ceph
+  fsName: services
+  pool: services-data
+  csi.storage.k8s.io/provisioner-secret-name: rook-csi-cephfs-provisioner
+  csi.storage.k8s.io/provisioner-secret-namespace: rook-ceph
+  csi.storage.k8s.io/controller-expand-secret-name: rook-csi-cephfs-provisioner
+  csi.storage.k8s.io/controller-expand-secret-namespace: rook-ceph
+  csi.storage.k8s.io/node-stage-secret-name: rook-csi-cephfs-node
+  csi.storage.k8s.io/node-stage-secret-namespace: rook-ceph
+allowVolumeExpansion: false
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: media-restore
+  namespace: backup-qualification
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: media-restore
+  namespace: media-restore
+rules:
+- apiGroups: ['']
+  resources: [pods]
+  resourceNames: [navidrome-0]
+  verbs: [get, delete]
+- apiGroups: ['']
+  resources: [persistentvolumeclaims]
+  resourceNames: [drill-library, drill-navidrome]
+  verbs: [get, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: media-restore
+  namespace: media-restore
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: media-restore
+subjects:
+- kind: ServiceAccount
+  name: media-restore
+  namespace: backup-qualification
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: media-restore
+  namespace: backup-qualification
+  labels:
+    monitoring.homelab.internal/dedicated-job-alerts: "true"
+spec:
+  schedule: 0 9 3 * *
+  timeZone: ${CLUSTER_TIMEZONE}
+  successfulJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 5400
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: media-restore
+        spec:
+          serviceAccountName: media-restore
+          containers:
+          - name: qualify
+            command:
+            - python
+            - /bootstrap/qualify.py
+            - media
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: media-restore
+  namespace: backup-qualification
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+  - name: media-restore
+    rules:
+    - alert: MediaRestoreFailed
+      expr: services_cronjob_unrecovered_failure{namespace="backup-qualification",cronjob="media-restore"}
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: The isolated media recovery test failed.
+    - alert: MediaRestoreStale
+      expr: >-
+        time() - kube_cronjob_status_last_successful_time{namespace="backup-qualification",cronjob="media-restore"} > 3456000
+        or absent(kube_cronjob_status_last_successful_time{namespace="backup-qualification",cronjob="media-restore"})
+      for: 1h
+      labels:
+        severity: critical
+      annotations:
+        summary: No successful media recovery test within 40 days.

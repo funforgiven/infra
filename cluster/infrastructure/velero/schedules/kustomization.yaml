@@ -12,6 +12,13 @@ resources:
 - qualification-isolation.yaml
 - qualification-access.yaml
 - home-automation-restore.yaml
+- media-restore.yaml
+patches:
+- path: reader-job.yaml
+  target:
+    kind: CronJob
+    namespace: backup-qualification
+    name: ^(restore-qualification|home-automation-restore|media-restore)$
 configMapGenerator:
 - name: restore-controller
   namespace: backup-qualification

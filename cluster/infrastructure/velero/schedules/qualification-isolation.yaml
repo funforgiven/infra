@@ -10,6 +10,7 @@ spec:
       values:
       - backup-qualification-restore
       - games-restore
+      - media-restore
   ingressDeny:
   - fromEntities: [all]
   egressDeny:
@@ -25,7 +26,7 @@ spec:
     matchExpressions:
     - key: app.kubernetes.io/name
       operator: In
-      values: [home-automation-restore, restore-qualification]
+      values: [home-automation-restore, restore-qualification, media-restore]
   ingressDeny:
   - {}
   egress:

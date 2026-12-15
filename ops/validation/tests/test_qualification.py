@@ -44,7 +44,7 @@ class Qualification(unittest.TestCase):
 
     def test_only_the_pinned_reader_and_unprivileged_helper_survive(self):
         workloads = {**self.objects}
-        for app in ('factorio', 'valheim', 'beamng-earth', 'home-automation'):
+        for app in ('factorio', 'valheim', 'beamng-earth', 'home-automation', 'media'):
             workloads.update({key(o): o for o in render('kustomize', ROOT / 'cluster/apps' / app)})
         for suite in qualify.SUITES.values():
             for source, app, _, volumes in suite:
@@ -85,6 +85,7 @@ class Qualification(unittest.TestCase):
     def test_only_scratch_claims_can_bind(self):
         for source, names in {'home-automation': ['automation-state', 'thread-state', 'automation-backups', 'thread-backups'],
                               'games': ['data-factorio-0', 'data-valheim-0', 'data-beamng-earth-0'],
+                              'media': ['navidrome-data', 'media-library'],
                               'backup-qualification': ['backup-canary']}.items():
             for name in names:
                 for bound in (False, True):
@@ -95,8 +96,10 @@ class Qualification(unittest.TestCase):
                         if bound:
                             claim['spec']['volumeName'] = 'production'
                         obj = self.modify('persistentvolumeclaims', source, name, claim)
-                        self.assertEqual(obj['spec'], {'storageClassName': 'automation-restore',
-                            'accessModes': ['ReadWriteOnce'], 'resources': {'requests': {'storage': '5Gi'}}})
+                        mode, storage = ('ReadWriteMany', 'media-restore') if name == 'media-library' else (
+                            'ReadWriteOnce', 'automation-restore')
+                        self.assertEqual(obj['spec'], {'storageClassName': storage,
+                            'accessModes': [mode], 'resources': {'requests': {'storage': '5Gi'}}})
                         self.assertEqual({}, obj['metadata']['annotations'])
                         self.assertEqual(obj['metadata']['name'].startswith('drill-'), not name.endswith('-state'))
 

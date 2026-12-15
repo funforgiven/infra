@@ -30,6 +30,9 @@ subjects:
 - kind: ServiceAccount
   name: home-automation-restore
   namespace: backup-qualification
+- kind: ServiceAccount
+  name: media-restore
+  namespace: backup-qualification
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -108,7 +111,8 @@ spec:
     expression: >-
       request.userInfo.username in [
       'system:serviceaccount:backup-qualification:restore-qualification',
-      'system:serviceaccount:backup-qualification:home-automation-restore']
+      'system:serviceaccount:backup-qualification:home-automation-restore',
+      'system:serviceaccount:backup-qualification:media-restore']
   validations:
   - expression: >-
       request.namespace == 'velero-v2' &&
@@ -120,7 +124,8 @@ spec:
     message: Only isolated filesystem readers may be restored by drill jobs.
   - expression: >-
       object.spec.includedNamespaces == (request.userInfo.username.endsWith(':home-automation-restore')
-        ? ['home-automation'] : ['backup-qualification', 'games']) &&
+        ? ['home-automation'] : request.userInfo.username.endsWith(':media-restore')
+        ? ['media'] : ['backup-qualification', 'games']) &&
       size(object.spec.namespaceMapping) == size(object.spec.includedNamespaces) &&
       object.spec.includedNamespaces.all(n, object.spec.namespaceMapping[n] == n + '-restore')
     message: Every source must map to its own scratch namespace.
@@ -145,7 +150,7 @@ spec:
       matchExpressions:
       - key: kubernetes.io/metadata.name
         operator: In
-        values: [games-restore, backup-qualification-restore, home-automation-restore]
+        values: [games-restore, backup-qualification-restore, home-automation-restore, media-restore]
     resourceRules:
     - apiGroups: ['']
       apiVersions: [v1]

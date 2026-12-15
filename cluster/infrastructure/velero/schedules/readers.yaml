@@ -5,7 +5,7 @@ version: v1
 resourceModifierRules:
 - conditions:
     groupResource: pods
-    namespaces: [games, backup-qualification, home-automation]
+    namespaces: [games, backup-qualification, home-automation, media]
   patches:
   - operation: move
     from: /spec/initContainers/0
@@ -151,11 +151,36 @@ resourceModifierRules:
   - operation: add
     path: /spec/volumes
     value: '[{"name": "backups", "persistentVolumeClaim": {"claimName": "drill-thread"}}, {"name": "checks", "configMap": {"name": "automation-recovery-tools"}}, {"name": "tmp", "emptyDir": {"sizeLimit": "20Gi"}}]'
+- conditions:
+    groupResource: pods
+    namespaces: [media]
+    resourceNameRegex: ^navidrome-0$
+  patches:
+  - operation: add
+    path: /spec/containers/0/image
+    value: 'docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4'
+  - operation: add
+    path: /spec/containers/0/command
+    value: '["python", "/checks/verify_media.py"]'
+  - operation: add
+    path: /spec/containers/0/volumeMounts
+    value: |-
+      [{"name":"media","mountPath":"/media","readOnly":true},
+       {"name":"data","mountPath":"/data","readOnly":true},
+       {"name":"checks","mountPath":"/checks","readOnly":true},
+       {"name":"tmp","mountPath":"/tmp"}]
+  - operation: add
+    path: /spec/volumes
+    value: |-
+      [{"name":"media","persistentVolumeClaim":{"claimName":"drill-library"}},
+       {"name":"data","persistentVolumeClaim":{"claimName":"drill-navidrome"}},
+       {"name":"checks","configMap":{"name":"media-recovery-tools"}},
+       {"name":"tmp","emptyDir":{"sizeLimit":"1Gi"}}]
 # Use distinct names so Velero's finalizer cannot copy the production
 # Retain policy to the new dynamic PV. State placeholders remain unbound.
 - conditions:
     groupResource: persistentvolumeclaims
-    namespaces: [games, backup-qualification, home-automation]
+    namespaces: [games, backup-qualification, home-automation, media]
   patches:
   - operation: add
     path: /metadata/annotations
@@ -223,3 +248,25 @@ resourceModifierRules:
   - operation: add
     path: /metadata/name
     value: 'drill-thread'
+- conditions:
+    groupResource: persistentvolumeclaims
+    namespaces: [media]
+    resourceNameRegex: ^navidrome-data$
+  patches:
+  - operation: add
+    path: /metadata/name
+    value: 'drill-navidrome'
+- conditions:
+    groupResource: persistentvolumeclaims
+    namespaces: [media]
+    resourceNameRegex: ^media-library$
+  patches:
+  - operation: add
+    path: /metadata/name
+    value: 'drill-library'
+  - operation: replace
+    path: /spec/storageClassName
+    value: 'media-restore'
+  - operation: replace
+    path: /spec/accessModes
+    value: '["ReadWriteMany"]'

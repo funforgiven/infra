@@ -147,15 +147,13 @@ kubectl -n velero-v2 get restores -l backup.homelab.internal/qualification=games
 
 ## Isolated media restore
 
-Start with a fresh restricted namespace and deny all ingress and egress.
-Use the [restore modifiers](velero-access/base/restore-modifiers.yaml) to
-clear source volume bindings. Restore only the selected data and inert
-consumers without production tokens, routes, background jobs or writable
-production mounts. Check PodVolumeRestores or DataDownloads, unique volume
-identities and reclaim policies before inspecting the data or cleaning up.
+The monthly [media drill](media-restore.yaml) reads the entire library
+claim and Navidrome database together. The [reader](../../../apps/media/scripts/verify_media.py)
+checks audio headers, sizes, original batch hashes, quarantine, SQLite
+integrity, playlists and listening history. Keep the restored volumes
+read-only. Never start the importer or a scrobbler in the scratch namespace.
 
-Verify audio, retained originals and Beets paths. Check SQLite integrity
-and playlists, plays and stars in the recovered state. Restore a native
+For the separate CSI claims, check Beets paths and load the latest native
 AudioMuse dump with `pg_restore --exit-on-error` into an empty disposable
 PostgreSQL database and run representative reads. See [media](../../../apps/media/README.md).
 Replay Prometheus and Loki WAL and verify Grafana's SQLite database

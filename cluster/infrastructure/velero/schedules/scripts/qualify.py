@@ -22,6 +22,9 @@ SUITES = {
         ('games', 'valheim', 'valheim-0', {'data': 'drill-valheim'}),
         ('games', 'beamng-earth', 'beamng-earth-0', {'data': 'drill-beamng'}),
     ],
+    'media': [
+        ('media', 'navidrome', 'navidrome-0', {'media': 'drill-library', 'data': 'drill-navidrome'}),
+    ],
     'home-automation': [
         ('home-automation', 'home-assistant', 'home-assistant-0', {'backups': 'drill-automation'}),
         ('home-automation', 'openthread-border-router', 'openthread-border-router-0', {'backups': 'drill-thread'}),
@@ -211,7 +214,8 @@ def qualify(suite, job, selected=None):
         claim = request('GET', location, missing_ok=placeholder)
         if claim is None:
             continue
-        require(claim['spec']['storageClassName'] == 'automation-restore', 'Unexpected scratch storage')
+        storage = 'media-restore' if name == 'drill-library' else 'automation-restore'
+        require(claim['spec']['storageClassName'] == storage, 'Unexpected scratch storage')
         require(bool(claim['spec'].get('volumeName')) != placeholder, 'Unexpected scratch binding')
         cleanup[location] = owned(claim, restore)
     for download in downloads:
