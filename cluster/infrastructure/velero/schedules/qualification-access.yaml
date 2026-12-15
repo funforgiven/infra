@@ -166,12 +166,13 @@ spec:
       object.spec.initContainers[0].command == ['/velero-restore-helper']
     message: Only the pinned Velero helper and a one-shot reader may run here.
   - expression: >-
-      object.spec.volumes.all(v, has(v.emptyDir) || has(v.configMap) ||
+      object.spec.volumes.all(v,
+        (has(v.emptyDir) && v.emptyDir.medium == 'Memory' && has(v.emptyDir.sizeLimit)) || has(v.configMap) ||
         (has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName.startsWith('drill-'))) &&
       object.spec.containers[0].volumeMounts.all(m, (has(m.readOnly) && m.readOnly) ||
         object.spec.volumes.exists(v, v.name == m.name && has(v.emptyDir))) &&
       (!has(object.metadata.annotations) || !('k8s.v1.cni.cncf.io/networks' in object.metadata.annotations))
-    message: Readers require read-only scratch data and no secondary network.
+    message: Readers require read-only scratch data, bounded memory workspaces and no secondary network.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

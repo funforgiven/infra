@@ -167,7 +167,8 @@ spec:
       (!has(object.metadata.annotations) || !('k8s.v1.cni.cncf.io/networks' in object.metadata.annotations))
     message: CSI drill readers must be bounded, offline and credential-free.
   - expression: >-
-      object.spec.volumes.all(v, has(v.emptyDir) || has(v.configMap) ||
+      object.spec.volumes.all(v,
+        (has(v.emptyDir) && v.emptyDir.medium == 'Memory' && has(v.emptyDir.sizeLimit)) || has(v.configMap) ||
         (request.namespace == 'drill-history' && has(v.image) &&
           v.image.reference.matches('^(quay[.]io/prometheus/(prometheus|alertmanager)|docker[.]io/grafana/loki)@sha256:[a-f0-9]{64}$')) ||
         (has(v.persistentVolumeClaim) && v.persistentVolumeClaim.readOnly)) &&
@@ -176,7 +177,7 @@ spec:
         c.securityContext.readOnlyRootFilesystem && 'cpu' in dyn(c.resources).limits && 'memory' in dyn(c.resources).limits &&
         c.volumeMounts.all(m, (has(m.readOnly) && m.readOnly) ||
           object.spec.volumes.exists(v, v.name == m.name && has(v.emptyDir))))
-    message: Use digest-pinned bounded readers with read-only data and disposable workspaces.
+    message: Use digest-pinned bounded readers with read-only data and memory-backed workspaces.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

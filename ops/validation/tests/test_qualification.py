@@ -71,6 +71,10 @@ class Qualification(unittest.TestCase):
                         self.assertEqual(reader['metadata']['annotations'], {})
                         self.assertEqual(reader['metadata']['ownerReferences'], [])
                         self.assertFalse(any({'secret', 'hostPath', 'projected'}.intersection(v) for v in actual['volumes']))
+                        for volume in actual['volumes']:
+                            if 'emptyDir' in volume:
+                                self.assertEqual(volume['emptyDir']['medium'], 'Memory')
+                                self.assertTrue(volume['emptyDir']['sizeLimit'])
                         self.assertRegex(actual['containers'][0]['image'], r'@sha256:[a-f0-9]{64}$')
                         safe = {'runAsNonRoot': True, 'runAsUser': 1000, 'runAsGroup': 1000,
                                 'allowPrivilegeEscalation': False, 'readOnlyRootFilesystem': True,
@@ -142,7 +146,12 @@ class Qualification(unittest.TestCase):
                     self.assertRegex(csi_drill.TOOLS[reader[0]], r'@sha256:[a-f0-9]{64}$')
                 for mount in process['volumeMounts']:
                     volume = volumes[mount['name']]
-                    if 'emptyDir' not in volume:
+                    if 'emptyDir' in volume:
+                        self.assertEqual(volume['emptyDir']['medium'], 'Memory')
+                        self.assertTrue(volume['emptyDir']['sizeLimit'])
+                        self.assertEqual(process['resources']['limits']['memory'],
+                                         process['resources']['requests']['memory'])
+                    else:
                         self.assertTrue(mount['readOnly'])
                     if 'persistentVolumeClaim' in volume:
                         self.assertTrue(volume['persistentVolumeClaim']['readOnly'])

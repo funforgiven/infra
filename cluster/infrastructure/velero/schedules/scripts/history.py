@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -21,16 +22,22 @@ def check(condition):
         raise ValueError('History check failed')
 
 
-def copy(src, dst):
+def copy(src, dst, *, blocks=False, immutable=False):
     if src.is_symlink():
         raise ValueError('Unexpected symbolic link')
     if src.is_dir():
         dst.mkdir()
         for entry in src.iterdir():
             if entry.name not in ('lost+found', 'lock', 'queries.active'):
-                copy(entry, dst / entry.name)
+                # Sealed Prometheus blocks are immutable. Link their files to
+                # the read-only volume. Replay only the mutable head in RAM.
+                sealed = blocks and entry.is_dir() and re.fullmatch('[0-9A-HJKMNP-TV-Z]{26}', entry.name)
+                copy(entry, dst / entry.name, immutable=immutable or sealed)
     elif src.is_file():
-        shutil.copyfile(src, dst)
+        if immutable:
+            dst.symlink_to(src)
+        else:
+            shutil.copyfile(src, dst)
     else:
         raise ValueError('Invalid history file')
 
@@ -78,12 +85,30 @@ def ready(process, kind):
     raise RuntimeError('Server unavailable')
 
 
-def verify(kind):
+def torn_tail(source, diagnostic):
+    # A live CSI snapshot can end midway through a multi-page append. The
+    # pinned reader reports this at EOF. Repair anywhere else discards data.
+    segments = sorted(p for p in (source / 'wal').iterdir() if p.name.isdigit())
+    last = segments[-1]
+    size = last.stat().st_size
+    errors = re.findall(rb'corruption in segment (\S+) at (\d+): ([^"\n]+)', diagnostic)
+    return size > 0 and errors == [(os.fsencode(DATA / 'wal' / last.name), str(size).encode(), b'last record is torn')]
+
+
+def verify(kind, captured, diagnostic):
     metrics = get('/metrics').decode()
     if kind == 'prometheus':
-        check(re.search(r'^prometheus_tsdb_wal_corruptions_total 0$', metrics, re.M))
+        check(captured)
         result = json.loads(get('/api/v1/query', query='count(last_over_time(up[24h]))'))
         check(float(result['data']['result'][0]['value'][1]) > 0)
+        # A readable old block alone doesn't qualify a fresh checkpoint.
+        recent = json.loads(get('/api/v1/query', query='time()-max(timestamp(up == 1))', time=captured))
+        check(0 <= float(recent['data']['result'][0]['value'][1]) < 120)
+        check(re.search(r'^prometheus_tsdb_mmap_chunk_corruptions_total 0$', metrics, re.M))
+        if not re.search(r'^prometheus_tsdb_wal_corruptions_total 0$', metrics, re.M):
+            check(re.search(r'^prometheus_tsdb_wal_corruptions_total 1$', metrics, re.M))
+            check(torn_tail(Path('/source/prometheus-db'), os.pread(diagnostic.fileno(), 1 << 20, 0)))
+            return True
     elif kind == 'loki':
         corruptions = re.findall(r'^loki_ingester_wal_corruptions_total(?:\{.*\})? (\S+)', metrics, re.M)
         check(all(float(count) == 0 for count in corruptions))
@@ -95,30 +120,37 @@ def verify(kind):
         check((DATA / 'nflog').stat().st_size and isinstance(json.loads(get('/api/v2/silences')), list))
 
 
-def main(kind):
+def main(kind, captured=None):
     os.chdir('/tmp')
     print('Copying', kind, flush=True)
-    copy(Path('/source') / {'alertmanager': 'alertmanager-db', 'prometheus': 'prometheus-db', 'loki': ''}[kind], DATA)
+    source = Path('/source') / {'alertmanager': 'alertmanager-db', 'prometheus': 'prometheus-db', 'loki': ''}[kind]
+    copy(source, DATA, blocks=kind == 'prometheus')
     args = launch(kind)
     print('Starting', kind, flush=True)
-    with subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                          env={'HOME': '/tmp', 'GOMAXPROCS': '2'}) as server:
-        try:
-            ready(server, kind)
-            print('Checking', kind, flush=True)
-            verify(kind)
-        finally:
-            server.terminate()
+    for attempt in range(2):
+        with tempfile.TemporaryFile() as log, subprocess.Popen(
+                args, stdout=subprocess.DEVNULL, stderr=log if kind == 'prometheus' else subprocess.DEVNULL,
+                env={'HOME': '/tmp', 'GOMAXPROCS': '2'}) as server:
             try:
-                server.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                server.kill()
+                ready(server, kind)
+                print('Checking', kind, flush=True)
+                replay_again = verify(kind, captured, log)
+            finally:
+                server.terminate()
+                try:
+                    server.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+        if not replay_again:
+            break
+        check(attempt == 0)
+        print('Incomplete final append at WAL EOF. Checking clean restart.', flush=True)
     print('Verified', kind, flush=True)
 
 
 if __name__ == '__main__':
     try:
-        main(sys.argv[1])
+        main(*sys.argv[1:])
     except Exception as error:
         print('History failed', type(error).__name__)
         sys.exit(1)

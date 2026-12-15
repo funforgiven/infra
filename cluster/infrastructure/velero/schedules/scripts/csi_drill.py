@@ -16,24 +16,24 @@ TOOLS = {
 # never share scratch space or compete with one another for memory.
 SUITES = {
     'media': ('volume-snapshots', 'media', [
-        ('media', 1000, '512Mi', '512Mi', {'beets-data': '/beets', 'koito-data': '/koito'}),
-        ('audio', 70, '512Mi', '2Gi', {'audiomuse-postgres-dumps': '/dumps'}),
+        ('media', 1000, '768Mi', '384Mi', {'beets-data': '/beets', 'koito-data': '/koito'}),
+        ('audio', 70, '2Gi', '1Gi', {'audiomuse-postgres-dumps': '/dumps'}),
     ]),
     'home-automation': ('volume-snapshots', 'home', [
-        ('home', 1000, '1Gi', '3Gi', {'automation-state': '/state', 'thread-state': '/radio'}),
+        ('home', 1000, '2Gi', '1Gi', {'automation-state': '/state', 'thread-state': '/radio'}),
     ]),
     'sroster': ('volume-snapshots', 'sroster', [
-        ('sroster', 65532, '1Gi', '3Gi', {'sroster-data': '/data'}),
+        ('sroster', 65532, '5Gi', '4Gi', {'sroster-data': '/data'}),
     ]),
     'harbor': ('harbor-state', 'harbor', [
-        ('harbor', 999, '1Gi', '2Gi', {'harbor-database': '/db', 'harbor-registry': '/registry'}),
+        ('harbor', 999, '3Gi', '2Gi', {'harbor-database': '/db', 'harbor-registry': '/registry'}),
     ]),
     'services-observability': ('observability-history', 'history', [
-        ('grafana', 472, '512Mi', '1Gi', {'kube-prometheus-stack-grafana': '/data'}),
-        ('alertmanager', 1000, '512Mi', '1Gi', {
+        ('grafana', 472, '1Gi', '512Mi', {'kube-prometheus-stack-grafana': '/data'}),
+        ('alertmanager', 1000, '1Gi', '512Mi', {
             'alertmanager-kube-prometheus-stack-alertmanager-db-alertmanager-kube-prometheus-stack-alertmanager-0': '/source'}),
-        ('loki', 10001, '4Gi', '10Gi', {'storage-loki-0': '/source'}),
-        ('prometheus', 1000, '5Gi', '24Gi', {
+        ('loki', 10001, '6Gi', '3Gi', {'storage-loki-0': '/source'}),
+        ('prometheus', 1000, '8Gi', '4Gi', {
             'prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0': '/source'}),
     ]),
 }
@@ -54,12 +54,13 @@ def pod(ns, run, kind, user, memory, disk, claims):
         command = ['sleep', '3600']
     else:
         mount('/checks', configMap={'name': 'csi-checks'})
-        mount('/tmp', False, emptyDir={'sizeLimit': disk})
+        # Disk-backed emptyDir shares the control-plane filesystem with etcd.
+        mount('/tmp', False, emptyDir={'medium': 'Memory', 'sizeLimit': disk})
         if kind in TOOLS:
             mount('/tools', image={'reference': TOOLS[kind], 'pullPolicy': 'IfNotPresent'})
         command = (['python', '-I', '/checks/' + ('history.py' if kind in TOOLS else 'offline_catalog.py'), kind]
                    if image == PYTHON else ['sh', '/checks/verify-db.sh', kind])
-    limits = {'cpu': '1', 'memory': memory, 'ephemeral-storage': disk}
+    limits = {'cpu': '1', 'memory': memory, 'ephemeral-storage': '64Mi'}
     return {
         'apiVersion': 'v1', 'kind': 'Pod',
         'metadata': {'name': 'read-' + kind, 'namespace': ns, 'labels': {'backup.homelab.internal/run': run}},
@@ -188,7 +189,10 @@ def qualify(source, job):
         return state.get('phase') == 'Succeeded'
 
     for reader in readers:
-        obj = request('POST', pods, pod(ns, run, *reader))
+        probe = pod(ns, run, *reader)
+        if reader[0] == 'prometheus':
+            probe['spec']['containers'][0]['args'] = [backup['status']['startTimestamp']]
+        obj = request('POST', pods, probe)
         location, uid = pods + '/' + obj['metadata']['name'], obj['metadata']['uid']
         wait_for(success, 3600)
         release(location, uid)

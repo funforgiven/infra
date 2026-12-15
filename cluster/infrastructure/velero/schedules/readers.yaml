@@ -25,7 +25,7 @@ resourceModifierRules:
             "capabilities": {"drop": ["ALL"]}
           },
           "resources": {
-            "requests": {"cpu": "25m", "memory": "64Mi"},
+            "requests": {"cpu": "25m", "memory": "512Mi"},
             "limits": {"cpu": "1", "memory": "512Mi"}
           }
         }],
@@ -133,7 +133,7 @@ resourceModifierRules:
     value: '[{"name": "backups", "mountPath": "/backups", "readOnly": true}, {"name": "checks", "mountPath": "/checks", "readOnly": true}, {"name": "tmp", "mountPath": "/tmp"}]'
   - operation: add
     path: /spec/volumes
-    value: '[{"name": "backups", "persistentVolumeClaim": {"claimName": "drill-automation"}}, {"name": "checks", "configMap": {"name": "automation-recovery-tools"}}, {"name": "tmp", "emptyDir": {"sizeLimit": "20Gi"}}]'
+    value: '[{"name": "backups", "persistentVolumeClaim": {"claimName": "drill-automation"}}, {"name": "checks", "configMap": {"name": "automation-recovery-tools"}}, {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "384Mi"}}]'
 - conditions:
     groupResource: pods
     namespaces: [home-automation]
@@ -150,7 +150,7 @@ resourceModifierRules:
     value: '[{"name": "backups", "mountPath": "/backups", "readOnly": true}, {"name": "checks", "mountPath": "/checks", "readOnly": true}, {"name": "tmp", "mountPath": "/tmp"}]'
   - operation: add
     path: /spec/volumes
-    value: '[{"name": "backups", "persistentVolumeClaim": {"claimName": "drill-thread"}}, {"name": "checks", "configMap": {"name": "automation-recovery-tools"}}, {"name": "tmp", "emptyDir": {"sizeLimit": "20Gi"}}]'
+    value: '[{"name": "backups", "persistentVolumeClaim": {"claimName": "drill-thread"}}, {"name": "checks", "configMap": {"name": "automation-recovery-tools"}}, {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "384Mi"}}]'
 - conditions:
     groupResource: pods
     namespaces: [media]
@@ -175,7 +175,7 @@ resourceModifierRules:
       [{"name":"media","persistentVolumeClaim":{"claimName":"drill-library"}},
        {"name":"data","persistentVolumeClaim":{"claimName":"drill-navidrome"}},
        {"name":"checks","configMap":{"name":"media-recovery-tools"}},
-       {"name":"tmp","emptyDir":{"sizeLimit":"1Gi"}}]
+       {"name":"tmp","emptyDir":{"medium":"Memory","sizeLimit":"384Mi"}}]
 # Use distinct names so Velero's finalizer cannot copy the production
 # Retain policy to the new dynamic PV. State placeholders remain unbound.
 - conditions:

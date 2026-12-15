@@ -48,20 +48,53 @@ class Readers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 history.copy(link, link.with_name('copy'))
 
+    def test_replay_only_copies_mutable_data_and_rejects_links(self):
+        with tempfile.TemporaryDirectory() as root:
+            src, dst = Path(root) / 'source', Path(root) / 'db'
+            sealed = '01BX5ZZKBKACTAV9WEVGEMMVRZ'
+            for directory in (sealed, 'wal'):
+                (src / directory).mkdir(parents=True)
+                (src / directory / 'file').write_bytes(b'data')
+            history.copy(src, dst, blocks=True)
+            self.assertTrue((dst / sealed / 'file').is_symlink())
+            (dst / 'wal/file').write_bytes(b'replay')
+            self.assertEqual((src / 'wal/file').read_bytes(), b'data')
+            (src / sealed / 'link').symlink_to(src / 'wal/file')
+            with self.assertRaises(ValueError):
+                history.copy(src, Path(root) / 'other', blocks=True)
+
+    def test_only_a_torn_append_at_the_newest_wal_eof_can_be_replayed(self):
+        with tempfile.TemporaryDirectory() as root:
+            source = Path(root)
+            (source / 'wal').mkdir()
+            for number in ('00000001', '00000002'):
+                (source / 'wal' / number).write_bytes(b'data')
+            eof = b'corruption in segment /tmp/history/wal/00000002 at 4: last record is torn"'
+            self.assertTrue(history.torn_tail(source, eof))
+            for message in (b'', eof + eof, eof.replace(b'2 at', b'1 at'), eof.replace(b'at 4', b'at 3'),
+                            eof.replace(b'last record is torn', b'checksum mismatch')):
+                with self.subTest(message=message):
+                    self.assertFalse(history.torn_tail(source, message))
+
     def test_fresh_server_cannot_mask_lost_history(self):
-        for kind, metric, result, corrupt in (
-                ('loki', b'loki_ingester_wal_recovered_streams_total 5\n',
-                 b'{"data":{"result":[{"values":[["1","test"]]}]}}',
-                 b'loki_ingester_wal_corruptions_total{type="segment"} 1\n'),
-                ('prometheus', b'prometheus_tsdb_wal_corruptions_total 0\n',
-                 b'{"data":{"result":[{"value":[1,"1"]}]}}',
-                 b'prometheus_tsdb_wal_corruptions_total 1\n')):
-            with self.subTest(kind=kind):
-                with patch.object(history, 'get', side_effect=[metric, result]):
-                    history.verify(kind)
-                with patch.object(history, 'get', side_effect=[metric, b'{"data":{"result":[]}}']):
-                    with self.assertRaises((IndexError, ValueError)):
-                        history.verify(kind)
-                with patch.object(history, 'get', side_effect=[metric + corrupt if kind == 'loki' else corrupt, result]):
-                    with self.assertRaises(ValueError):
-                        history.verify(kind)
+        loki = b'loki_ingester_wal_recovered_streams_total 5\n'
+        logs = b'{"data":{"result":[{"values":[["1","test"]]}]}}'
+        empty = b'{"data":{"result":[]}}'
+        point = b'{"data":{"result":[{"value":[1,"1"]}]}}'
+        metrics = b'prometheus_tsdb_wal_corruptions_total 0\nprometheus_tsdb_mmap_chunk_corruptions_total 0\n'
+        for kind, data in [('loki', [loki, logs]), ('prometheus', [metrics, point, point])]:
+            with patch.object(history, 'get', side_effect=data):
+                self.assertFalse(history.verify(kind, '1', None))
+        for kind, data in [
+                ('loki', [loki, empty]),
+                ('loki', [loki + b'loki_ingester_wal_corruptions_total{type="segment"} 1\n', logs]),
+                ('prometheus', [metrics, empty, point]),
+                ('prometheus', [metrics, point, empty]),
+                ('prometheus', [metrics, point, point.replace(b'"1"', b'"120"')]),
+                ('prometheus', [metrics.replace(b' 0', b' 1', 1), point, point]),
+                ('prometheus', [metrics.replace(b' 0', b' 2'), point, point]),
+                ('prometheus', [metrics.replace(b'chunk_corruptions_total 0', b'chunk_corruptions_total 1'), point, point])]:
+            with self.subTest(kind=kind, data=data), tempfile.TemporaryFile() as log, \
+                    patch.object(history, 'get', side_effect=data), patch.object(history, 'torn_tail', return_value=False):
+                with self.assertRaises((IndexError, ValueError)):
+                    history.verify(kind, '1', log)
