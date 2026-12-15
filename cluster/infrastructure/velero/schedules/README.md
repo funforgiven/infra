@@ -34,14 +34,15 @@ and apply it to the matching consumer through a private channel. A fresh
 ServiceAccount UID or service-account signing key requires a new token even if
 the old Secret can be read. See [recovering individual Kubernetes Secrets](../../../../nix/hosts/cluster/README.md#recovering-individual-kubernetes-secrets).
 
-For an isolated PVC-only CSI restore into a `WaitForFirstConsumer` scratch
-storage class, create an inert consumer after the restored PVCs appear. Velero
-1.18 waits for the scheduler's selected-node annotation before provisioning
-the temporary download volumes. Keep that consumer unprivileged, without a
-service-account token, and inside the deny-all restore namespace. After every
-DataDownload and the Restore complete, remove it before starting the offline
-native database readers. Application restores normally supply their own
-consumers; restore checks must keep their production writers inactive.
+The [monthly CSI drill](csi-restore.yaml) checks media, automation, Sroster,
+Harbor and history [one namespace at a time](scripts/csi_drill.py). Its inert
+consumer lets the scheduler select a node for Velero's temporary download
+volumes. Keep [isolation](csi-isolation.yaml) in force. The reader jobs have
+no production or PV permissions. If a check fails, preserve the scratch
+claims, check Restore and DataDownload ownership and inspect the corresponding
+reader. Before releasing a claim, verify that its UID, PV and CSI handle differ
+from production and its bound scratch disk has the Delete policy. Never
+recycle a namespace or patch a production disk.
 
 ### Recover Harbor
 
@@ -153,11 +154,11 @@ checks audio headers, sizes, original batch hashes, quarantine, SQLite
 integrity, playlists and listening history. Keep the restored volumes
 read-only. Never start the importer or a scrobbler in the scratch namespace.
 
-For the separate CSI claims, check Beets paths and load the latest native
-AudioMuse dump with `pg_restore --exit-on-error` into an empty disposable
-PostgreSQL database and run representative reads. See [media](../../../apps/media/README.md).
-Replay Prometheus and Loki WAL and verify Grafana's SQLite database
-separately. Each CSI claim can represent a different instant.
+The CSI readers check [catalogs and Koito archives](scripts/offline_catalog.py),
+[AudioMuse dumps and Harbor blob digests](scripts/verify-db.sh), and
+[monitoring WAL replay and historical queries](scripts/history.py).
+Keep the coordinated automation and Thread archives as the primary recovery
+path. Separate CSI snapshots can represent different instants.
 
 For live recovery, quiesce writers, preserve previous volumes for rollback,
 restore dependencies first and reopen routes after application checks pass.

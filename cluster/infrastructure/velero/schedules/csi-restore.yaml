@@ -1,0 +1,54 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: csi-restore
+  namespace: backup-qualification
+  labels:
+    monitoring.homelab.internal/dedicated-job-alerts: "true"
+spec:
+  schedule: 0 9 4 * *
+  timeZone: ${CLUSTER_TIMEZONE}
+  successfulJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 7200
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: csi-restore
+        spec:
+          serviceAccountName: csi-restore
+          containers:
+          - name: qualify
+            command:
+            - python
+            - /bootstrap/csi_drill.py
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: csi-restore
+  namespace: backup-qualification
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+  - name: csi-restore
+    rules:
+    - alert: CSIRestoreFailed
+      expr: services_cronjob_unrecovered_failure{namespace="backup-qualification",cronjob="csi-restore"}
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: An isolated CSI restore or application read failed.
+    - alert: CSIRestoreStale
+      expr: >-
+        time() - kube_cronjob_status_last_successful_time{namespace="backup-qualification",cronjob="csi-restore"} > 3456000
+        or absent(kube_cronjob_status_last_successful_time{namespace="backup-qualification",cronjob="csi-restore"})
+      for: 1h
+      labels:
+        severity: critical
+      annotations:
+        summary: No complete CSI recovery drill within 40 days.

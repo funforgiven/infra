@@ -14,17 +14,20 @@ resources:
 - home-automation-restore.yaml
 - media-restore.yaml
 - csi-isolation.yaml
+- csi-access.yaml
+- csi-restore.yaml
 patches:
 - path: reader-job.yaml
   target:
     kind: CronJob
     namespace: backup-qualification
-    name: ^(restore-qualification|home-automation-restore|media-restore)$
+    name: ^(restore-qualification|home-automation-restore|media-restore|csi-restore)$
 configMapGenerator:
 - name: restore-controller
   namespace: backup-qualification
   files:
   - scripts/qualify.py
+  - scripts/csi_drill.py
 - name: qualification-readers
   namespace: velero-v2
   options:

@@ -48,8 +48,8 @@ def request(method, path, body=None, missing_ok=False):
         raise RuntimeError(f'Kubernetes {method} returned HTTP {error.code}') from None
 
 
-def listed(resource, selector):
-    return request('GET', VELERO + '/' + resource + '?' + urllib.parse.urlencode({'labelSelector': selector}))['items']
+def listed(resource, selector, root=VELERO):
+    return request('GET', root + '/' + resource + '?' + urllib.parse.urlencode({'labelSelector': selector}))['items']
 
 
 def require(condition, reason):
@@ -66,15 +66,26 @@ def wait_for(check, seconds):
     raise TimeoutError('Restore qualification timed out')
 
 
-def latest_backup(selected):
+def release(location, uid):
+    request('DELETE', location, {'preconditions': {'uid': uid}, 'propagationPolicy': 'Foreground'})
+    wait_for(lambda: request('GET', location, missing_ok=True) is None, 120)
+
+
+def latest_backup(selected, schedule='services-daily'):
     if selected:
         backup = request('GET', VELERO + '/backups/' + urllib.parse.quote(selected, safe=''))
     else:
-        backups = listed('backups', 'velero.io/schedule-name in (services-daily,intraday-services-daily)')
-        require(backups, 'No scheduled filesystem backup')
+        backups = listed('backups', f'velero.io/schedule-name in ({schedule},intraday-{schedule})')
+        require(backups, 'No scheduled backup')
         backup = max(backups, key=lambda b: b['metadata']['creationTimestamp'])
     spec, status = backup['spec'], backup.get('status', {})
-    require(spec['storageLocation'] == 'default' and 'secrets' in spec.get('excludedResources', []),
+    protected = 'secrets' in spec.get('excludedResources', [])
+    if schedule != 'services-daily':
+        protected |= spec.get('includedResources') == ['persistentvolumeclaims', 'persistentvolumes']
+        require(spec['snapshotMoveData'] and not status.get('warnings') and
+                status['backupItemOperationsAttempted'] == status['backupItemOperationsCompleted'] > 0,
+                'Incomplete snapshot backup')
+    require(spec['storageLocation'] == 'default' and protected,
             'Expected a protected backup')
     require(status.get('phase') == 'Completed' and not status.get('errors')
             and not status.get('hookStatus', {}).get('hooksFailed')
@@ -235,8 +246,7 @@ def qualify(suite, job, selected=None):
         check_bytes(name, saved['status']['progress']['bytesDone'], status['progress'], reader)
     # No deletes until every read and provenance check has passed. Pods go first.
     for location, resource_uid in cleanup.items():
-        request('DELETE', location, {'preconditions': {'uid': resource_uid}, 'propagationPolicy': 'Foreground'})
-        wait_for(lambda: request('GET', location, missing_ok=True) is None, 120)
+        release(location, resource_uid)
     print(f'Verified {len(downloads)} offsite volumes and released scratch claims for {suite}')
 
 

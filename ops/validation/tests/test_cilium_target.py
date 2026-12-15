@@ -73,7 +73,7 @@ class CiliumTargetTests(unittest.TestCase):
                    for p in policies for r in p.get(direction, []))
 
     def test_restore_controller_api_access_is_scoped_to_its_identity(self):
-        for job in ('home-automation-restore', 'restore-qualification'):
+        for job in ('home-automation-restore', 'restore-qualification', 'media-restore', 'csi-restore'):
             controller = endpoint('backup-qualification', job)
             self.assertTrue(self.permits(controller, address='10.0.20.10', port=6443, entity='kube-apiserver'))
             self.assertFalse(self.permits(controller, address='10.0.20.10', port=6443, entity='host'))

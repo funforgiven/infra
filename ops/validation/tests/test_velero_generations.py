@@ -72,7 +72,7 @@ class VeleroGenerations(unittest.TestCase):
                 self.assertEqual([b - a for a, b in zip(times, times[1:] + [times[0] + 1440])], [480] * 3)
 
     def test_recovery_alerts(self):
-        spec = {"groups": [group for name in ("offsite-coverage", "csi-drill-reclamation")
+        spec = {"groups": [group for name in ("offsite-coverage", "csi-drill-reclamation", "csi-restore")
                            for group in self.objects["PrometheusRule", "backup-qualification", name]["spec"]["groups"]]}
         def series(metric, name, values):
             return {"series": f'velero_backup_{metric}{{namespace="velero-v2",schedule="{name}"}}',
@@ -80,6 +80,8 @@ class VeleroGenerations(unittest.TestCase):
 
         def firing(alert, when, schedule=None):
             labels = 'severity="warning"' if alert == "CSIRecoveryDiskLeftBehind" else 'severity="critical"'
+            if alert in ("CSIRestoreStale", "CSIRestoreFailed"):
+                labels += ',namespace="backup-qualification",cronjob="csi-restore"'
             if schedule:
                 key = "coverage" if alert == "VeleroRecoveryPointStale" else "schedule"
                 labels += f',namespace="velero-v2",{key}="{schedule}"'
@@ -94,7 +96,15 @@ class VeleroGenerations(unittest.TestCase):
         failed = "VeleroBackupErrors"
         orphan = "CSIRecoveryDiskLeftBehind"
         attempts = [series("attempt_total", name, "0x60") for name in self.schedules]
+        drill = '{namespace="backup-qualification",cronjob="csi-restore"}'
         tests = [
+            {"input_series": [{"series": 'services_cronjob_unrecovered_failure' + drill, "values": "1x20 stale"}],
+             "promql_expr_test": [healthy("CSIRestoreFailed", "14m"), firing("CSIRestoreFailed", "16m"),
+                                  healthy("CSIRestoreFailed", "22m"), firing("CSIRestoreStale", "61m")]},
+            {"input_series": [{"series": 'kube_cronjob_status_last_successful_time' + drill,
+                               "values": "-3456001x64 3900x5"}],
+             "promql_expr_test": [healthy("CSIRestoreStale", "59m"), firing("CSIRestoreStale", "61m"),
+                                  healthy("CSIRestoreStale", "66m")]},
             {"input_series": [
                 {"series": 'kube_persistentvolume_info{persistentvolume="scratch",storageclass="drill-csi"}',
                  "values": "1x19 stale"},

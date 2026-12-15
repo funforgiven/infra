@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SCHEDULES = ROOT / 'cluster/infrastructure/velero/schedules'
 sys.path.insert(0, str(SCHEDULES / 'scripts'))
 sys.path.insert(0, str(ROOT / 'ops/validation'))
+import csi_drill
 import qualify
 from manifests import key, render
 
@@ -120,6 +121,59 @@ class Qualification(unittest.TestCase):
                 qualify.latest_backup(None)
         with patch.object(qualify, 'listed', return_value=[good]):
             self.assertEqual(qualify.latest_backup(None), good)
+
+    def test_csi_readers_and_permissions_are_scratch_only(self):
+        expected = {'drill-' + label for _, label, _ in csi_drill.SUITES.values()}
+        bindings = {ns for (kind, ns, name), obj in self.objects.items()
+                    if kind == 'RoleBinding' and obj['roleRef']['name'] == 'csi-restore-reader'}
+        self.assertEqual(bindings, expected)
+        self.assertEqual({r for rule in self.objects['ClusterRole', '', 'csi-restore-reader']['rules']
+                          for r in rule['resources']}, {'pods', 'persistentvolumeclaims'})
+        for source, (schedule, label, readers) in csi_drill.SUITES.items():
+            target = 'drill-' + label
+            self.assertIn(source, self.objects['Schedule', 'velero-v2', schedule]['spec']['template']['includedNamespaces'])
+            config = self.objects['ConfigMap', target, 'csi-checks']['data']
+            for reader in readers:
+                spec = csi_drill.pod(target, 'run', *reader)['spec']
+                process, = spec['containers']
+                volumes = {v['name']: v for v in spec['volumes']}
+                self.assertIn(Path(process['command'][-2]).name, config)
+                if reader[0] in csi_drill.TOOLS:
+                    self.assertRegex(csi_drill.TOOLS[reader[0]], r'@sha256:[a-f0-9]{64}$')
+                for mount in process['volumeMounts']:
+                    volume = volumes[mount['name']]
+                    if 'emptyDir' not in volume:
+                        self.assertTrue(mount['readOnly'])
+                    if 'persistentVolumeClaim' in volume:
+                        self.assertTrue(volume['persistentVolumeClaim']['readOnly'])
+                self.assertFalse(spec['automountServiceAccountToken'])
+                self.assertTrue(process['securityContext']['readOnlyRootFilesystem'])
+
+    def test_csi_rejects_partial_wrong_owner_and_mixed_recovery_points(self):
+        restore = {'metadata': {'uid': 'new', 'name': 'test'}}
+        good = {'metadata': {'labels': {'velero.io/restore-uid': 'new'}, 'ownerReferences': [{'uid': 'new'}]},
+                'spec': {'targetVolume': {'pvc': 'data', 'namespace': 'drill-home'}, 'sourceNamespace': 'home-automation',
+                         'snapshotID': 'copy', 'snapshotSize': 42, 'backupStorageLocation': 'default'},
+                'status': {'phase': 'Completed', 'progress': {'totalBytes': 42, 'bytesDone': 42}}}
+        saved = {'data': ('source-id', 'copy', 42)}
+
+        def check(rows):
+            with patch.object(csi_drill, 'transfers', return_value=rows):
+                csi_drill.verify_downloads(restore, 'home-automation', 'drill-home', saved)
+
+        check([good])
+        for rows in ([], [good, good]):
+            with self.assertRaises(RuntimeError):
+                check(rows)
+        for part, change in [('spec', {'sourceNamespace': 'other'}), ('spec', {'snapshotID': 'earlier'}),
+                             ('spec', {'targetVolume': {'pvc': 'data', 'namespace': 'home-automation'}}),
+                             ('status', {'progress': {'totalBytes': 42, 'bytesDone': 41}}),
+                             ('metadata', {'ownerReferences': [{'uid': 'foreign'}]}),
+                             ('status', {'phase': 'Failed'})]:
+            row = copy.deepcopy(good)
+            row[part].update(change)
+            with self.assertRaises(RuntimeError):
+                check([row])
 
     def test_only_accounted_symlink_bytes_pass(self):
         terminated = {'exitCode': 0, 'message': 'files=400 link=35'}

@@ -1,0 +1,167 @@
+# No production roles, PV operations, secret references or assignments to
+# Velero's identity. The privileged Restore create path is validated below.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: csi-restore
+  namespace: backup-qualification
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: csi-restore
+  namespace: velero-v2
+rules:
+- apiGroups: [velero.io]
+  resources: [backups, datauploads, datadownloads]
+  verbs: [list]
+- apiGroups: [velero.io]
+  resources: [restores]
+  verbs: [get, create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: csi-restore
+  namespace: velero-v2
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: csi-restore
+subjects:
+- kind: ServiceAccount
+  name: csi-restore
+  namespace: backup-qualification
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: csi-restore-reader
+rules:
+- apiGroups: ['']
+  resources: [pods, persistentvolumeclaims]
+  verbs: [get, list, delete]
+- apiGroups: ['']
+  resources: [pods]
+  verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: csi-restore
+  namespace: drill-media
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: csi-restore-reader
+subjects:
+- kind: ServiceAccount
+  name: csi-restore
+  namespace: backup-qualification
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: csi-restore
+  namespace: drill-sroster
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: csi-restore-reader
+subjects:
+- kind: ServiceAccount
+  name: csi-restore
+  namespace: backup-qualification
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: csi-restore
+  namespace: drill-home
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: csi-restore-reader
+subjects:
+- kind: ServiceAccount
+  name: csi-restore
+  namespace: backup-qualification
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: csi-restore
+  namespace: drill-harbor
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: csi-restore-reader
+subjects:
+- kind: ServiceAccount
+  name: csi-restore
+  namespace: backup-qualification
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: csi-restore
+  namespace: drill-history
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: csi-restore-reader
+subjects:
+- kind: ServiceAccount
+  name: csi-restore
+  namespace: backup-qualification
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: restrict-csi-drill-restores
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [velero.io]
+      apiVersions: [v1]
+      operations: [CREATE]
+      resources: [restores]
+  matchConditions:
+  - name: drill-controller
+    expression: request.userInfo.username == 'system:serviceaccount:backup-qualification:csi-restore'
+  variables:
+  - name: source
+    expression: object.spec.includedNamespaces[0]
+  - name: targets
+    expression: >-
+      {'media': 'drill-media', 'home-automation': 'drill-home', 'sroster': 'drill-sroster',
+       'harbor': 'drill-harbor', 'services-observability': 'drill-history'}
+  - name: schedule
+    expression: >-
+      variables.source == 'harbor' ? 'harbor-state' :
+      variables.source == 'services-observability' ? 'observability-history' : 'volume-snapshots'
+  validations:
+  - expression: >-
+      request.namespace == 'velero-v2' && size(object.spec.includedNamespaces) == 1 &&
+      variables.source in variables.targets && size(object.spec.namespaceMapping) == 1 &&
+      object.spec.namespaceMapping[variables.source] == variables.targets[variables.source] &&
+      object.spec.backupName.matches('^(intraday-)?' + variables.schedule + '-[0-9]{14}$') &&
+      !has(object.spec.scheduleName)
+    message: Use a named scheduled backup with the matching scratch destination.
+  - expression: >-
+      object.spec.includedResources == ['persistentvolumeclaims', 'persistentvolumes'] &&
+      object.spec.includeClusterResources == false && object.spec.restorePVs == true &&
+      object.spec.resourceModifier.kind == 'ConfigMap' && object.spec.resourceModifier.name == 'csi-drill-volumes' &&
+      !has(object.spec.existingResourcePolicy) && !has(object.spec.hooks) && !has(object.spec.restoreStatus) &&
+      !has(object.spec.uploaderConfig) && !has(object.spec.labelSelector) && !has(object.spec.orLabelSelectors)
+    message: Restore only isolated read-only data, without hooks, workload objects or overwrites.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: restrict-csi-drill-restores
+spec:
+  policyName: restrict-csi-drill-restores
+  validationActions: [Deny]
