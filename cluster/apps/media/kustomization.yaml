@@ -50,8 +50,10 @@ configMapGenerator:
   namespace: media
   files:
   - reconcile-navidrome-service-account.py=scripts/reconcile-navidrome-service-account.py
-  - install-navidrome-plugins.sh=scripts/install-navidrome-plugins.sh
-  - configure-navidrome-plugins.sh=scripts/configure-navidrome-plugins.sh
+  - scripts/configure-navidrome-plugins.sh
+  - scripts/plugins.sha256
+  - scripts/audiomuseai.json
+  - scripts/nd-lyrics.json
 - name: audiomuse-bootstrap
   namespace: media
   files:

@@ -1,0 +1,8 @@
+{
+  "apiUrl": "http://audiomuse-api.media.svc.cluster.local:8000",
+  "apiToken": "",
+  "server": "Navidrome",
+  "artistSimilarCount": 10,
+  "eliminateDuplicates": true,
+  "radiusSimilarity": true
+}

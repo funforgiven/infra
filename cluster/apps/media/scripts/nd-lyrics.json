@@ -1,0 +1,18 @@
+{
+  "lyricsFormats": "lrc,elrc,ttml,srt,plain",
+  "providersList": [
+    {
+      "provider": "lrclib"
+    }
+  ],
+  "providerMode": "sync",
+  "preferUncensored": false,
+  "enableCache": true,
+  "perTypeCacheTtl": false,
+  "cacheTtlHours": 168,
+  "negativeCache": true,
+  "negativeCacheTtlHours": 24,
+  "writeLyrics": false,
+  "overwriteLyrics": false,
+  "writeToSpecificFolder": false
+}

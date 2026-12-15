@@ -109,25 +109,6 @@ spec:
           readOnly: true
         - name: tmp
           mountPath: /tmp
-      - name: install-plugins
-        image: docker.io/deluan/navidrome:0.65.0@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
-        command:
-        - /bin/sh
-        - /config/install-navidrome-plugins.sh
-        securityContext:
-          allowPrivilegeEscalation: false
-          capabilities:
-            drop:
-            - ALL
-          runAsGroup: 1000
-          runAsNonRoot: true
-          runAsUser: 1000
-        volumeMounts:
-        - name: data
-          mountPath: /data
-        - name: config
-          mountPath: /config
-          readOnly: true
       - name: configure-plugins
         image: docker.io/deluan/navidrome:0.65.0@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
         command:
@@ -160,7 +141,7 @@ spec:
         - name: ND_PLUGINS_ENABLED
           value: 'true'
         - name: ND_PLUGINS_FOLDER
-          value: /data/plugins
+          value: /plugins
         - name: ND_SEARCH_BACKEND
           value: fts
         securityContext:
@@ -172,6 +153,9 @@ spec:
           runAsNonRoot: true
           runAsUser: 1000
         volumeMounts:
+        - name: plugins
+          mountPath: /plugins
+          readOnly: true
         - name: data
           mountPath: /data
         - name: media
@@ -227,7 +211,7 @@ spec:
         - name: ND_PLUGINS_ENABLED
           value: 'true'
         - name: ND_PLUGINS_FOLDER
-          value: /data/plugins
+          value: /plugins
         - name: ND_PROMETHEUS_ENABLED
           value: 'true'
         - name: ND_SCANNER_SCHEDULE
@@ -265,6 +249,9 @@ spec:
           runAsNonRoot: true
           runAsUser: 1000
         volumeMounts:
+        - name: plugins
+          mountPath: /plugins
+          readOnly: true
         - name: data
           mountPath: /data
         - name: media
@@ -272,6 +259,14 @@ spec:
           subPath: library
           readOnly: true
       volumes:
+      # Keep package code immutable and separate from writable /data/plugins state.
+      - name: plugins
+        projected:
+          sources:
+          - configMap:
+              name: navidrome-audiomuseai
+          - configMap:
+              name: navidrome-nd-lyrics
       - name: bootstrap-bin
         emptyDir: {}
       - name: data
