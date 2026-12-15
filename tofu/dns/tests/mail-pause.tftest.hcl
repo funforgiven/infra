@@ -30,8 +30,18 @@ run "paused_declines_mail_without_advertising_released_ip" {
   }
 
   assert {
-    condition     = length(cloudflare_dns_record.public_identity) == 2 && length(cloudflare_dns_record.resend_verification) == 1 && cloudflare_dns_record.netbird.content == "203.0.113.20"
-    error_message = "Pausing mail must preserve public identity, NetBird and Resend verification records."
+    condition = (
+      toset([for record in cloudflare_dns_record.public_identity : record.name]) == toset(["id.example.invalid"]) &&
+      alltrue([for record in concat(values(cloudflare_dns_record.public_identity), [
+        cloudflare_dns_record.netbird, cloudflare_dns_record.netbird_stun, one(cloudflare_dns_record.sroster_public)
+      ]) : record.type == "A" && record.content == var.homelab_wan_ipv4_address && !record.proxied])
+    )
+    error_message = "Pausing mail must preserve the sole public issuer, NetBird, STUN and Sroster on the WAN gateway."
+  }
+
+  assert {
+    condition     = one(values(cloudflare_dns_record.resend_verification)).name == "resend._domainkey.example.invalid"
+    error_message = "Pausing mail must preserve Resend verification."
   }
 }
 
