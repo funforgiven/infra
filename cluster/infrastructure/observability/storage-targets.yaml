@@ -1,0 +1,83 @@
+# Scrape the existing Rook services. Only the active manager publishes
+# cluster-wide state. Each exporter publishes local daemon counters.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rook-ceph-mgr
+  namespace: services-observability
+spec:
+  namespaceSelector:
+    matchNames: [rook-ceph]
+  selector:
+    matchLabels:
+      app: rook-ceph-mgr
+  endpoints:
+  - port: http-metrics
+    interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rook-ceph-exporter
+  namespace: services-observability
+spec:
+  namespaceSelector:
+    matchNames: [rook-ceph]
+  selector:
+    matchLabels:
+      app: rook-ceph-exporter
+  endpoints:
+  - port: ceph-exporter-http-metrics
+    interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: storage-targets
+  namespace: services-observability
+spec:
+  groups:
+  - name: storage-targets
+    rules:
+    # The Ceph prefix also keeps Kured from cycling a healthy node.
+    - alert: CephHealthWarning
+      expr: max(ceph_health_status{namespace="rook-ceph"}) == 1
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: Ceph reports a health warning. Check redundancy, quorum and capacity.
+    - alert: CephHealthCritical
+      expr: |-
+        max(ceph_health_status{namespace="rook-ceph"}) >= 2
+        or sum(ceph_pg_active{namespace="rook-ceph"}) < sum(ceph_pg_total{namespace="rook-ceph"})
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: Ceph reports an error or some placement groups are inactive.
+    - alert: CephMonitoringMissing
+      expr: |-
+        absent(ceph_health_status{namespace="rook-ceph"})
+        or absent(ceph_pg_active{namespace="rook-ceph"})
+        or absent(ceph_pg_total{namespace="rook-ceph"})
+        or absent(ceph_osd_op_r{namespace="rook-ceph"})
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: Ceph manager or exporter metrics are missing.
+    - alert: NodeExporterIdentityMissing
+      expr: |-
+        max by (node) (kube_node_status_condition{condition="Ready",status="true"} == 1)
+        unless on (node) (
+          label_replace(node_uname_info{job="node-exporter"}, "node", "$1", "nodename", "(.+)")
+          and on (namespace, pod, node) kube_pod_info
+          and on (namespace, pod) (up{job="node-exporter"} == 1)
+        )
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: Ready node {{ $labels.node }} lacks a matching node exporter.
+        description: Check target discovery and verify that the scrape address reaches the expected host.

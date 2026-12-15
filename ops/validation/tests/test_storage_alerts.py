@@ -37,6 +37,21 @@ class StorageAlerts(unittest.TestCase):
         backup, lease = "PostgresBaseBackupUnhealthy", "etcdSlowLeaseOperations"
         wal = "MonitoringHistoryWALFailure"
         tests = [
+            scenario({'ceph_health_status{namespace="rook-ceph"}': "0x2 1x6 2x3 0x20",
+                      'ceph_pg_active{namespace="rook-ceph"}': "81x19 80x4 81x6",
+                      'ceph_pg_total{namespace="rook-ceph"}': "81x30",
+                      'ceph_osd_op_r{namespace="rook-ceph"}': "0+5x15 stale"},
+                     ("CephHealthWarning", "8m", 1), ("CephHealthCritical", "8m", 0),
+                     ("CephHealthCritical", "12m", 1), ("CephHealthCritical", "16m", 0),
+                     ("CephHealthCritical", "23m", 1), ("CephHealthCritical", "26m", 0),
+                     ("CephMonitoringMissing", "12m", 0), ("CephMonitoringMissing", "22m", 1)),
+            scenario({'kube_node_status_condition{node="a",condition="Ready",status="true"}': "1x40",
+                      'kube_node_status_condition{node="b",condition="Ready",status="true"}': "0x40",
+                      'kube_pod_info{node="a",namespace="monitor",pod="exporter"}': "1x40",
+                      'up{job="node-exporter",namespace="monitor",pod="exporter"}': "1x40",
+                      'node_uname_info{job="node-exporter",namespace="monitor",pod="exporter",nodename="b"}': "1x14 stale",
+                      'node_uname_info{job="node-exporter",namespace="monitor",pod="exporter",nodename="a"}': "_x15 1x25"},
+                     ("NodeExporterIdentityMissing", "11m", 1), ("NodeExporterIdentityMissing", "20m", 0)),
             scenario({ready: "0x3 9x3 10x4 0x10"},
                      (backlog, "9m", 0), (backlog, "11m", 1), (backlog, "13m", 0)),
             scenario({archiver: "100x9 700x10", "cnpg_pg_stat_archiver_last_failed_time" + primary: "0x2 180x18"},
