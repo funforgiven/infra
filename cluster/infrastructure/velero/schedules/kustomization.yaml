@@ -13,6 +13,7 @@ resources:
 - qualification-access.yaml
 - home-automation-restore.yaml
 - media-restore.yaml
+- csi-isolation.yaml
 patches:
 - path: reader-job.yaml
   target:

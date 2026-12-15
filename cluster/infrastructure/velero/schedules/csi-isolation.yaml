@@ -1,0 +1,211 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: drill-csi
+provisioner: rook-ceph.rbd.csi.ceph.com
+parameters:
+  clusterID: rook-ceph
+  pool: services
+  imageFormat: '2'
+  imageFeatures: layering
+  csi.storage.k8s.io/provisioner-secret-name: rook-csi-rbd-provisioner
+  csi.storage.k8s.io/provisioner-secret-namespace: rook-ceph
+  csi.storage.k8s.io/controller-expand-secret-name: rook-csi-rbd-provisioner
+  csi.storage.k8s.io/controller-expand-secret-namespace: rook-ceph
+  csi.storage.k8s.io/node-stage-secret-name: rook-csi-rbd-node
+  csi.storage.k8s.io/node-stage-secret-namespace: rook-ceph
+  csi.storage.k8s.io/fstype: ext4
+allowVolumeExpansion: false
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+---
+# The data mover temporarily retains its own volume during the handoff.
+# Only after binding to the new drill claim, prevent the Restore finalizer
+# from copying production's Retain policy. An evaluation error leaves Retain.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: keep-csi-drill-reclaim-policy
+spec:
+  failurePolicy: Ignore
+  reinvocationPolicy: Never
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ['']
+      apiVersions: [v1]
+      operations: [UPDATE]
+      resources: [persistentvolumes]
+  matchConditions:
+  - name: velero-finalizer
+    expression: >-
+      request.userInfo.username == 'system:serviceaccount:velero-v2:velero-v2-server' &&
+      oldObject.spec.persistentVolumeReclaimPolicy == 'Delete' &&
+      object.spec.persistentVolumeReclaimPolicy == 'Retain'
+  - name: bound-drill-volume
+    expression: >-
+      oldObject.spec.storageClassName == 'drill-csi' && object.spec.storageClassName == 'drill-csi' &&
+      oldObject.status.phase == 'Bound' && !has(oldObject.metadata.deletionTimestamp) &&
+      has(oldObject.spec.claimRef) && oldObject.spec.claimRef.uid != '' &&
+      oldObject.spec.claimRef.namespace in ['drill-media', 'drill-home', 'drill-sroster', 'drill-history', 'drill-harbor'] &&
+      object.spec.claimRef == oldObject.spec.claimRef
+  - name: unchanged-restore-disk
+    expression: >-
+      has(oldObject.metadata.labels) && 'velero.io/dynamic-pv-restore' in oldObject.metadata.labels &&
+      has(oldObject.spec.csi) && oldObject.spec.csi.driver == 'rook-ceph.rbd.csi.ceph.com' &&
+      object.spec.csi.volumeHandle == oldObject.spec.csi.volumeHandle
+  mutations:
+  - patchType: JSONPatch
+    jsonPatch:
+      expression: >-
+        [JSONPatch{op: 'replace', path: '/spec/persistentVolumeReclaimPolicy', value: 'Delete'}]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: keep-csi-drill-reclaim-policy
+spec:
+  policyName: keep-csi-drill-reclaim-policy
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: isolate-csi-drills
+spec:
+  endpointSelector:
+    matchExpressions:
+    - key: k8s:io.kubernetes.pod.namespace
+      operator: In
+      values: [drill-media, drill-home, drill-sroster, drill-history, drill-harbor]
+  ingressDeny:
+  - fromEntities: [all]
+  egressDeny:
+  - toEntities: [all]
+---
+# Keep the CSI plugin's dynamic selector. DataDownload is created with
+# the original claim name before Velero applies these modifiers.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: csi-drill-volumes
+  namespace: velero-v2
+data:
+  resource-modifiers.yaml: |
+    version: v1
+    resourceModifierRules:
+    - conditions:
+        groupResource: persistentvolumeclaims
+        namespaces: [media, home-automation, sroster, services-observability, harbor]
+      patches:
+      - operation: add
+        path: /spec/volumeName
+        value: ''
+      - operation: remove
+        path: /spec/volumeName
+      - operation: add
+        path: /spec/storageClassName
+        value: drill-csi
+      - operation: add
+        path: /metadata/ownerReferences
+        value: '[]'
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: restrict-csi-drill-claims
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: kubernetes.io/metadata.name
+        operator: In
+        values: [drill-media, drill-home, drill-sroster, drill-history, drill-harbor]
+    resourceRules:
+    - apiGroups: ['']
+      apiVersions: [v1]
+      operations: [CREATE]
+      resources: [persistentvolumeclaims]
+  validations:
+  - expression: >-
+      request.userInfo.username == 'system:serviceaccount:velero-v2:velero-v2-server' &&
+      object.spec.storageClassName == 'drill-csi' && !has(object.spec.volumeName) &&
+      !has(object.spec.dataSource) && !has(object.spec.dataSourceRef) &&
+      'velero.io/dynamic-pv-restore' in object.spec.selector.matchLabels &&
+      'velero.io/restore-name' in object.metadata.labels && 'velero.io/backup-name' in object.metadata.labels
+    message: Only CSI download claims with a fresh dynamic selector may enter these namespaces.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: restrict-csi-drill-claims
+spec:
+  policyName: restrict-csi-drill-claims
+  validationActions: [Deny]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: restrict-csi-drill-readers
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: kubernetes.io/metadata.name
+        operator: In
+        values: [drill-media, drill-home, drill-sroster, drill-history, drill-harbor]
+    resourceRules:
+    - apiGroups: ['']
+      apiVersions: [v1]
+      operations: [CREATE]
+      resources: [pods]
+  validations:
+  - expression: >-
+      object.spec.automountServiceAccountToken == false && object.spec.restartPolicy == 'Never' &&
+      object.spec.activeDeadlineSeconds > 0 && object.spec.activeDeadlineSeconds <= 5400 &&
+      !has(object.spec.initContainers) && !has(object.spec.imagePullSecrets) &&
+      (!has(object.metadata.annotations) || !('k8s.v1.cni.cncf.io/networks' in object.metadata.annotations))
+    message: CSI drill readers must be bounded, offline and credential-free.
+  - expression: >-
+      object.spec.volumes.all(v, has(v.emptyDir) || has(v.configMap) ||
+        (has(v.persistentVolumeClaim) && v.persistentVolumeClaim.readOnly)) &&
+      object.spec.containers.all(c, c.image.matches('^.+@sha256:[a-f0-9]{64}$') &&
+        !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom))) &&
+        c.securityContext.readOnlyRootFilesystem && 'cpu' in c.resources.limits && 'memory' in c.resources.limits &&
+        c.volumeMounts.all(m, (has(m.readOnly) && m.readOnly) ||
+          object.spec.volumes.exists(v, v.name == m.name && has(v.emptyDir))))
+    message: Use digest-pinned bounded readers with read-only data and disposable workspaces.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: restrict-csi-drill-readers
+spec:
+  policyName: restrict-csi-drill-readers
+  validationActions: [Deny]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: csi-drill-reclamation
+  namespace: backup-qualification
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+  - name: csi-drill-reclamation
+    rules:
+    - alert: CSIRecoveryDiskLeftBehind
+      expr: >-
+        count(
+          kube_persistentvolume_info{storageclass="drill-csi"}
+          and on(persistentvolume) (
+            (kube_persistentvolume_status_phase{phase=~"Released|Failed"} == 1)
+            or (time() - kube_persistentvolume_created > 7200)
+          )
+        ) > 0
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: A disposable CSI recovery disk needs an ownership and cleanup review.

@@ -72,13 +72,14 @@ class VeleroGenerations(unittest.TestCase):
                 self.assertEqual([b - a for a, b in zip(times, times[1:] + [times[0] + 1440])], [480] * 3)
 
     def test_recovery_alerts(self):
-        spec = self.objects["PrometheusRule", "backup-qualification", "offsite-coverage"]["spec"]
+        spec = {"groups": [group for name in ("offsite-coverage", "csi-drill-reclamation")
+                           for group in self.objects["PrometheusRule", "backup-qualification", name]["spec"]["groups"]]}
         def series(metric, name, values):
             return {"series": f'velero_backup_{metric}{{namespace="velero-v2",schedule="{name}"}}',
                     "values": values}
 
         def firing(alert, when, schedule=None):
-            labels = 'severity="critical"'
+            labels = 'severity="warning"' if alert == "CSIRecoveryDiskLeftBehind" else 'severity="critical"'
             if schedule:
                 key = "coverage" if alert == "VeleroRecoveryPointStale" else "schedule"
                 labels += f',namespace="velero-v2",{key}="{schedule}"'
@@ -91,8 +92,24 @@ class VeleroGenerations(unittest.TestCase):
         age = "VeleroRecoveryPointStale"
         missing = "VeleroScheduleMissing"
         failed = "VeleroBackupErrors"
+        orphan = "CSIRecoveryDiskLeftBehind"
         attempts = [series("attempt_total", name, "0x60") for name in self.schedules]
         tests = [
+            {"input_series": [
+                {"series": 'kube_persistentvolume_info{persistentvolume="scratch",storageclass="drill-csi"}',
+                 "values": "1x19 stale"},
+                {"series": 'kube_persistentvolume_status_phase{persistentvolume="scratch",phase="Released"}',
+                 "values": "1x24"},
+                {"series": 'kube_persistentvolume_info{persistentvolume="source",storageclass="ceph-block"}',
+                 "values": "1x24"},
+                {"series": 'kube_persistentvolume_status_phase{persistentvolume="source",phase="Released"}',
+                 "values": "1x24"}],
+             "promql_expr_test": [healthy(orphan, "9m"), firing(orphan, "11m"), healthy(orphan, "22m")]},
+            {"input_series": [
+                {"series": 'kube_persistentvolume_info{persistentvolume="scratch",storageclass="drill-csi"}',
+                 "values": "1x140"},
+                {"series": 'kube_persistentvolume_created{persistentvolume="scratch"}', "values": "0x140"}],
+             "promql_expr_test": [healthy(orphan, "2h"), firing(orphan, "2h11m")]},
             {"input_series": attempts[:-1] + [series("attempt_total", "unknown", "0x60")],
              "promql_expr_test": [firing(missing, "16m")]},
             {"input_series": attempts + [
