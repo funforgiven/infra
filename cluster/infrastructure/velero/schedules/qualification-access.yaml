@@ -167,7 +167,7 @@ spec:
     message: Only the pinned Velero helper and a one-shot reader may run here.
   - expression: >-
       object.spec.volumes.all(v,
-        (has(v.emptyDir) && v.emptyDir.medium == 'Memory' && has(v.emptyDir.sizeLimit)) || has(v.configMap) ||
+        (has(v.emptyDir) && v.emptyDir.medium == 'Memory' && has(dyn(v.emptyDir).sizeLimit)) || has(v.configMap) ||
         (has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName.startsWith('drill-'))) &&
       object.spec.containers[0].volumeMounts.all(m, (has(m.readOnly) && m.readOnly) ||
         object.spec.volumes.exists(v, v.name == m.name && has(v.emptyDir))) &&

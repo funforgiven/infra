@@ -2,3 +2,15 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
 - classes.yaml
+replacements:
+- source:
+    kind: StorageClass
+    name: ceph-block
+    fieldPath: parameters
+  targets:
+  - select:
+      kind: StorageClass
+      name: restore-cache
+    fieldPaths: [parameters]
+    options:
+      create: true

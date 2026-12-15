@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -28,6 +29,25 @@ class VeleroGenerations(unittest.TestCase):
         self.assertEqual(protected_location["credential"]["name"], "velero-r2-object-storage")
         self.assertEqual(protected_location["config"]["s3Url"], "${R2_ENDPOINT}")
         self.assertEqual(protected_location["config"]["region"], "auto")
+
+    def test_restore_cache_is_disposable_rbd_with_bounded_host_use(self):
+        objects = {key(doc): doc for doc in render("kustomize", INFRA / "velero/controller")}
+        release = objects["HelmRelease", "velero", "velero-v2"]
+        values = release_values(release, objects)
+        option, = [a for a in values["nodeAgent"]["extraArgs"] if a.startswith("--node-agent-configmap=")]
+        config, = [cm for suffix, cm in values["configMaps"].items()
+                   if option.split("=")[1] == release["spec"]["releaseName"] + "-" + suffix]
+        data, = config["data"].values()
+        cache = json.loads(data)["cachePVC"]
+        self.assertTrue(0 < cache["residentThresholdInMB"] <= 256)
+        classes = {o["metadata"]["name"]: o for o in render("kustomize", INFRA / "rook/storage")
+                   if o["kind"] == "StorageClass"}
+        disk, production = classes[cache["storageClass"]], classes["ceph-block"]
+        self.assertEqual(production["reclaimPolicy"], "Retain")
+        self.assertEqual(disk["reclaimPolicy"], "Delete")
+        self.assertEqual(disk["volumeBindingMode"], "WaitForFirstConsumer")
+        for field in ("provisioner", "parameters"):
+            self.assertEqual(disk[field], production[field])
 
     @classmethod
     def setUpClass(cls):
@@ -116,7 +136,7 @@ class VeleroGenerations(unittest.TestCase):
                  "values": "1x24"}],
              "promql_expr_test": [healthy(orphan, "9m"), firing(orphan, "11m"), healthy(orphan, "22m")]},
             {"input_series": [
-                {"series": 'kube_persistentvolume_info{persistentvolume="scratch",storageclass="drill-csi"}',
+                {"series": 'kube_persistentvolume_info{persistentvolume="scratch",storageclass="restore-cache"}',
                  "values": "1x140"},
                 {"series": 'kube_persistentvolume_created{persistentvolume="scratch"}', "values": "0x140"}],
              "promql_expr_test": [healthy(orphan, "2h"), firing(orphan, "2h11m")]},

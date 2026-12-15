@@ -19,6 +19,17 @@ allowVolumeExpansion: true
 reclaimPolicy: Retain
 volumeBindingMode: Immediate
 ---
+# Node agents check this class at startup, before the backup schedules exist.
+# Kustomize copies the RBD parameters from ceph-block.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: restore-cache
+provisioner: rook-ceph.rbd.csi.ceph.com
+allowVolumeExpansion: false
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+---
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:

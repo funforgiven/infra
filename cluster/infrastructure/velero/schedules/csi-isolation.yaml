@@ -168,7 +168,7 @@ spec:
     message: CSI drill readers must be bounded, offline and credential-free.
   - expression: >-
       object.spec.volumes.all(v,
-        (has(v.emptyDir) && v.emptyDir.medium == 'Memory' && has(v.emptyDir.sizeLimit)) || has(v.configMap) ||
+        (has(v.emptyDir) && v.emptyDir.medium == 'Memory' && has(dyn(v.emptyDir).sizeLimit)) || has(v.configMap) ||
         (request.namespace == 'drill-history' && has(v.image) &&
           v.image.reference.matches('^(quay[.]io/prometheus/(prometheus|alertmanager)|docker[.]io/grafana/loki)@sha256:[a-f0-9]{64}$')) ||
         (has(v.persistentVolumeClaim) && v.persistentVolumeClaim.readOnly)) &&
@@ -201,7 +201,7 @@ spec:
     - alert: CSIRecoveryDiskLeftBehind
       expr: >-
         count(
-          kube_persistentvolume_info{storageclass="drill-csi"}
+          kube_persistentvolume_info{storageclass=~"drill-csi|restore-cache"}
           and on(persistentvolume) (
             (kube_persistentvolume_status_phase{phase=~"Released|Failed"} == 1)
             or (time() - kube_persistentvolume_created > 7200)
@@ -211,4 +211,4 @@ spec:
       labels:
         severity: warning
       annotations:
-        summary: A disposable CSI recovery disk needs an ownership and cleanup review.
+        summary: A disposable recovery disk or restore cache needs an ownership and cleanup review.
