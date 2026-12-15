@@ -8,43 +8,41 @@ metadata:
 data:
   heartbeat.sh: |
     #!/bin/sh
-    set -eu
+    set -eu -o pipefail
     umask 077
 
     # Confirm Prometheus rule evaluation and Alertmanager routing are both alive.
     curl -fsS --max-time 10 \
       "http://kube-prometheus-stack-alertmanager.services-observability.svc.cluster.local:9093/api/v2/alerts?active=true&filter=alertname%3DWatchdog" \
-      | jq -e 'length >= 1' >/dev/null
+      | jq -e 'any(.[]; .labels.alertname == "Watchdog" and .status.state == "active")' >/dev/null
 
     b64url() {
       openssl base64 -A | tr '+/' '-_' | tr -d '='
     }
 
     KEY_FILE="/run/watchdog/key.json"
-    PEM_FILE="/tmp/watchdog.pem"
-    trap 'rm -f "$PEM_FILE"' EXIT
-
-    CLIENT_EMAIL="$(jq -r '.client_email' "$KEY_FILE")"
-    jq -r '.private_key' "$KEY_FILE" > "$PEM_FILE"
 
     NOW="$(date -u +%s)"
     EXP="$((NOW + 60))"
     HEADER="$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)"
-    CLAIMS="$(jq -nc \
-      --arg iss "$CLIENT_EMAIL" \
+    CLAIMS="$(jq -ec \
       --arg scope "https://www.googleapis.com/auth/monitoring.write" \
       --arg aud "https://oauth2.googleapis.com/token" \
       --argjson iat "$NOW" \
       --argjson exp "$EXP" \
-      '{iss:$iss,scope:$scope,aud:$aud,iat:$iat,exp:$exp}' | b64url)"
-    SIG="$(printf '%s.%s' "$HEADER" "$CLAIMS" | openssl dgst -binary -sha256 -sign "$PEM_FILE" | b64url)"
-    JWT="${HEADER}.${CLAIMS}.${SIG}"
+      '{iss:.client_email,scope:$scope,aud:$aud,iat:$iat,exp:$exp}' "$KEY_FILE" | b64url)"
+    # Give OpenSSL separate pipes for the key and message. Keep credentials
+    # out of temporary files, process arguments and exported variables.
+    SIG="$(jq -er '.private_key' "$KEY_FILE" | (
+      exec 3<&0
+      printf '%s.%s' "$HEADER" "$CLAIMS" | openssl dgst -binary -sha256 -sign /dev/fd/3
+    ) | b64url)"
 
-    ACCESS_TOKEN="$(curl -fsS --proto =https --tlsv1.3 --curves X25519MLKEM768 --max-time 15 -X POST https://oauth2.googleapis.com/token \
+    ACCESS_TOKEN="$(printf '%s.%s.%s' "$HEADER" "$CLAIMS" "$SIG" \
+      | curl -fsS --proto =https --tlsv1.3 --curves X25519MLKEM768 --max-time 15 -X POST https://oauth2.googleapis.com/token \
       --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer" \
-      --data-urlencode "assertion=${JWT}" \
-      | jq -r '.access_token')"
-    test -n "$ACCESS_TOKEN" && test "$ACCESS_TOKEN" != "null"
+      --data-urlencode 'assertion@-' \
+      | jq -er '.access_token | strings | select(test("^[A-Za-z0-9._~+/-]+=*$"))')"
 
     END_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     PAYLOAD="$(jq -nc --arg end "$END_TIME" '{
@@ -60,8 +58,9 @@ data:
       }]
     }')"
 
-    curl -fsS --proto =https --tlsv1.3 --curves X25519MLKEM768 --max-time 15 -X POST \
-      -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+    printf 'Authorization: Bearer %s\n' "$ACCESS_TOKEN" \
+      | curl -fsS --proto =https --tlsv1.3 --curves X25519MLKEM768 --max-time 15 -X POST \
+      -H @- \
       -H "Content-Type: application/json" \
       -d "$PAYLOAD" \
       "https://monitoring.googleapis.com/v3/projects/${GCP_MONITORING_PROJECT_ID}/timeSeries" >/dev/null
@@ -120,8 +119,6 @@ spec:
             - name: credentials
               mountPath: /run/watchdog
               readOnly: true
-            - name: tmp
-              mountPath: /tmp
           volumes:
           - name: script
             configMap:
@@ -131,7 +128,3 @@ spec:
             secret:
               secretName: gcp-watchdog-credentials
               defaultMode: 0400
-          - name: tmp
-            emptyDir:
-              medium: Memory
-              sizeLimit: 8Mi
