@@ -5,6 +5,7 @@ _: {
     ## Docs and validation
 
     - Read `README.md`, `docs/ARCHITECTURE.md`, and the nearest local `README.md` before changing a subsystem.
+    - Keep documentation minimal. Link to executable configuration from existing entry points. Add a document only for essential guidance with no suitable home. Keep plans, progress and verification evidence in chat.
     - Run `nix fmt` and the matching validation checks from `README.md` (plus any co-located subsystem checks under `nix/`) for touched areas.
 
     ## Public vs. private boundary
