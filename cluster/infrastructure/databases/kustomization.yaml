@@ -4,3 +4,9 @@ resources:
 - namespaces.yaml
 - cloudnative-pg.yaml
 - barman-cloud.yaml
+- postgres-r2.yaml
+configMapGenerator:
+- name: postgres-r2
+  namespace: cnpg-system
+  files:
+  - archive-sni.yaml

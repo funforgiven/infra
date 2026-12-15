@@ -1,0 +1,39 @@
+# Pass the client TLS session through to R2. Reject plaintext and unexpected SNI.
+static_resources:
+  listeners:
+  - name: archive
+    address:
+      socket_address:
+        address: 0.0.0.0
+        port_value: 8443
+    listener_filters:
+    - name: envoy.filters.listener.tls_inspector
+      typed_config:
+        '@type': type.googleapis.com/envoy.extensions.filters.listener.tls_inspector.v3.TlsInspector
+    filter_chains:
+    - filter_chain_match:
+        transport_protocol: tls
+        server_names:
+        - ${R2_ENDPOINT_HOST}
+      filters:
+      - name: envoy.filters.network.tcp_proxy
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
+          stat_prefix: archive
+          cluster: r2
+          idle_timeout: 180s
+  clusters:
+  - name: r2
+    type: STRICT_DNS
+    connect_timeout: 5s
+    dns_lookup_family: V4_ONLY
+    respect_dns_ttl: true
+    load_assignment:
+      cluster_name: r2
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: ${R2_ENDPOINT_HOST}
+                port_value: 443

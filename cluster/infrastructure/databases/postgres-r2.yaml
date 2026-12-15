@@ -1,0 +1,147 @@
+# The client pod alone maps the R2 hostname to this service. Envoy resolves
+# the original address independently. No credentials or TLS keys live here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-r2
+  namespace: cnpg-system
+spec:
+  clusterIP: ${CLUSTER_ARCHIVE_SERVICE_IP}
+  selector:
+    app.kubernetes.io/name: postgres-r2
+  ports:
+  - name: tls
+    port: 443
+    targetPort: tls
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-r2
+  namespace: cnpg-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres-r2
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+          - identity
+          - netbird
+      podSelector:
+        matchLabels:
+          backup.homelab.internal/transport: postgres-r2
+    ports:
+    - protocol: TCP
+      port: 8443
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - port: 53
+      protocol: TCP
+    - port: 53
+      protocol: UDP
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 0.0.0.0/8
+        - 10.0.0.0/8
+        - 100.64.0.0/10
+        - 127.0.0.0/8
+        - 169.254.0.0/16
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+        - 224.0.0.0/3
+    ports:
+    - port: 443
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-r2
+  namespace: cnpg-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres-r2
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres-r2
+        velero.io/exclude-from-backup: 'true'
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: postgres-r2
+            topologyKey: kubernetes.io/hostname
+      containers:
+      - name: envoy
+        image: docker.io/envoyproxy/envoy@sha256:574348fada8eb1130b448132287d76626dfb07525b16668075382f8e154a45a8
+        command:
+        - /usr/local/bin/envoy
+        args:
+        - -c
+        - /envoy/archive-sni.yaml
+        - --concurrency
+        - '1'
+        - --log-level
+        - warning
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: '1'
+            memory: 192Mi
+        ports:
+        - name: tls
+          containerPort: 8443
+        readinessProbe:
+          tcpSocket:
+            port: tls
+          periodSeconds: 5
+        volumeMounts:
+        - name: config
+          mountPath: /envoy
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: postgres-r2
