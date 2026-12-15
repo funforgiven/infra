@@ -1,10 +1,9 @@
 from pathlib import Path
-import subprocess
 import sys
-import tempfile
 import unittest
 
 import yaml
+from rule_cases import check_rules
 
 ROOT = Path(__file__).resolve().parents[3]
 INFRA = ROOT / "cluster/infrastructure"
@@ -72,8 +71,9 @@ class VeleroGenerations(unittest.TestCase):
                 self.assertEqual([b - a for a, b in zip(times, times[1:] + [times[0] + 1440])], [480] * 3)
 
     def test_recovery_alerts(self):
-        spec = {"groups": [group for name in ("offsite-coverage", "csi-drill-reclamation", "csi-restore")
-                           for group in self.objects["PrometheusRule", "backup-qualification", name]["spec"]["groups"]]}
+        groups = [group for name in ("offsite-coverage", "csi-drill-reclamation", "csi-restore")
+                  for group in self.objects["PrometheusRule", "backup-qualification", name]["spec"]["groups"]]
+
         def series(metric, name, values):
             return {"series": f'velero_backup_{metric}{{namespace="velero-v2",schedule="{name}"}}',
                     "values": values}
@@ -135,12 +135,7 @@ class VeleroGenerations(unittest.TestCase):
                                  for k in ("failure", "partial_failure", "validation_failure")],
                 "promql_expr_test": [healthy(failed, "10m"), firing(failed, "22m", "harbor-state"),
                                      healthy(failed, "36m")]})
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "rules.yaml").write_text(yaml.safe_dump(spec))
-            (root / "tests.yaml").write_text(yaml.safe_dump({"rule_files": ["rules.yaml"],
-                "evaluation_interval": "1m", "tests": tests}))
-            subprocess.run(["promtool", "test", "rules", "tests.yaml"], cwd=root, check=True)
+        check_rules(groups, tests)
 
 
 if __name__ == "__main__":

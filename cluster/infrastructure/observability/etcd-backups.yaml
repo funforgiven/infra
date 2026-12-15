@@ -23,3 +23,25 @@ spec:
       annotations:
         summary: No successful off-server etcd backup has been recorded on {{ $labels.instance
           }}
+    # K3s exposes etcd client metrics via the API server. Count slow
+    # lease operations over a window so a short outage survives a scrape gap.
+    - alert: etcdSlowLeaseOperations
+      expr: |-
+        sum(
+          increase(etcd_request_duration_seconds_count{job="apiserver",resource="leases",operation=~"get|update"}[5m])
+          - ignoring(le)
+          increase(etcd_request_duration_seconds_bucket{job="apiserver",resource="leases",operation=~"get|update",le="5.0"}[5m])
+        ) >= 3
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: Several etcd lease operations took over five seconds.
+        description: Check voting members, disk latency and API readiness. Keep reboots blocked.
+    - alert: etcdLeaseMetricsMissing
+      expr: absent(etcd_request_duration_seconds_bucket{job="apiserver",resource="leases",operation="update",le="5.0"})
+      for: 10m
+      labels:
+        severity: critical
+      annotations:
+        summary: Cannot measure slow etcd lease updates through the API server.

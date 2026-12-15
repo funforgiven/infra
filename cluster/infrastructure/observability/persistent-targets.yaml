@@ -65,3 +65,27 @@ spec:
         description: StatefulSet {{ $labels.namespace }}/{{ $labels.statefulset }} update has not been
           rolled out.
         runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubestatefulsetupdatenotrolledout
+  - name: history-write-ahead-logs
+    rules:
+    # Loki creates its corruption counter on the first error. Startup repair
+    # can also happen before the first scrape of either application.
+    - alert: MonitoringHistoryWALFailure
+      expr: |-
+        max by (namespace, pod) (
+          increase(loki_ingester_wal_corruptions_total[30m]) > 0
+          or increase(loki_ingester_wal_disk_full_failures_total[30m]) > 0
+          or increase(prometheus_tsdb_wal_corruptions_total[30m]) > 0
+          or increase(prometheus_tsdb_mmap_chunk_corruptions_total[30m]) > 0
+          or (loki_ingester_wal_corruptions_total > 0
+              unless present_over_time(loki_ingester_wal_corruptions_total[24h] offset 30m))
+          or (
+            {__name__=~"loki_ingester_wal_(corruptions|disk_full_failures)_total|prometheus_tsdb_(wal|mmap_chunk)_corruptions_total"} > 0
+            and on (namespace, pod)
+              (time() - kube_pod_container_state_started{container=~"loki|prometheus"} < 1800)
+          )
+        )
+      labels:
+        severity: critical
+      annotations:
+        summary: History persistence failed on {{ $labels.namespace }}/{{ $labels.pod }}.
+        description: Inspect WAL replay, head chunks and available space. Check the latest off-site recovery point.

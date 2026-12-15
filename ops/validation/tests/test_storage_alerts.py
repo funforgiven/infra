@@ -1,0 +1,69 @@
+from pathlib import Path
+import sys
+import unittest
+
+from rule_cases import check_rules
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from manifests import render
+
+
+def scenario(series, *checks):
+    return {
+        "input_series": [{"series": key, "values": value} for key, value in series.items()],
+        "promql_expr_test": [{
+            "expr": f'sum(ALERTS{{alertname="{alert}",alertstate="firing"}}) or vector(0)',
+            "eval_time": when, "exp_samples": [{"labels": "{}", "value": count}],
+        } for alert, when, count in checks],
+    }
+
+
+class StorageAlerts(unittest.TestCase):
+    def test_failures_and_recovery(self):
+        groups = [group for resource in render("kustomize", ROOT / "cluster/infrastructure/observability")
+                  if resource["kind"] == "PrometheusRule" for group in resource["spec"]["groups"]]
+        primary = '{namespace="identity",pod="pocket-id-postgres-1"}'
+        volume = '{namespace="identity",persistentvolumeclaim="pocket-id-postgres-1"}'
+        archiver = "cnpg_pg_stat_archiver_last_archived_time" + primary
+        base = "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp"
+        failed = "barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp"
+        ready = "cnpg_collector_pg_wal_archive_status" + primary[:-1] + ',value="ready"}'
+        leases = '{job="apiserver",resource="leases",operation="update"}'
+        bucket = "etcd_request_duration_seconds_bucket" + leases[:-1] + ',le="5.0"}'
+        history = '{namespace="services-observability",pod="loki-0"}'
+        backlog, missing = "PostgresWALArchiveBacklog", "PostgresWALMetricsMissing"
+        low, full = "PostgresVolumeSpaceLow", "PostgresVolumeExhaustion"
+        backup, lease = "PostgresBaseBackupUnhealthy", "etcdSlowLeaseOperations"
+        wal = "MonitoringHistoryWALFailure"
+        tests = [
+            scenario({ready: "0x3 9x3 10x4 0x10"},
+                     (backlog, "9m", 0), (backlog, "11m", 1), (backlog, "13m", 0)),
+            scenario({archiver: "100x9 700x10", "cnpg_pg_stat_archiver_last_failed_time" + primary: "0x2 180x18"},
+                     (backlog, "2m", 0), (backlog, "7m", 1), (backlog, "11m", 0)),
+            scenario({archiver: "0+60x11 stale", "cnpg_pg_stat_archiver_last_archived_time" +
+                      '{namespace="netbird",pod="netbird-postgres-1"}': "0+60x25"},
+                     (missing, "11m", 0), (missing, "23m", 1)),
+            scenario({base + primary: "60x20 1260x20", failed + primary: "0x2 180x30",
+                      base + '{namespace="netbird",pod="netbird-postgres-1"}': "-94000x20 1260x20"},
+                     (backup, "14m", 0), (backup, "19m", 2), (backup, "22m", 0)),
+            scenario({}, (backup, "16m", 2), (missing, "11m", 2), ("etcdLeaseMetricsMissing", "11m", 1)),
+            scenario({"kubelet_volume_stats_capacity_bytes" + volume: "1000x43",
+                      "kubelet_volume_stats_available_bytes" + volume: "290x13 140x13 950x14"},
+                     (low, "11m", 1), (full, "11m", 0), (full, "25m", 1), (full, "30m", 0), (low, "30m", 0)),
+            scenario({"kubelet_volume_stats_capacity_bytes" + volume: "1000x60",
+                      "kubelet_volume_stats_available_bytes" + volume: "950-2x60"},
+                     (full, "45m", 1), (low, "45m", 0)),
+            scenario({"etcd_request_duration_seconds_count" + leases: "0+30x9",
+                      bucket: "0+30x3 114+30x5"},
+                     (lease, "4m", 0), (lease, "6m", 1), (lease, "9m", 0)),
+            scenario({"loki_ingester_wal_corruptions_total" + history: "_x4 1x80"},
+                     (wal, "2m", 0), (wal, "6m", 1), (wal, "40m", 0)),
+            scenario({"prometheus_tsdb_wal_corruptions_total": "0x4 1x45",
+                      "prometheus_tsdb_mmap_chunk_corruptions_total": "0x50"},
+                     (wal, "4m", 0), (wal, "8m", 1), (wal, "38m", 0)),
+            scenario({"loki_ingester_wal_disk_full_failures_total" + history: "1x100",
+                      "kube_pod_container_state_started" + history[:-1] + ',container="loki"}': "-5000x50 3060x45"},
+                     (wal, "49m", 0), (wal, "52m", 1), (wal, "85m", 0)),
+        ]
+        check_rules(groups, tests)

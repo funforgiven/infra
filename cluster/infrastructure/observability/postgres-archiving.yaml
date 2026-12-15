@@ -1,7 +1,5 @@
-# CloudNativePG reports pg_stat_archiver only from primaries. CNPG's default
-# five-minute archive_timeout closes a segment whenever there was activity, so
-# an archive older than an hour means WAL is not reaching the barman object
-# store (point-in-time recovery is falling behind).
+# Each production cluster switches active WAL after one minute. Slot limits
+# only bound replica retention. Failed archiving can still fill PGDATA.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -20,3 +18,65 @@ spec:
         summary: PostgreSQL WAL archive is stale for {{ $labels.namespace }}/{{ $labels.pod }}
         description: No WAL segment was archived within an hour. Check the primary's archiver and
           its barman-cloud object store credentials.
+    - alert: PostgresWALArchiveBacklog
+      expr: |-
+        max by (namespace, pod) (cnpg_collector_pg_wal_archive_status{value="ready"}) >= 10
+        or max by (namespace, pod) (
+          cnpg_pg_stat_archiver_last_failed_time > cnpg_pg_stat_archiver_last_archived_time
+        )
+      for: 3m
+      labels:
+        severity: critical
+      annotations:
+        summary: PostgreSQL WAL uploads are falling behind on {{ $labels.namespace }}/{{ $labels.pod }}.
+        description: Check the archive gateway and R2. Restore uploads before disk exhaustion.
+          Never clear pg_wal or mark unarchived segments complete.
+    - alert: PostgresWALMetricsMissing
+      expr: |-
+        absent(cnpg_pg_stat_archiver_last_archived_time{namespace="identity",pod=~"pocket-id-postgres-[0-9]+"})
+        or absent(cnpg_pg_stat_archiver_last_archived_time{namespace="netbird",pod=~"netbird-postgres-[0-9]+"})
+      for: 10m
+      labels:
+        severity: critical
+      annotations:
+        summary: No PostgreSQL primary is reporting WAL archives in {{ $labels.namespace }}.
+    # The built-in CNPG backup timestamp stays at zero with the Barman plugin.
+    - alert: PostgresBaseBackupUnhealthy
+      expr: |-
+        time() - max by (namespace) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{pod=~"(pocket-id|netbird)-postgres-[0-9]+"}) > 26 * 3600
+        or max by (namespace) (barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp{pod=~"(pocket-id|netbird)-postgres-[0-9]+"})
+          > max by (namespace) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{pod=~"(pocket-id|netbird)-postgres-[0-9]+"})
+        or absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="identity",pod=~"pocket-id-postgres-[0-9]+"})
+        or absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="netbird",pod=~"netbird-postgres-[0-9]+"})
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: Daily Barman base backup missing, failed or stale in {{ $labels.namespace }}.
+    - alert: PostgresVolumeSpaceLow
+      expr: |-
+        min by (namespace, persistentvolumeclaim) (
+          kubelet_volume_stats_available_bytes{namespace=~"identity|netbird",persistentvolumeclaim=~"(pocket-id|netbird)-postgres-[0-9]+"}
+          / kubelet_volume_stats_capacity_bytes
+        ) < 0.30
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: PostgreSQL volume {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} has under 30% free.
+    - alert: PostgresVolumeExhaustion
+      expr: |-
+        min by (namespace, persistentvolumeclaim) (
+          kubelet_volume_stats_available_bytes{namespace=~"identity|netbird",persistentvolumeclaim=~"(pocket-id|netbird)-postgres-[0-9]+"}
+          / kubelet_volume_stats_capacity_bytes
+        ) < 0.15
+        or min by (namespace, persistentvolumeclaim) (
+          predict_linear(kubelet_volume_stats_available_bytes{namespace=~"identity|netbird",persistentvolumeclaim=~"(pocket-id|netbird)-postgres-[0-9]+"}[1h], 12 * 3600)
+        ) < 0
+      for: 10m
+      labels:
+        severity: critical
+      annotations:
+        summary: PostgreSQL volume {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} could stop writes.
+        description: Less than 15% free or projected to fill within 12 hours.
+          Check failed archiving, replication and Ceph capacity before increasing the cluster storage request.
