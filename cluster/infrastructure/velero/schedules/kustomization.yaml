@@ -31,3 +31,36 @@ configMapGenerator:
     disableNameSuffixHash: true
   files:
   - resource-modifiers.yaml=readers.yaml
+# Pods are short-lived and created by name after Velero binds the restored claims.
+- name: csi-checks
+  namespace: drill-media
+  options:
+    disableNameSuffixHash: true
+  files:
+  - scripts/offline_catalog.py
+  - scripts/verify-db.sh
+- name: csi-checks
+  namespace: drill-home
+  options:
+    disableNameSuffixHash: true
+  files:
+  - scripts/offline_catalog.py
+- name: csi-checks
+  namespace: drill-sroster
+  options:
+    disableNameSuffixHash: true
+  files:
+  - scripts/offline_catalog.py
+- name: csi-checks
+  namespace: drill-harbor
+  options:
+    disableNameSuffixHash: true
+  files:
+  - scripts/verify-db.sh
+- name: csi-checks
+  namespace: drill-history
+  options:
+    disableNameSuffixHash: true
+  files:
+  - scripts/offline_catalog.py
+  - scripts/history.py

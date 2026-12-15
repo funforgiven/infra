@@ -168,10 +168,12 @@ spec:
     message: CSI drill readers must be bounded, offline and credential-free.
   - expression: >-
       object.spec.volumes.all(v, has(v.emptyDir) || has(v.configMap) ||
+        (request.namespace == 'drill-history' && has(v.image) &&
+          v.image.reference.matches('^(quay[.]io/prometheus/(prometheus|alertmanager)|docker[.]io/grafana/loki)@sha256:[a-f0-9]{64}$')) ||
         (has(v.persistentVolumeClaim) && v.persistentVolumeClaim.readOnly)) &&
       object.spec.containers.all(c, c.image.matches('^.+@sha256:[a-f0-9]{64}$') &&
         !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom))) &&
-        c.securityContext.readOnlyRootFilesystem && 'cpu' in c.resources.limits && 'memory' in c.resources.limits &&
+        c.securityContext.readOnlyRootFilesystem && 'cpu' in dyn(c.resources).limits && 'memory' in dyn(c.resources).limits &&
         c.volumeMounts.all(m, (has(m.readOnly) && m.readOnly) ||
           object.spec.volumes.exists(v, v.name == m.name && has(v.emptyDir))))
     message: Use digest-pinned bounded readers with read-only data and disposable workspaces.
