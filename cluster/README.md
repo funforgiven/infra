@@ -1,17 +1,11 @@
-# One homelab Kubernetes cluster
+# Cluster entry points
 
-The three NixOS hosts run K3s with embedded etcd, Cilium with kube-proxy replacement,
-Cilium BGP Control Plane, Multus and direct Rook-Ceph CSI. Flux owns the semantic dependency
-graph in [`waves/stages.yaml`](waves/stages.yaml); folder numbering is unnecessary.
-Shared settings for every stage are set once in
-[`waves/kustomization.yaml`](waves/kustomization.yaml). Identity, DNS, GCP mail
-and NetBird providers run from the workstation, outside the cluster bootstrap
-dependency graph.
+Read the [architecture](../docs/ARCHITECTURE.md), then follow the
+[Flux dependencies](waves/stages.yaml) and [shared settings](waves/kustomization.yaml).
+The private deployment supplies the production waves, overlays and secrets.
 
-Application state restores into newly provisioned direct-CSI claims before
-releasing reconciliation. To rebuild from backup, bootstrap `recovery/`, which
-holds Ceph, observability and stateful apps until their data is restored. Restore
-observability first so its monitoring CRDs can satisfy database controller
-dependencies, then native databases, then dependent applications.
-
-See [architecture](../docs/ARCHITECTURE.md).
+For disaster recovery, bootstrap the private counterpart of the [recovery overlay](recovery/kustomization.yaml)
+from the [host runbook](../nix/hosts/cluster/README.md#rebuilding-the-whole-cluster).
+Keep recovery holds until each dependency and its data are ready. Bring up
+storage first, then observability for its monitoring CRDs, then database
+controllers and native restores before dependent apps and reconcilers.

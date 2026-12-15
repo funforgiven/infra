@@ -14,7 +14,7 @@ Verify the Windows OpenSSH host key from the local console (or IP-KVM) and recor
 
 ## Windows and WSL setup
 
-1. Run `configure-windows-host.ps1` as a local administrator to apply always-on balanced power and privacy settings (`-VerifyOnly` checks compliance).
+1. Run [configure-windows.ps1](configure-windows.ps1) after checking its host guard as a local administrator to apply always-on balanced power and privacy settings (`-VerifyOnly` checks compliance).
 2. Install WSL2 and Ubuntu LTS (`wsl --install --no-distribution --web-download`, then `wsl --install -d Ubuntu --web-download`).
 3. Run `prepare-workspace.ps1` alongside `prepare-ubuntu.sh` and `wallpaper.png` to install Git, Ubuntu's Nix daemon, and verify the repository development shell.
 4. Keep Windows and WSL data disposable; store recovery credentials only in SOPS-encrypted escrow files inside `infra-private`.

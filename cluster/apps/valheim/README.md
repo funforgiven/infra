@@ -3,17 +3,8 @@
 One vanilla Valheim server runs in the `games` namespace, with the same Flux,
 RouterOS, SOPS, monitoring and Velero setup as [Factorio](../factorio/README.md).
 
-| Surface | Value |
-| --- | --- |
-| Server browser name | `Homelab Valheim` |
-| World | `Homelab`, new world with normal vanilla settings |
-| Clients | Steam, including Steam Deck; up to 10 players |
-| MetalLB VIP | `<valheim-vip>:2456/udp`; Steam query port `2457/udp` |
-| Internet path | Core router WAN UDP `2456-2457` to the MetalLB VIP, with LAN reflection |
-| State | One 20 GiB `ceph-block` volume; one writer |
-| Runtime | 2 CPU and 4 GiB requested; 8 GiB memory ceiling; no CPU throttle |
-| Access | Public listing, separate shared password; no initial administrators |
-| Saves | Every 10 minutes, plus 12 built-in backups |
+Keep [one writer](valheim.yaml) for the world and permissions.
+Use the public listing and separate shared game password.
 
 Friends use the public browser or the site's public IP on port `2456`. Steam
 Favorites uses query port `2457`. The trusted LAN can connect directly to
@@ -52,41 +43,14 @@ repair an installation; game binaries live separately at `/data/server`.
 
 ## Credentials and activation
 
-`VALHEIM_GAME_PASSWORD` is enrolled in the services runtime SOPS document.
-`render-cluster-credentials` renders it into `games/valheim-runtime`. No Steam
-account or service token is required for the anonymous dedicated-server download.
-Retrieve the game password privately with an authenticated cluster session and
-keep it in your password manager:
+Use the pinned SOPS editor on the private `cluster/apps/valheim/runtime.sops.yaml`.
+Set `VALHEIM_GAME_PASSWORD` to 12–128 characters without newlines or the
+server name. Keep it in a password manager. No Steam account is required.
+Wait for Flux before scheduling a restart to load a changed password.
 
-```sh
-kubectl -n games get secret valheim-runtime \
-  -o jsonpath='{.data.VALHEIM_GAME_PASSWORD}' | base64 --decode
-```
-
-To rotate it with the hidden-input enrollment tool:
-
-```sh
-nix run .#enroll-services-credential -- VALHEIM_GAME_PASSWORD
-```
-
-Use 12–128 characters, no newlines, and a value absent from the server name.
-Run `nix run .#render-cluster-credentials` and commit the updated
-`runtime.sops.yaml`; Flux deploys the `valheim` stage. Apply the declared
-network surface:
-
-```sh
-cd network
-ansible-playbook reconcile-routeros.yaml \
-  --limit core_router --tags wan-port-forwards
-```
-
-This reconciles all declared game and Syncthing forwards. Wait for the Valheim
-StatefulSet and `<valheim-vip>` LoadBalancer address, then verify one LAN and one
-external player connection. Initial Steam downloads can take several minutes.
-The two game servers together request 4 CPU and 8 GiB before platform overhead;
-check node capacity before activation. Password changes are picked up at the
-next game-process start; schedule a restart after secret reconciliation when
-immediate rotation is needed.
+Review WAN forwarding separately. The router playbook affects other
+services. Verify the LoadBalancer address and both LAN and external player
+access. Check node capacity and allow time for initial Steam downloads.
 
 ## Backup and recovery
 

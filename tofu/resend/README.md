@@ -1,13 +1,10 @@
-# Resend Domain & Domain-Scoped Sending Keys
+# Outbound mail
 
-Declaratively manages the Resend sending domain and domain-scoped (`sending_access`) API keys:
+[This root](main.tf) manages domain-scoped sending access for the Stalwart
+relay and Alertmanager. The private workflow delivers the former through
+Secret Manager and the latter through a SOPS change. Pocket ID's SMTP
+credential is separate. Keep the independent mail canary working too.
 
-- `stalwart`: SMTP sending key for `mail-gcp` Stalwart, written directly to `mail-resend` in
-  `mail-gcp` GCP Secret Manager when `mail_gcp_project_id` is configured.
-- `alertmanager`: SMTP sending key for in-cluster Alertmanager email notifications, exported as a
-  sensitive output for public-age-key SOPS encryption into
-  `cluster/infrastructure/observability/alertmanager-email.sops.yaml`.
-
-State is stored in the client-side encrypted Cloudflare R2 OpenTofu state bucket with
-`use_lockfile = true`. Increment `stalwart_key_generation` or `alertmanager_key_generation` to
-rotate either key with `create_before_destroy`.
+Review generation changes carefully. `create_before_destroy` orders the
+provider operations but cannot wait for a downstream rollout. Test a
+parallel credential and the receiving mailbox before revoking the old key.

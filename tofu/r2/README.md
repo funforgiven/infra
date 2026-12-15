@@ -1,20 +1,8 @@
-# Cloudflare R2 Storage & Scoped Access Tokens
+# R2 credential rotation
 
-Manages isolated Cloudflare R2 buckets, incomplete-multipart-upload lifecycle rules, optional
-bucket object locks, and least-privilege per-bucket R2 S3 API tokens:
-
-- `<prefix>-tofu-state`: Client-side encrypted OpenTofu state (`dns`, `r2`, `resend`,
-  `monitoring-gcp`, `routeros`) with native `use_lockfile = true`.
-- `<prefix>-homelab-velero`: Velero cluster backups.
-- `<prefix>-homelab-zitadel`: ZITADEL CloudNativePG Barman + client-encrypted archive (paired with
-  separate read-write writer and read-only restore tokens).
-- `<prefix>-homelab-netbird`: NetBird CloudNativePG Barman backups.
-- `<prefix>-homelab-etcd`: K3s host-side age-encrypted etcd Restic snapshots.
-- `<prefix>-homelab-unifi`: UniFi controller VM Restic backups.
-- `<prefix>-mail-backups`: Isolated `mail-gcp` Restic backups (credentials delivered exclusively to
-  `mail-gcp` GCP Secret Manager, never into K3s).
-
-## Authentication & Rotation
+Use the [bucket and token declarations](main.tf). The legacy `zitadel`
+archive name still serves Pocket ID. Keep restore readers separate from
+writers and the mail backup credentials outside K3s.
 
 - Provider auth: `CLOUDFLARE_API_TOKEN` scoped to Account `Workers R2 Storage: Edit`,
   `Account API Tokens: Edit`, and `Account Settings: Read`.

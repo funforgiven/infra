@@ -12,8 +12,8 @@ never initialize over the existing repository). Restore needs the snapshot, K3s
 token, TLS/bootstrap state and host identities.
 
 UniFi VM TLS, R2 backup, and poller credentials are delivered via KubeVirt
-`virtiofs` mounts from Flux-managed Secrets. Read
-[secret recovery](../../../secrets/README.md) before changing credentials.
+`virtiofs` mounts from Flux-managed Secrets. Read the private deployment’s
+`secrets/README.md` before changing credentials.
 
 ## Hardware compatibility and storage design
 
@@ -91,51 +91,18 @@ a time and keep etcd and Ceph quorum.
 
 ### Finishing the live enrollment
 
-Node 2 and Node 3 serve OpenSSH 10.6 on port 22. Both require hybrid key
-exchange, a pinned hybrid host signature and the dedicated hybrid administrator
-key. The workstation's `ssh node-2` and `ssh node-3` aliases reach these
-listeners. The user service `infra-cluster-ssh-client.service` restores the
-administrator key and pins into the private runtime directory after login.
-Node 1's identity is escrowed for repair.
+Keep a console and an authenticated session open. On older generations
+check for SSH or backup drop-ins under `/etc/systemd/system.control`, a
+workstation handover service and pinned GC roots. Keep rollback access.
+Verify fresh SSH with the repository's hybrid host pin, administrator
+identity and `ControlPath=none` before removing any handover. Confirm that
+the retired key is rejected. Release dedicated GC roots only after
+verifying the native services.
 
-The live listener on each healthy node uses
-`/etc/systemd/system.control/sshd.service.d/90-infra-hybrid-ssh.conf` and
-`/nix/var/nix/gcroots/infra-cluster-sshd-handover`. When a node can safely
-activate its declarative generation, keep an authenticated session open. Check
-the native listener's OpenSSH version, host key, authorized administrator key
-and algorithm policy first. Stage rollback of the override before removing it
-and restarting that listener. From the workstation, open a fresh
-`ssh -o ControlPath=none HOST sudo -n true` session and verify the retired
-key is denied. Release the dedicated GC root after the native listener passes.
-On the workstation, verify both aliases and their pinned host signatures with
-the declarative identity before retiring the client handover service. The early
-workstation activation also needs its own root-owned `age-pq.txt`.
-
-The live targeted backup override uses
-`/etc/systemd/system.control/restic-backups-homelab-etcd.service.d/90-infra-hybrid-backup.conf`
-on Node 2 and Node 3. It survives a reboot and pins its tools under
-`/nix/var/nix/gcroots/infra-etcd-hybrid-backup/`. After activating a
-generation with the encrypted backup module, inspect the base unit's
-`ExecStartPre` and confirm its include list names only `recovery.tar.age`.
-The second override, `95-infra-restic-repository.conf`, selects the new
-`nixos-etcd-v2` repository and its root-only password. Check that the native
-unit points to this same repository and that its SOPS-managed password opens
-it. Remove both overrides together, reload systemd and verify the timer and
-effective pre-start command. Release the dedicated GC roots after verifying
-the first backup from the native unit and removing the writer handover below.
-Retain the overrides on older generations.
-
-The B2 writer handover adds
-`/etc/systemd/system.control/restic-backups-homelab-etcd.service.d/96-infra-b2-writer.conf`
-and `/etc/systemd/system.control/infra-etcd-writer-handover.service` on both
-healthy nodes. That service opens the node-encrypted copy in
-`/var/lib/infra-etcd-writer-handover/env.age` into the root-only runtime file
-`/run/infra-etcd-writer/env`. After activating a generation that includes the
-rotated writer, use `sudo cmp -s /run/secrets/etcd-backup-environment /run/infra-etcd-writer/env`
-to verify the native credentials. Wait for any active backup to finish, then
-remove the writer drop-in, reload systemd, and verify that the effective
-`EnvironmentFiles` names the native SOPS file. Run and restore a fresh backup
-before stopping the handover service and removing its unit and encrypted copy.
+Wait for any backup to finish. Verify that the native timer and SOPS
+credentials select the [intended repository](_backup.nix), that the
+include list contains only `recovery.tar.age`, and that a fresh backup
+can be read and restored before retiring old overrides or credentials.
 
 ### Rebuilding the whole cluster
 
@@ -195,17 +162,14 @@ test -s "$restore/token"
 test -s "$restore/host-age-identity"
 ```
 
-The active repository ends in `services/kubernetes/nixos-etcd-v2`. The
-recovery-only `secrets/escrow/backblaze.yaml` stores the original repository URL and
-its matching password under `restic_rotation_2026_12.etcd`. Earlier Restic
-snapshots can contain the previous loose files. Randomized age
-encryption reduces deduplication between new exports. Continue monitoring the
-existing Restic retention and storage usage.
+Use the [configured R2 repository and retention](_backup.nix).
+Keep credentials for each retained generation separately. Randomized
+age encryption reduces deduplication between exports.
 
 ### Recovering individual Kubernetes Secrets
 
-Use this procedure for values held only in Kubernetes, such as the Legion
-publisher's service-account token or the Matrix database CA. Use an isolated
+Use this procedure for values held only in Kubernetes, such as a runtime
+service-account token or provider state. Use an isolated
 recovery VM or a private network namespace with only loopback, a private
 memory-backed directory, and the already downloaded `recovery.tar.age`.
 The drill used `bwrap --unshare-all`, etcd 3.7.3 and kube-apiserver 1.37.2

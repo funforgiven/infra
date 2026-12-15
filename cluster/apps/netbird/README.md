@@ -5,47 +5,13 @@ MikroTik's native `wg-admin` is the infrastructure recovery path. Router keys,
 administrator peers and management routes stay outside NetBird. Mail
 administration uses GCP IAP and OS Login.
 
-## Components and ownership
-
-| Component | Owner | State |
-| --- | --- | --- |
-| ZITADEL project, service-user grant and OIDC client | Identity OpenTofu | ZITADEL PostgreSQL |
-| NetBird combined server 0.85.0 | Flux | PostgreSQL; cryptographic keys in SOPS |
-| Coturn 4.18.0 STUN workers | Flux DaemonSet | None; STUN only, TURN disabled |
-| PostgreSQL 18, three instances | CloudNativePG | Three `ceph-block` volumes, synchronous replica |
-| PostgreSQL recovery | Barman Cloud plugin | Continuous WAL and daily base backups in Cloudflare R2 |
-| Account settings, disabled default policy, IdP, groups, DNS and HTTPS policy | NetBird OpenTofu (`tofu-controller`) | NetBird PostgreSQL |
-| Network and routing peers | NetBird Kubernetes operator 0.8.0 | Reconciled Kubernetes resources and NetBird API |
-| Private service gateway and application routes | Flux | Kubernetes configuration |
-
-The server is a singleton with `Recreate` updates. The community
-control plane is not made highly available by adding replicas. PostgreSQL has
-three instances with one required synchronous standby. Controller replacement
-does not discard enrolled devices, IdP signing keys, groups or policies.
-
-Each PostgreSQL instance has a 16 GiB volume and a 2 GiB replication-slot WAL
-budget, so an offline replica cannot retain an unlimited local backlog.
-
-The operator owns membership of the `private-services` resource group; OpenTofu
-owns its identity. Neither controller also owns the other's network resources.
-The operator's experimental Gateway API integration and automatic policy
-creation are disabled.
-
-STUN runs on every node with MetalLB local endpoints, keeping client source
-addresses, separately from the singleton controller. `netbird-stun.example.invalid`
-uses UDP 3478. Routing pods resolve the coordination and STUN names to their
-separate local gateway addresses; their connections stay within the homelab.
-The operator's DNS zone name must equal its domain because version 0.8.0 uses
-the name as the generated record suffix. The 0.80.0 client must also be allowed
-to set its initial configuration before enrollment.
-
-Routing peers enable IPv4 forwarding and loose reverse-path filtering in their
-own pod network namespaces. A short privileged init container sets these
-namespaced sysctls without host mounts or host namespaces. The running NetBird
-containers are unprivileged, with a read-only root filesystem and limited
-network capabilities. Readiness also checks that forwarding remains enabled.
-Replicas of the same revision require different nodes; a new revision may
-overlap the old one during rolling updates.
+The [combined server](server/workload.yaml) uses a single writer. Extra
+replicas of the community server cannot provide control-plane failover.
+Keep a synchronous PostgreSQL standby. [OpenTofu](../../../tofu/netbird/)
+owns policy and the resource group identity. The operator owns membership
+and [routing peers](access/routing.yaml). Keep automatic policy creation
+disabled. Zone names must equal their domains because the operator uses
+names as record suffixes. Local STUN endpoints preserve client addresses.
 
 ## Access boundaries
 
@@ -56,13 +22,9 @@ to the private gateway and limited to the administrator workstation and
 native WireGuard network. Initial setup is
 performed through an authenticated Kubernetes port-forward.
 
-The ZITADEL project denies unassigned users. The owner's everyday `funforgiven`
-account and the emergency account receive its `netbird-services` role. A device
-authenticating as either user may initiate TCP 443 to the private gateway. There are no grants for peer
-input, lateral client traffic, management VLANs, arbitrary cluster addresses or
-internet exit routing. The built-in all-to-all policy is disabled before the
-external identity provider or routing peers are enabled and is then managed by
-OpenTofu.
+Require Pocket ID and explicit access grants. Leave the default mesh
+policy disabled. Permit only selected HTTPS services. No peer input,
+lateral access, management VLANs or internet exit routing.
 
 The gateway has a fixed ClusterIP (`CLUSTER_NETBIRD_SERVICE_IP`), with no LoadBalancer or NodePort.
 Its ingress NetworkPolicy accepts HTTPS only from the labeled NetBird routing
@@ -102,7 +64,7 @@ device stays enrolled until removed or its access is revoked.
 ## Connecting a personal device
 
 In the NetBird Linux or Android app, select the self-hosted management server
-`https://netbird.example.invalid`, then sign in with the ZITADEL owner
+`https://netbird.example.invalid`, then sign in with the authorized Pocket ID
 identity. On Linux the equivalent CLI command is:
 
 ```sh
@@ -111,7 +73,7 @@ netbird up --management-url https://netbird.example.invalid
 
 Use the normal service URLs, including
 `https://home.example.invalid`, `https://music.example.invalid`, and the other selected
-hosts above. NetBird supplies the private DNS and routes. Keep the native
+hosts. NetBird supplies the private DNS and routes. Keep the native
 MikroTik WireGuard profile separately for infrastructure recovery.
 
 ### Service-router preshared key and ML-KEM-1024
@@ -125,11 +87,9 @@ as defense-in-depth. The native MikroTik administrator profile uses a separate k
 The routing container receives `NB_PRESHARED_KEY` from the immutable Secret
 in `access/router-psk.sops.yaml`. On Android, disconnect NetBird, open
 **Settings → Advanced → Pre-shared key**, enter the key, save and reconnect.
-Transfer the key privately between devices. A phone using the active key
-completed authenticated handshakes with node-2 and node-3 and opened
-Home Assistant over cellular data.
+Transfer the key privately between devices.
 
-To enroll a replacement phone, run this from the repository root on the
+To enroll a replacement phone, run this from the private deployment root on the
 recovery workstation. The command writes only the preshared key to a private
 file in the user's runtime directory.
 
@@ -161,7 +121,7 @@ NetBird’s quantum-resistance indicator tracks Rosenpass separately.
 
 Keep the native MikroTik WireGuard configuration and direct management addresses
 on the administrator device. Infrastructure SSH and out-of-band IP-KVM must remain usable
-without Kubernetes DNS, ZITADEL, NetBird or a private application gateway.
+without Kubernetes DNS, Pocket ID, NetBird or a private application gateway.
 The router and home internet must still be reachable for remote recovery.
 Keep the MikroTik recovery interface and administrator peer enabled; disconnect
 the client tunnel when it is not needed. Disabling the router-side peer would
@@ -179,35 +139,7 @@ accounts, groups and the disabled default policy before switching the server
 to that database. Never point a restore-test cluster's WAL writer at
 the production archive.
 
-Run the repeatable backup and isolated restore check from the repository root:
-
-```sh
-nix run .#cluster-access -- cluster -- python3 cluster/apps/netbird/scripts/restore_check.py
-```
-
-It creates a fresh base backup, waits for its final WAL segment to be archived,
-and restores into a disposable namespace. It compares configuration counts,
-identity connector and signing-key state, checks the event schema, and verifies
-that the default mesh policy is disabled. It removes its namespace and volume
-afterwards. The restored cluster has no WAL writer or application ingress.
-Production PostgreSQL switches WAL at least every 60 seconds when active;
-successful archival still depends on connectivity to Cloudflare R2.
-
-Public SMTP and JMAP run independently on GCP and do not depend on this control plane.
-An outage can interrupt new VPN logins, reconnections and service-panel access.
-The native MikroTik tunnel is the supported recovery route.
-
-## Relay health monitoring
-
-The relay probe uses the `netbird_relay` Blackbox Exporter module. In the pinned
-NetBird 0.80.0 combined server, `/health` reports HTTP 503 with `listeners:null`
-because the relay uses the shared HTTP server instead of standalone listeners.
-The same endpoint still checks the public relay WebSocket connection and TLS.
-The probe requires `certificate_valid:true` and accepts either a healthy status
-or the known empty listener registration. A failed public connection, invalid
-certificate, malformed response, other HTTP error or unreachable health endpoint
-still fails the probe. Recheck this workaround when upgrading NetBird.
-
-The upstream implementation is in
-[`relay/healthcheck/healthcheck.go`](https://github.com/netbirdio/netbird/blob/v0.80.0/relay/healthcheck/healthcheck.go)
-and [`relay/healthcheck/ws.go`](https://github.com/netbirdio/netbird/blob/v0.80.0/relay/healthcheck/ws.go).
+Before using the [historical restore check](scripts/restore_check.py),
+review its archive references. It creates a production backup and forces
+a WAL switch. An isolated read-only drill must instead use a completed
+base backup and matching encrypted archive reader.

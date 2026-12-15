@@ -35,4 +35,4 @@ Application images are built and pushed in-cluster by Argo Workflows (`WorkflowT
 
 Robot accounts are managed by `tofu/harbor` (`Terraform/harbor`) and projected into consumer namespaces via External Secrets Operator (`ClusterSecretStore/tofu-outputs`). Rotating a robot secret in OpenTofu propagates automatically to `sroster`, `flux-system`, and `argo` on the next ESO refresh interval.
 
-Harbor stores project and grant information in PostgreSQL and stores manifests and image layers in the registry volume. Recover both and reapply the token-signing and runtime secrets from SOPS. [Protected volume recovery](../backups/README.md)
+Harbor stores project and grant information in PostgreSQL and stores manifests and image layers in the registry volume. Recover both and reapply the token-signing and runtime secrets from SOPS. [Protected volume recovery](../velero/schedules/README.md#recover-harbor)

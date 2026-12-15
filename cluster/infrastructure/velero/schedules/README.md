@@ -1,37 +1,17 @@
 # Backup and restore
 
-Velero uses Kopia to make filesystem backups of the homelab’s
-`backup-qualification`, `games`, `home-automation`, `matrix`, `media`, and
-`services-databases` namespaces.
-Separate daily CSI data-movement schedules in `data-movement.yaml` export
-monitoring history, the Beets/AudioMuse dump claims and the trial
-home automation volumes to Backblaze, including claims with no running Pod.
-They snapshot through `ceph-block-snapshot`, the RBD class Velero selects by its
-`velero.io/csi-volumesnapshot-class` label.
-
 ## Schedules
 
-| Name | Schedule | Retention | Purpose |
-| --- | --- | --- | --- |
-| `services-daily` | 02:30 UTC every day (`30 2 * * *`) | 720 hours (30 days) | Daily application backup |
-| `services-weekly` | 03:15 UTC every Sunday (`15 3 * * 0`) | 2160 hours (90 days) | Weekly application backup |
-| `observability-history` | 03:45 UTC every day (`45 3 * * *`) | 720 hours (30 days) | CSI snapshots exported to B2 for Prometheus, Loki, Grafana and Alertmanager |
-| `volume-snapshots` | 04:15 UTC every day (`15 4 * * *`) | 720 hours (30 days) | CSI snapshots exported to B2 for claims labelled `backup.homelab.internal/volume-snapshot=true`: Beets catalog, native AudioMuse dumps, and the automation and Thread state volumes on trial alongside their archives |
-| `harbor-state` | 04:35 UTC every day | 720 hours (30 days) | CSI data movement for Harbor's PostgreSQL and Distribution claims |
-| `restore-qualification` | `0 7 1 * *`, `UTC` | Latest restored namespace remains until the next run | Monthly B2 restore test |
+See [Kopia filesystem backups](schedules.yaml), [CSI data movement](data-movement.yaml)
+and [R2 credentials](../controller/README.md). Inspect the `velero-v2` namespace.
+Require a completed backup, expected namespaces and PVCs, completed
+PodVolumeBackups or DataUploads, and representative reads. Investigate
+warnings and missing claims even for a completed run.
 
-The Velero controller runs the backup schedules in UTC in `velero-v2`.
-To recover an older backup, use `--namespace velero`. Both controller namespaces
-carry the same application restore modifiers and scoped recovery permissions.
-
-The new filesystem schedules and the monitoring CSI schedule exclude Kubernetes
-Secret objects at the resource-type level. The other CSI schedule includes only
-PVs and PVCs. Velero stores its Kubernetes object archive separately from
-Kopia's encrypted volume data. For an ad hoc backup, use a protected schedule
-as its template or pass `--exclude-resources secrets` explicitly. All historical
-archives retain the policy in effect when they were written. Earlier
-multi-application backups can include the retired `forge` namespace. Restore
-qualifications use isolated volumes and omit Secret objects from historical restores too.
+Use a protected schedule as the template for ad hoc backups or explicitly
+exclude Secrets. Velero stores object metadata separately from Kopia.
+Exclude Secrets from historical restores too. Old archives may contain
+retired applications or credentials.
 
 ### Recover Kubernetes Secrets
 
@@ -82,7 +62,7 @@ certificates can be reissued as a group inside the recovery namespace.
    It checks both completed DataUploads and their byte counts. If the
    workstation loses power before restoration, use the same command with
    `--resume` and its original state file to recover the recorded replica
-   counts and Helm setting. The ordinary 04:35 UTC schedule keeps Harbor online.
+   counts and Helm setting. The ordinary schedule keeps Harbor online.
    Its separate PVC snapshots can represent different instants during a push,
    database change or garbage collection. Qualify each such backup before use.
 
@@ -103,7 +83,7 @@ certificates can be reissued as a group inside the recovery namespace.
 3. Render the matching chart and values from Git. Start only recovered
    PostgreSQL, Distribution, an empty Redis and core inside the isolated
    namespace. Reissue internal TLS there, load the two SOPS Secrets, and
-   omit all external routes, background jobs and callbacks. Confirm the four
+   omit all external routes, background jobs and callbacks. Confirm all
    required artifact digests exist in the restored catalog. Include the core
    deployment's hybrid TLS sidecar and its ConfigMap, then forward only
    `service/harbor-core-hybrid` to workstation loopback using the authenticated
@@ -131,8 +111,7 @@ Harbor describes the read-only capture and Redis handling in its
 Concrete cluster qualification receipts (backup/restore/PVC/PV UIDs and Kopia snapshot IDs) are kept in `infra-private/docs/velero-recovery-receipts.md`.
 
 AudioMuse's live PostgreSQL volume is excluded from filesystem backup. Its
-`audiomuse-postgres-backup` CronJob writes a PostgreSQL 15 custom-format dump at
-01:45 `UTC` to the `audiomuse-postgres-dumps` PVC and retains the
+`audiomuse-postgres-backup` CronJob writes a PostgreSQL 15 custom-format dump to the `audiomuse-postgres-dumps` PVC and retains the
 three newest dumps. The volume-snapshot schedule backs up that dump volume even
 when the dump Job has completed. Recover AudioMuse from a
 dump, not from the empty restored live-data PVC.
@@ -145,146 +124,36 @@ isolated namespace and executes only the offline verifier. It cannot start
 Home Assistant, MQTT, Zigbee or Matter. See the [automation runbook](../../../apps/home-automation/README.md)
 for the separate Thread dataset and activation requirements.
 
-## Run and inspect a backup
-
-Run these commands with the homelab kubeconfig:
-
-```console
-velero --namespace velero-v2 backup create <backup-name> --from-schedule services-daily --wait
-velero --namespace velero-v2 backup describe <backup-name> --details
-velero --namespace velero-v2 backup logs <backup-name>
-velero --namespace velero-v2 backup get --selector velero.io/schedule-name=services-daily
-```
-
-Use a unique lowercase name. Check that the backup is `Completed`, that every
-expected PodVolumeBackup completed, and that no expected namespace or PVC is
-missing.
-
 ## Automated restore check
 
-The source `backup-qualification` namespace contains a 1 GiB `ceph-block` PVC. Its
-canary writes a fixed file only in that source namespace and verifies its
-SHA-256 checksum whenever it starts. Factorio's backup hook creates a completed
-named save before the filesystem copy begins. Valheim's hook briefly stops the
-game, archives the entire 1.0 world directory with a checksum, and resumes play
-before the filesystem copy. Its archive is the coordinated recovery source.
+Review the [game and canary job](restore-qualification.yaml) and its
+[network isolation](qualification-isolation.yaml). It replaces both previous
+scratch namespaces. Check ownership before starting a manual run.
+Verify the canary checksum, Factorio save ZIPs and Valheim archive and world
+marker. Keep public Services, game startup and credentials disabled.
+Check [home automation](home-automation-restore.yaml) separately.
 
-At 07:00 UTC on the first day of each month, after the daily 02:30 UTC
-backup, the restore job selects the newest `Completed` `services-daily` backup
-whose completion is less than 26 hours old. It fails if none matches. Unique restore
-names let an on-demand retry validate the same backup again. The job then:
-
-1. deletes only `backup-qualification-restore` and waits for it to disappear;
-2. deletes `games-restore` through the same narrow resource-name permission;
-3. selects the canary, Factorio and Valheim resources from `backup-qualification`
-   and `games` and restores them into the two disposable namespaces;
-4. removes the backed-up PVCs' `spec.volumeName` fields so `ceph-block` provisions
-   new volumes;
-5. gives the isolated sleepers small restore-only resource requests;
-6. waits for the restored canary Deployment and both game StatefulSets to become
-   ready and verifies those resource requests were applied.
-
-The restored Valheim container skips installation and gameplay, verifies its
-recovery archive checksum and committed world marker, and only then becomes
-ready. This checks archive integrity without launching a second public server.
-
-The restored Factorio container detects that it is outside the production
-`games` namespace and sleeps instead of starting a public server. Its integrity
-sidecar tests every recovered save ZIP; the StatefulSet cannot become ready if
-any save is corrupt. The restored Factorio container requests only 10m CPU and
-64 MiB of memory while it sleeps, so leaving the latest restore available for
-inspection does not reserve the production game's capacity. LoadBalancer
-Services are excluded from the restore. A Cilium policy permanently denies
-ingress and egress for pods in these two disposable namespaces.
-
-The job cannot read Secrets or delete any other namespace. It leaves both
-restored namespaces available for inspection until the next run. Each run
-downloads Kubernetes 1.36.2 `kubectl` and verifies its pinned SHA-256 checksum,
-so access to `dl.k8s.io` is required.
-
-Run the same check on demand with a unique Job name:
-
-```console
-kubectl -n backup-qualification create job \
-  --from=cronjob/restore-qualification <job-name>
-kubectl -n backup-qualification wait \
-  --for=condition=complete job/<job-name> --timeout=90m
-kubectl -n backup-qualification logs job/<job-name>
-kubectl -n velero-v2 get restores \
-  -l backup.homelab.internal/qualification=true
+```sh
+kubectl -n backup-qualification create job --from=cronjob/restore-qualification <unique-name>
+kubectl -n backup-qualification wait --for=condition=complete job/<unique-name> --timeout=90m
+kubectl -n velero-v2 get restores -l backup.homelab.internal/qualification=true
 ```
 
 ## Isolated media restore
 
-Never test a media restore against production routes, mail relays, Telegram
-bots, or identity callbacks. Create a disposable namespace and apply a deny-all
-NetworkPolicy before creating the restore:
+Start with a fresh restricted namespace and deny all ingress and egress.
+Use the [restore modifiers](velero-access/base/restore-modifiers.yaml) to
+clear source volume bindings. Restore only the selected data and inert
+consumers without production tokens, routes, background jobs or writable
+production mounts. Check PodVolumeRestores or DataDownloads, unique volume
+identities and reclaim policies before inspecting the data or cleaning up.
 
-```console
-kubectl create namespace media-restore
-kubectl label namespace media-restore \
-  pod-security.kubernetes.io/enforce=restricted \
-  pod-security.kubernetes.io/enforce-version=v1.35 --overwrite
-kubectl -n media-restore apply -f - <<'EOF'
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: deny-all
-spec:
-  podSelector: {}
-  policyTypes:
-    - Ingress
-    - Egress
-EOF
-```
+Verify audio, retained originals and Beets paths. Check SQLite integrity
+and playlists, plays and stars in the recovered state. Restore a native
+AudioMuse dump with `pg_restore --exit-on-error` into an empty disposable
+PostgreSQL database and run representative reads. See [media](../../../apps/media/README.md).
+Replay Prometheus and Loki WAL and verify Grafana's SQLite database
+separately. Each CSI claim can represent a different instant.
 
-Restore a completed backup with the declared media PVC modifier:
-
-```console
-velero --namespace velero-v2 restore create <restore-name> \
-  --from-backup <backup-name> \
-  --include-namespaces media \
-  --include-cluster-resources=false \
-  --namespace-mappings media:media-restore \
-  --exclude-resources httproutes.gateway.networking.k8s.io,services,cronjobs.batch,jobs.batch \
-  --resource-modifier-configmap isolated-restore-modifiers \
-  --wait
-velero --namespace velero-v2 restore describe <restore-name> --details
-velero --namespace velero-v2 restore logs <restore-name>
-kubectl -n media-restore get pvc,pods
-```
-
-`isolated-restore-modifiers` removes every restored PVC's production
-`spec.volumeName`, allowing direct Ceph CSI to provision isolated volumes.
-Inspect representative audio and application files. Mount the restored
-`audiomuse-postgres-dumps` PVC in a disposable PostgreSQL 15 environment, run
-`pg_restore --list` on the chosen dump, restore it into an empty database, and
-run representative queries. Use the checks in the
-[`../../../apps/media/README.md`](../../../apps/media/README.md) for the rest of the media
-workflow.
-
-For a live recovery, first verify the selected recovery point in isolation.
-Then quiesce every writer before replacing data, restore services in dependency
-order, and reopen routes only after application-native integrity checks pass.
-
-## Alerts and limits
-
-The backup controller alerts on a failed scheduled backup and on any schedule
-without a recent success (`VeleroScheduleBackupStale`). This policy adds:
-
-- `ServicesRestoreQualificationFailed`, after a restore-check Job has failed
-  for 15 minutes;
-- `ServicesRestoreQualificationStale`, when no restore check has succeeded for
-  40 days, after a one-hour delay.
-
-The automated canary checks object-store discovery, namespace mapping, dynamic
-PVC provisioning, node-agent access, Kopia transfer, and workload startup. It
-does not validate application consistency or recovery after loss of the whole
-Ceph storage cluster. Filesystem backups can capture changing application
-files at different instants, so application-native dumps and isolated restore
-checks are still necessary. The B2 prefix is not protected by Object Lock.
-
-Recover observability history by replaying Prometheus/Loki WAL and checking
-Grafana SQLite integrity before serving traffic; each volume is a separate
-crash-consistent point. Recover AudioMuse from its native dump, and verify Beets
-SQLite integrity plus its paths against the restored media library.
+For live recovery, quiesce writers, preserve previous volumes for rollback,
+restore dependencies first and reopen routes after application checks pass.

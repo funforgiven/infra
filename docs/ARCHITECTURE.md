@@ -4,12 +4,11 @@ Three NixOS machines run one flake-pinned K3s cluster with three embedded-etcd
 servers. Every server also schedules applications and is a Ceph failure domain.
 
 K3s is used for the NixOS-native module, embedded-etcd lifecycle and lower
-host maintenance burden. Kubernetes is pinned by `flake.lock`, currently
-1.36.6+k3s1. Traefik, ServiceLB, local-path storage, bundled network policy and
+host maintenance burden. The [flake lock](../flake.lock) pins K3s. Traefik, ServiceLB, local-path storage, bundled network policy and
 the bundled Helm controller are disabled. Flux owns application/Helm lifecycles.
 The first server initializes etcd; the other two join through the API VIP.
 
-Cilium 1.20.2 supplies the primary VXLAN pod network and eBPF service routing.
+[Cilium](../cluster/infrastructure/cilium/) supplies the primary VXLAN pod network and eBPF service routing.
 Kube-proxy is disabled. Its official OCI chart is pinned by manifest digest;
 the matching upstream CRDs are vendored and hash checked. Flux owns the Helm
 release after the identical configuration is installed during CNI bootstrap.
@@ -64,7 +63,7 @@ UniFi OS Server requires its supported Ubuntu environment. A single small
 KubeVirt VM runs it with a fixed IP, controlled through Kubernetes; the three
 physical machines are NixOS.
 
-K3s v1.36.6+k3s1 `pkg/executor/embed/embed.go` sets embedded CNI paths only
+K3s `pkg/executor/embed/embed.go` sets embedded CNI paths only
 when flannel is enabled. With flannel disabled, Cilium, Multus and the pinned
 static secondary plugins use the standard containerd CNI paths `/opt/cni/bin`
 and `/etc/cni/net.d`. Recheck this when upgrading K3s. Router/switch VLAN
