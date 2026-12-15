@@ -13,3 +13,12 @@
 - op: replace
   path: /spec/template/spec/volumes/0/secret/secretName
   value: zitadel-archive-reader-tls
+- op: add
+  path: /spec/template/metadata/labels/backup.homelab.internal~1transport
+  value: postgres-r2
+- op: add
+  path: /spec/template/spec/hostAliases
+  value:
+  - ip: ${CLUSTER_ARCHIVE_SERVICE_IP}
+    hostnames:
+    - ${R2_ENDPOINT_HOST}

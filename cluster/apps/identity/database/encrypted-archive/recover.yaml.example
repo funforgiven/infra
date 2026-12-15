@@ -25,9 +25,6 @@ spec:
     - ports:
       - port: '53'
         protocol: ANY
-      rules:
-        dns:
-        - matchPattern: '*'
   - toEntities: [kube-apiserver]
     toPorts:
     - ports:
@@ -79,11 +76,11 @@ spec:
       source: encrypted-v2
       recoveryTarget:
         backupID: ${BACKUP_ID}
-        targetName: ${TARGET_NAME}
+        targetTime: '${TARGET_TIME}'
   externalClusters:
   - name: encrypted-v2
     plugin:
       name: barman-cloud.cloudnative-pg.io
       parameters:
         barmanObjectName: zitadel-encrypted-reader
-        serverName: zitadel-postgres
+        serverName: ${ARCHIVE_SERVER}

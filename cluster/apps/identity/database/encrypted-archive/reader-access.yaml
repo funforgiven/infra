@@ -18,38 +18,22 @@ spec:
     size: 256
     rotationPolicy: Always
 ---
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
 metadata:
   namespace: identity
   name: zitadel-archive-reader
 spec:
-  endpointSelector:
+  podSelector:
     matchLabels:
       backup.homelab.internal/endpoint: reader
+  policyTypes:
+  - Ingress
   ingress:
-  - fromEndpoints:
-    - matchLabels:
-        backup.homelab.internal/archive: zitadel-restore
-    toPorts:
-    - ports:
-      - port: '8443'
-        protocol: TCP
-  egress:
-  - toEndpoints:
-    - matchLabels:
-        k8s:io.kubernetes.pod.namespace: kube-system
-        k8s:k8s-app: kube-dns
-    toPorts:
-    - ports:
-      - port: '53'
-        protocol: ANY
-      rules:
-        dns:
-        - matchPattern: '*'
-  - toFQDNs:
-    - matchName: ${R2_ENDPOINT_HOST}
-    toPorts:
-    - ports:
-      - port: '443'
-        protocol: TCP
+  - from:
+    - podSelector:
+        matchLabels:
+          backup.homelab.internal/archive: zitadel-restore
+    ports:
+    - port: 8443
+      protocol: TCP

@@ -1,0 +1,23 @@
+# Only the rclone clients opt in. The database itself retains its own policy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-r2-client
+spec:
+  podSelector:
+    matchLabels:
+      backup.homelab.internal/transport: postgres-r2
+  policyTypes:
+  - Ingress
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: cnpg-system
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: postgres-r2
+    ports:
+    - port: 8443
+      protocol: TCP

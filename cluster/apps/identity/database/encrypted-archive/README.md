@@ -14,13 +14,12 @@ Keep the original rclone password and salt for every retained generation.
    alone cannot verify a base backup. Keep checksum calculation at
    `when_required` to avoid multipart `MissingContentLength` errors.
    Check the catalog before retrying an interrupted upload.
-3. The [legacy restore example](recover.yaml.example) targets **zitadel-postgres**.
-   For Pocket ID use the source generation's `serverName` (initially
-   `pocket-id-postgres`) with `zitadel-encrypted-reader`. Keep the
-   `zitadel-restore` access label. Use an existing recovery target, a fresh
-   cluster name and scratch volumes. Check DNS policy compatibility with
-   Cilium's disabled L7 proxy before use. Validate the isolated policy and
-   cluster with server-side dry-run. Keep production writers and routes out.
+3. In the [restore example](recover.yaml.example) set `ARCHIVE_SERVER` to the
+   source generation's `serverName` (initially `pocket-id-postgres`) and
+   `TARGET_TIME` to a covered UTC instant. Use a unique cluster name, fresh
+   scratch volumes and a node with a local reader. Keep the `zitadel-restore`
+   access label and check the [R2 proxy](../../../../infrastructure/databases/postgres-r2.yaml).
+   Validate with server-side dry-run. Keep production writers and routes out.
 4. Check the exact replay point, promotion, application schema and aggregate
    reads. Record backup ID and target, then verify cleanup of only the
    scratch cluster, policy, PVC and PV. A rebuilt writer needs a **new**
