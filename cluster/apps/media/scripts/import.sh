@@ -5,11 +5,12 @@ umask 002
 media_root=${BEETS_MEDIA_ROOT:-/media}
 state=${BEETS_STATE_ROOT:-/state}
 beet=${BEETS_EXECUTABLE:-/lsiopy/bin/beet}
-inbox=$media_root/inbox
+pending=$media_root/.beets-pending
+inbox=$pending/inbox
 library=$media_root/library
 quarantine=$media_root/quarantine
 
-mkdir -p "$inbox" "$library" "$quarantine" "$state/cache"
+mkdir -p "$media_root/inbox" "$library" "$quarantine" "$state/cache"
 
 # Keep unmatched music and uncertain duplicates for operator review.
 
@@ -24,17 +25,18 @@ if [ ! -e "$lastgenre_maintenance" ] || \
   touch "$lastgenre_maintenance"
 fi
 
-if ! find "$inbox" -mindepth 1 -print -quit | grep -q .; then
+if [ ! -d "$pending" ] && ! find "$media_root/inbox" -mindepth 1 -print -quit | grep -q .; then
   printf '%s\n' "Beets inbox is empty"
   exit 0
 fi
 
-# SFTPGo publishes each file atomically. This additional quiet period keeps a
-# directory containing a multi-file album together while its tracks arrive.
-if find "$inbox" -mindepth 1 -mmin -2 -print -quit | grep -q .; then
-  printf '%s\n' "Beets inbox changed within the last 2 minutes; deferring import"
+# Keep the original batch and the in-progress import outside the SFTP mount.
+status=$(/lsiopy/bin/python /opt/beets/originals.py "$media_root")
+if [ "$status" = waiting ]; then
+  printf '%s\n' "Waiting for a complete, quiet batch"
   exit 0
 fi
+[ "$status" = ready ]
 
 if find "$inbox" -type f -print -quit | grep -q .; then
   "$beet" import "$inbox"
@@ -50,10 +52,11 @@ fi
 # silently deleting duplicates, unmatched audio, artwork, or other extras.
 if find "$inbox" -mindepth 1 -print -quit | grep -q .; then
   review="$quarantine/$(date -u +%Y%m%dT%H%M%SZ)-${POD_NAME:-unknown}"
-  mkdir "$review"
-  for candidate in "$inbox"/* "$inbox"/.[!.]* "$inbox"/..?*; do
-    [ -e "$candidate" ] || continue
-    mv "$candidate" "$review/"
-  done
+  test ! -e "$review"
+  mv "$inbox" "$review"
   printf 'Moved Beets leftovers to %s\n' "$review"
+else
+  rmdir "$inbox"
 fi
+rm "$pending/ready"
+rmdir "$pending"

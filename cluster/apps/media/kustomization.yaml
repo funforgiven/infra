@@ -42,6 +42,7 @@ configMapGenerator:
   files:
   - config.yaml=beets-config.yaml
   - import.sh=scripts/import.sh
+  - scripts/originals.py
   - verify-lastgenre-offline.py=scripts/verify-lastgenre-offline.py
   - normalize-provider-ids.py=scripts/normalize-provider-ids.py
   - quarantine-live.py=scripts/quarantine-live.py

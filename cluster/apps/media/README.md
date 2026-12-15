@@ -1,9 +1,12 @@
 # Music library
 
 Upload complete albums through the SFTPGo web client with Pocket ID. Keep
-provider and payment credentials on the workstation. For large transfers,
-stage outside `inbox` and rename complete directories into it. The two-minute
-quiet period cannot distinguish completion from a stalled upload.
+provider and payment credentials on the workstation. Avoid long gaps between
+tracks. After two quiet minutes, [preservation](scripts/originals.py) moves
+the batch outside the inbox and verifies a byte-for-byte copy in
+`originals/<SHA-256>` before tagging. Leave `.beets-pending` intact on
+failure. Check capacity and the original batch before retrying or rolling
+back. An older importer cannot resume pending batches.
 
 [Beets](scripts/import.sh) owns the library. Review retained quarantine for
 duplicates, unmatched albums and [excluded versions](scripts/quarantine-live.py).
