@@ -138,6 +138,11 @@ locals {
       access = "read-write"
       tier   = "homelab"
     }
+    "homelab-netbird-reader" = {
+      bucket = "homelab-netbird"
+      access = "read-only"
+      tier   = "homelab"
+    }
     "homelab-etcd" = {
       bucket = "homelab-etcd"
       access = "read-write"
