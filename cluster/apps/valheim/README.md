@@ -54,8 +54,7 @@ access. Check node capacity and allow time for initial Steam downloads.
 
 ## Backup and recovery
 
-The daily (30-day retention) and weekly (90-day retention) Velero
-schedules include `games`. Before copying the PVC, `backup.sh` asks Supervisor
+Velero captures `games` every eight hours. Keep the 30-day daily and 90-day weekly copies. Before copying the PVC, `backup.sh` asks Supervisor
 to send SIGINT to Valheim and wait for its final save. It archives the **entire**
 save directory, including the 1.0 world directory tree and permission lists,
 into `/data/backups/recovery.tar` and writes a SHA-256 checksum. The hook then
@@ -65,8 +64,7 @@ Players experience a brief disconnect during this step.
 Restore from the immutable recovery archive. Live world files may
 change while Velero copies the volume; do not use those files for a coordinated
 restore. The monthly restore check verifies the archive checksum, tar
-structure, and a committed 1.0 world marker in `games-restore`. The restored
-container skips Steam downloads and refuses to start the game outside `games`.
+structure, and a committed 1.0 world marker in `games-restore`. The reader runs only [the archive check](scripts/verify-backup.sh) on a read-only mount.
 This verifies archive integrity, not a full in-game world load.
 
 Before an update, create a completed backup and test its restore:

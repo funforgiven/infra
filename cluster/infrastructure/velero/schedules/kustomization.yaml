@@ -10,9 +10,16 @@ resources:
 - harbor-restore-modifiers.yaml
 - restore-qualification.yaml
 - qualification-isolation.yaml
+- qualification-access.yaml
 - home-automation-restore.yaml
 configMapGenerator:
-- name: automation-restore-controller
+- name: restore-controller
   namespace: backup-qualification
   files:
-  - scripts/qualify-home-automation.py
+  - scripts/qualify.py
+- name: qualification-readers
+  namespace: velero-v2
+  options:
+    disableNameSuffixHash: true
+  files:
+  - resource-modifiers.yaml=readers.yaml

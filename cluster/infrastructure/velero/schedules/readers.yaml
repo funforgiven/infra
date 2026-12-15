@@ -1,0 +1,225 @@
+# Velero processes rules in order. Keep the restore helper, then replace
+# the source spec completely. Do not inherit host access, app credentials,
+# Multus, owner references, node placement or backup hooks.
+version: v1
+resourceModifierRules:
+- conditions:
+    groupResource: pods
+    namespaces: [games, backup-qualification, home-automation]
+  patches:
+  - operation: move
+    from: /spec/initContainers/0
+    path: /helper
+  - operation: replace
+    path: /spec
+    value: |-
+      {
+        "automountServiceAccountToken": false, "restartPolicy": "Never",
+        "activeDeadlineSeconds": 2400,
+        "securityContext": {"fsGroup": 1000, "seccompProfile": {"type": "RuntimeDefault"}},
+        "containers": [{
+          "name": "verify",
+          "securityContext": {
+            "runAsNonRoot": true, "runAsUser": 1000, "runAsGroup": 1000,
+            "allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true,
+            "capabilities": {"drop": ["ALL"]}
+          },
+          "resources": {
+            "requests": {"cpu": "25m", "memory": "64Mi"},
+            "limits": {"cpu": "1", "memory": "512Mi"}
+          }
+        }],
+        "initContainers": []
+      }
+  - operation: move
+    from: /helper
+    path: /spec/initContainers/0
+  - operation: copy
+    from: /spec/containers/0/securityContext
+    path: /spec/initContainers/0/securityContext
+  - operation: add
+    path: /metadata/annotations
+    value: '{}'
+  - operation: add
+    path: /metadata/labels
+    value: '{}'
+  - operation: add
+    path: /metadata/ownerReferences
+    value: '[]'
+- conditions:
+    groupResource: pods
+    namespaces: [backup-qualification]
+    resourceNameRegex: ^backup-canary-[a-z0-9-]+$
+  patches:
+  - operation: add
+    path: /spec/containers/0/image
+    value: 'docker.io/library/busybox:1.38.0@sha256:dc2d74b28e4cf8984fa52af1f39bc7c3d9c73760b41a74d629f5d11b1ab28616'
+  - operation: add
+    path: /spec/containers/0/command
+    value: '["sh", "-ec", "echo \"8eae9bfd58377faaf8c96501d130bfae5e3fedb725cd31d8c717f500cddc3c70  /data/canary\" | sha256sum -c -"]'
+  - operation: add
+    path: /spec/containers/0/volumeMounts
+    value: '[{"name": "data", "mountPath": "/data", "readOnly": true}]'
+  - operation: add
+    path: /spec/volumes
+    value: '[{"name": "data", "persistentVolumeClaim": {"claimName": "drill-canary"}}]'
+- conditions:
+    groupResource: pods
+    namespaces: [games]
+    resourceNameRegex: ^factorio-0$
+  patches:
+  - operation: add
+    path: /spec/containers/0/image
+    value: 'docker.io/library/busybox:1.38.0@sha256:dc2d74b28e4cf8984fa52af1f39bc7c3d9c73760b41a74d629f5d11b1ab28616'
+  - operation: add
+    path: /spec/containers/0/command
+    value: '["sh", "/checks/verify-saves.sh"]'
+  - operation: add
+    path: /spec/containers/0/volumeMounts
+    value: '[{"name": "data", "mountPath": "/factorio", "readOnly": true}, {"name": "checks", "mountPath": "/checks", "readOnly": true}]'
+  - operation: add
+    path: /spec/volumes
+    value: '[{"name": "data", "persistentVolumeClaim": {"claimName": "drill-factorio"}}, {"name": "checks", "configMap": {"name": "factorio-save-check"}}]'
+- conditions:
+    groupResource: pods
+    namespaces: [games]
+    resourceNameRegex: ^valheim-0$
+  patches:
+  - operation: add
+    path: /spec/containers/0/image
+    value: 'ghcr.io/community-valheim-tools/valheim-server@sha256:138c6f10759e8342309cfefe0b191221a956771ada1ea87157013d62e2befa19'
+  - operation: add
+    path: /spec/containers/0/command
+    value: '["/bin/bash", "/checks/verify-backup.sh"]'
+  - operation: add
+    path: /spec/containers/0/env
+    value: '[{"name": "WORLD_NAME", "value": "${CLUSTER_BRAND}"}]'
+  - operation: add
+    path: /spec/containers/0/volumeMounts
+    value: '[{"name": "data", "mountPath": "/data", "readOnly": true}, {"name": "checks", "mountPath": "/checks", "readOnly": true}]'
+  - operation: add
+    path: /spec/volumes
+    value: '[{"name": "data", "persistentVolumeClaim": {"claimName": "drill-valheim"}}, {"name": "checks", "configMap": {"name": "valheim-save-check"}}]'
+- conditions:
+    groupResource: pods
+    namespaces: [games]
+    resourceNameRegex: ^beamng-earth-0$
+  patches:
+  - operation: add
+    path: /spec/containers/0/image
+    value: 'docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4'
+  - operation: add
+    path: /spec/containers/0/command
+    value: '["python", "-c", "import tomllib, sys; sys.exit(not tomllib.load(open(''/data/ServerConfig.toml'',''rb''))[''General''][''MaxPlayers''])"]'
+  - operation: add
+    path: /spec/containers/0/volumeMounts
+    value: '[{"name": "data", "mountPath": "/data", "readOnly": true}]'
+  - operation: add
+    path: /spec/volumes
+    value: '[{"name": "data", "persistentVolumeClaim": {"claimName": "drill-beamng"}}]'
+- conditions:
+    groupResource: pods
+    namespaces: [home-automation]
+    resourceNameRegex: ^home-assistant-0$
+  patches:
+  - operation: add
+    path: /spec/containers/0/image
+    value: 'docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4'
+  - operation: add
+    path: /spec/containers/0/command
+    value: '["python", "/checks/backup.py", "--verify", "/backups/home-automation.tar.gz"]'
+  - operation: add
+    path: /spec/containers/0/volumeMounts
+    value: '[{"name": "backups", "mountPath": "/backups", "readOnly": true}, {"name": "checks", "mountPath": "/checks", "readOnly": true}, {"name": "tmp", "mountPath": "/tmp"}]'
+  - operation: add
+    path: /spec/volumes
+    value: '[{"name": "backups", "persistentVolumeClaim": {"claimName": "drill-automation"}}, {"name": "checks", "configMap": {"name": "automation-recovery-tools"}}, {"name": "tmp", "emptyDir": {"sizeLimit": "20Gi"}}]'
+- conditions:
+    groupResource: pods
+    namespaces: [home-automation]
+    resourceNameRegex: ^openthread-border-router-0$
+  patches:
+  - operation: add
+    path: /spec/containers/0/image
+    value: 'docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4'
+  - operation: add
+    path: /spec/containers/0/command
+    value: '["python", "/checks/thread-recovery.py", "--verify", "/backups/thread-recovery.tar.gz"]'
+  - operation: add
+    path: /spec/containers/0/volumeMounts
+    value: '[{"name": "backups", "mountPath": "/backups", "readOnly": true}, {"name": "checks", "mountPath": "/checks", "readOnly": true}, {"name": "tmp", "mountPath": "/tmp"}]'
+  - operation: add
+    path: /spec/volumes
+    value: '[{"name": "backups", "persistentVolumeClaim": {"claimName": "drill-thread"}}, {"name": "checks", "configMap": {"name": "automation-recovery-tools"}}, {"name": "tmp", "emptyDir": {"sizeLimit": "20Gi"}}]'
+# Use distinct names so Velero's finalizer cannot copy the production
+# Retain policy to the new dynamic PV. State placeholders remain unbound.
+- conditions:
+    groupResource: persistentvolumeclaims
+    namespaces: [games, backup-qualification, home-automation]
+  patches:
+  - operation: add
+    path: /metadata/annotations
+    value: '{}'
+  - operation: add
+    path: /metadata/labels
+    value: '{}'
+  - operation: add
+    path: /metadata/ownerReferences
+    value: '[]'
+  - operation: move
+    from: /spec/resources/requests/storage
+    path: /capacity
+  - operation: replace
+    path: /spec
+    value: '{"storageClassName": "automation-restore", "accessModes": ["ReadWriteOnce"], "resources": {"requests": {}}}'
+  - operation: move
+    from: /capacity
+    path: /spec/resources/requests/storage
+- conditions:
+    groupResource: persistentvolumeclaims
+    namespaces: [backup-qualification]
+    resourceNameRegex: ^backup-canary$
+  patches:
+  - operation: add
+    path: /metadata/name
+    value: 'drill-canary'
+- conditions:
+    groupResource: persistentvolumeclaims
+    namespaces: [games]
+    resourceNameRegex: ^data-factorio-0$
+  patches:
+  - operation: add
+    path: /metadata/name
+    value: 'drill-factorio'
+- conditions:
+    groupResource: persistentvolumeclaims
+    namespaces: [games]
+    resourceNameRegex: ^data-valheim-0$
+  patches:
+  - operation: add
+    path: /metadata/name
+    value: 'drill-valheim'
+- conditions:
+    groupResource: persistentvolumeclaims
+    namespaces: [games]
+    resourceNameRegex: ^data-beamng-earth-0$
+  patches:
+  - operation: add
+    path: /metadata/name
+    value: 'drill-beamng'
+- conditions:
+    groupResource: persistentvolumeclaims
+    namespaces: [home-automation]
+    resourceNameRegex: ^automation-backups$
+  patches:
+  - operation: add
+    path: /metadata/name
+    value: 'drill-automation'
+- conditions:
+    groupResource: persistentvolumeclaims
+    namespaces: [home-automation]
+    resourceNameRegex: ^thread-backups$
+  patches:
+  - operation: add
+    path: /metadata/name
+    value: 'drill-thread'

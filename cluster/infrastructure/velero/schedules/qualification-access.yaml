@@ -1,0 +1,177 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: restore-qualification
+  namespace: velero-v2
+rules:
+- apiGroups: [velero.io]
+  resources: [backups]
+  verbs: [get, list]
+- apiGroups: [velero.io]
+  resources: [podvolumebackups, podvolumerestores]
+  verbs: [list]
+- apiGroups: [velero.io]
+  resources: [restores]
+  verbs: [create, get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: restore-qualification
+  namespace: velero-v2
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: restore-qualification
+subjects:
+- kind: ServiceAccount
+  name: restore-qualification
+  namespace: backup-qualification
+- kind: ServiceAccount
+  name: home-automation-restore
+  namespace: backup-qualification
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: restore-qualification
+  namespace: backup-qualification-restore
+rules:
+- apiGroups: ['']
+  resources: [pods]
+  # The Deployment-generated pod name varies per backup.
+  verbs: [get, delete]
+- apiGroups: ['']
+  resources: [persistentvolumeclaims]
+  resourceNames: [drill-canary]
+  verbs: [get, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: restore-qualification
+  namespace: backup-qualification-restore
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: restore-qualification
+subjects:
+- kind: ServiceAccount
+  name: restore-qualification
+  namespace: backup-qualification
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: restore-qualification
+  namespace: games-restore
+rules:
+- apiGroups: ['']
+  resources: [pods]
+  resourceNames: [factorio-0, valheim-0, beamng-earth-0]
+  verbs: [get, delete]
+- apiGroups: ['']
+  resources: [persistentvolumeclaims]
+  resourceNames: [drill-factorio, drill-valheim, drill-beamng]
+  verbs: [get, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: restore-qualification
+  namespace: games-restore
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: restore-qualification
+subjects:
+- kind: ServiceAccount
+  name: restore-qualification
+  namespace: backup-qualification
+---
+# Creating a Restore delegates work to Velero's privileged controller. RBAC
+# alone cannot limit a create request by its destination or resource types.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: restrict-qualification-restores
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [velero.io]
+      apiVersions: [v1]
+      operations: [CREATE]
+      resources: [restores]
+  matchConditions:
+  - name: drill-controller
+    expression: >-
+      request.userInfo.username in [
+      'system:serviceaccount:backup-qualification:restore-qualification',
+      'system:serviceaccount:backup-qualification:home-automation-restore']
+  validations:
+  - expression: >-
+      request.namespace == 'velero-v2' &&
+      object.spec.includedResources == ['pods', 'persistentvolumeclaims', 'persistentvolumes'] &&
+      object.spec.includeClusterResources == false &&
+      object.spec.resourceModifier.kind == 'ConfigMap' &&
+      object.spec.resourceModifier.name == 'qualification-readers' &&
+      !has(object.spec.hooks) && !has(object.spec.existingResourcePolicy)
+    message: Only isolated filesystem readers may be restored by drill jobs.
+  - expression: >-
+      object.spec.includedNamespaces == (request.userInfo.username.endsWith(':home-automation-restore')
+        ? ['home-automation'] : ['backup-qualification', 'games']) &&
+      size(object.spec.namespaceMapping) == size(object.spec.includedNamespaces) &&
+      object.spec.includedNamespaces.all(n, object.spec.namespaceMapping[n] == n + '-restore')
+    message: Every source must map to its own scratch namespace.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: restrict-qualification-restores
+spec:
+  policyName: restrict-qualification-restores
+  validationActions: [Deny]
+---
+# A missing or failed resource modifier must never start the original pod.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: restrict-qualification-readers
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: kubernetes.io/metadata.name
+        operator: In
+        values: [games-restore, backup-qualification-restore, home-automation-restore]
+    resourceRules:
+    - apiGroups: ['']
+      apiVersions: [v1]
+      operations: [CREATE]
+      resources: [pods]
+  validations:
+  - expression: >-
+      object.spec.automountServiceAccountToken == false && object.spec.restartPolicy == 'Never' &&
+      size(object.spec.containers) == 1 && object.spec.containers[0].name == 'verify' &&
+      object.spec.containers[0].image.contains('@sha256:') &&
+      size(object.spec.initContainers) == 1 && object.spec.initContainers[0].name == 'restore-wait' &&
+      object.spec.initContainers[0].image.startsWith('docker.io/velero/velero@sha256:') &&
+      object.spec.initContainers[0].command == ['/velero-restore-helper']
+    message: Only the pinned Velero helper and a one-shot reader may run here.
+  - expression: >-
+      object.spec.volumes.all(v, has(v.emptyDir) || has(v.configMap) ||
+        (has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName.startsWith('drill-'))) &&
+      object.spec.containers[0].volumeMounts.all(m, (has(m.readOnly) && m.readOnly) ||
+        object.spec.volumes.exists(v, v.name == m.name && has(v.emptyDir))) &&
+      (!has(object.metadata.annotations) || !('k8s.v1.cni.cncf.io/networks' in object.metadata.annotations))
+    message: Readers require read-only scratch data and no secondary network.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: restrict-qualification-readers
+spec:
+  policyName: restrict-qualification-readers
+  validationActions: [Deny]

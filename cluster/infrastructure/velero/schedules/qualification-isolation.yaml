@@ -14,3 +14,24 @@ spec:
   - fromEntities: [all]
   egressDeny:
   - toEntities: [all]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: home-automation-restore
+  namespace: backup-qualification
+spec:
+  endpointSelector:
+    matchExpressions:
+    - key: app.kubernetes.io/name
+      operator: In
+      values: [home-automation-restore, restore-qualification]
+  ingressDeny:
+  - {}
+  egress:
+  - toEntities:
+    - kube-apiserver
+    toPorts:
+    - ports:
+      - port: '6443'
+        protocol: TCP

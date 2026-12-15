@@ -45,10 +45,9 @@ volume to [R2](../../infrastructure/velero/schedules/README.md). Twelve ten-minu
 provide a separate two-hour operational rollback window.
 
 The monthly restore check also maps `games` to an isolated
-`games-restore` namespace. The restored StatefulSet recognizes that it is not
-in the production namespace and refuses to launch the game server; its
-integrity sidecar tests every recovered save archive before the check can
-succeed.
+`games-restore` namespace. A one-shot reader runs the same [archive
+check](scripts/verify-saves.sh) against every recovered save. It mounts only
+the scratch data and verifier, with no server, credentials or outbound access.
 
 Before a version or mod change, create and inspect an on-demand backup:
 

@@ -120,7 +120,7 @@ dump, not from the empty restored live-data PVC.
 Home automation uses a coordinated recovery archive instead of live database
 copies. The backup hook gracefully stops its writers, archives their complete
 state, resumes them, and validates file hashes and SQLite integrity. The monthly
-`home-automation-restore` CronJob downloads the newest daily archive into an
+`home-automation-restore` CronJob downloads the latest filesystem archive into an
 isolated namespace and executes only the offline verifier. It cannot start
 Home Assistant, MQTT, Zigbee or Matter. See the [automation runbook](../../../apps/home-automation/README.md)
 for the separate Thread dataset and activation requirements.
@@ -128,16 +128,21 @@ for the separate Thread dataset and activation requirements.
 ## Automated restore check
 
 Review the [game and canary job](restore-qualification.yaml) and its
-[network isolation](qualification-isolation.yaml). It replaces both previous
-scratch namespaces. Check ownership before starting a manual run.
-Verify the canary checksum, Factorio save ZIPs and Valheim archive and world
-marker. Keep public Services, game startup and credentials disabled.
+[network isolation](qualification-isolation.yaml). Use the latest completed filesystem checkpoint. The [controller](scripts/qualify.py)
+checks the newest attempt, snapshot IDs, bytes and target UIDs. Only one-shot
+readers run. Successful checks delete their own pods and claims. For a failed
+check, inspect the Restore, PodVolumeRestores and claim identities before
+releasing any leftovers. Verify distinct Ceph handles and reclaim policies.
+Never delete the namespaces or reuse an unverified claim.
+
+Verify the canary checksum, BeamNG configuration, Factorio save ZIPs and
+Valheim archive and world marker. Keep public Services, game startup and credentials disabled.
 Check [home automation](home-automation-restore.yaml) separately.
 
 ```sh
 kubectl -n backup-qualification create job --from=cronjob/restore-qualification <unique-name>
 kubectl -n backup-qualification wait --for=condition=complete job/<unique-name> --timeout=90m
-kubectl -n velero-v2 get restores -l backup.homelab.internal/qualification=true
+kubectl -n velero-v2 get restores -l backup.homelab.internal/qualification=games
 ```
 
 ## Isolated media restore

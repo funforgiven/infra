@@ -58,9 +58,9 @@ rules:
   resources:
   - persistentvolumeclaims
   resourceNames:
-  - automation-backups
+  - drill-automation
   - automation-state
-  - thread-backups
+  - drill-thread
   - thread-state
   verbs:
   - get
@@ -102,6 +102,7 @@ spec:
       template:
         metadata:
           labels:
+            velero.io/exclude-from-backup: "true"
             app.kubernetes.io/name: home-automation-restore
         spec:
           serviceAccountName: home-automation-restore
@@ -115,7 +116,8 @@ spec:
             image: docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4
             command:
             - python
-            - /bootstrap/qualify-home-automation.py
+            - /bootstrap/qualify.py
+            - home-automation
             env:
             - name: JOB_NAME
               valueFrom:
@@ -144,26 +146,7 @@ spec:
           volumes:
           - name: bootstrap
             configMap:
-              name: automation-restore-controller
----
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: home-automation-restore
-  namespace: backup-qualification
-spec:
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: home-automation-restore
-  ingressDeny:
-  - {}
-  egress:
-  - toEntities:
-    - kube-apiserver
-    toPorts:
-    - ports:
-      - port: '6443'
-        protocol: TCP
+              name: restore-controller
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule

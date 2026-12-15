@@ -16,3 +16,11 @@ configMapGenerator:
   - scripts/render-config.sh
   - scripts/start.sh
   - scripts/verify-saves.sh
+- name: factorio-save-check
+  namespace: games-restore
+  options:
+    disableNameSuffixHash: true
+    annotations:
+      kustomize.toolkit.fluxcd.io/substitute: disabled
+  files:
+  - scripts/verify-saves.sh

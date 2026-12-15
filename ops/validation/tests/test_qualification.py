@@ -1,0 +1,127 @@
+"""Exercise the rendered readers with hostile pod fields and incomplete recovery points."""
+import copy
+import datetime as dt
+import json
+from pathlib import Path
+import re
+import sys
+import unittest
+from unittest.mock import patch
+
+import jsonpatch
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+SCHEDULES = ROOT / 'cluster/infrastructure/velero/schedules'
+sys.path.insert(0, str(SCHEDULES / 'scripts'))
+sys.path.insert(0, str(ROOT / 'ops/validation'))
+import qualify
+from manifests import key, render
+
+
+class Qualification(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.objects = {key(o): o for o in render('kustomize', SCHEDULES)}
+        config = cls.objects['ConfigMap', 'velero-v2', 'qualification-readers']
+        cls.rules = yaml.safe_load(config['data']['resource-modifiers.yaml'])['resourceModifierRules']
+
+    def modify(self, kind, source, name, obj):
+        for rule in self.rules:
+            match = rule['conditions']
+            if (match['groupResource'] != kind or source not in match['namespaces']
+                    or not re.fullmatch(match.get('resourceNameRegex', '.*'), name)):
+                continue
+            operations = []
+            for p in rule['patches']:
+                op = dict(p)
+                op['op'] = op.pop('operation')
+                if op.get('value', '').startswith(('{', '[')):
+                    op['value'] = json.loads(op['value'])
+                operations.append(op)
+            obj = jsonpatch.apply_patch(obj, operations)
+        return obj
+
+    def test_only_the_pinned_reader_and_unprivileged_helper_survive(self):
+        workloads = {**self.objects}
+        for app in ('factorio', 'valheim', 'beamng-earth', 'home-automation'):
+            workloads.update({key(o): o for o in render('kustomize', ROOT / 'cluster/apps' / app)})
+        for suite in qualify.SUITES.values():
+            for source, app, _, volumes in suite:
+                canary = app == 'backup-canary'
+                pod = app + ('-a123-b123' if canary else '-0')
+                template = workloads['Deployment' if canary else 'StatefulSet', source, app]['spec']['template']
+                for owner in (True, False):
+                    with self.subTest(pod=pod, owner=owner):
+                        original = copy.deepcopy(template)
+                        meta = original['metadata']
+                        if owner:
+                            meta['ownerReferences'] = [{'kind': 'StatefulSet', 'uid': 'old'}]
+                        meta['annotations'] = {'k8s.v1.cni.cncf.io/networks': 'production'}
+                        helper = {'name': 'restore-wait', 'image': 'velero', 'args': ['restore-uid'],
+                                  'volumeMounts': [{'name': vol, 'mountPath': '/restores/' + vol} for vol in volumes],
+                                  'securityContext': {'privileged': True}}
+                        original['spec'].update(nodeName='production', hostNetwork=True, hostPID=True)
+                        original['spec'].setdefault('initContainers', []).insert(0, helper)
+                        reader = self.modify('pods', source, pod, original)
+                        actual = reader['spec']
+                        self.assertNotIn('nodeName', actual)
+                        self.assertNotIn('helper', reader)
+                        self.assertEqual(reader['metadata']['annotations'], {})
+                        self.assertEqual(reader['metadata']['ownerReferences'], [])
+                        self.assertFalse(any({'secret', 'hostPath', 'projected'}.intersection(v) for v in actual['volumes']))
+                        self.assertRegex(actual['containers'][0]['image'], r'@sha256:[a-f0-9]{64}$')
+                        safe = {'runAsNonRoot': True, 'runAsUser': 1000, 'runAsGroup': 1000,
+                                'allowPrivilegeEscalation': False, 'readOnlyRootFilesystem': True,
+                                'capabilities': {'drop': ['ALL']}}
+                        self.assertEqual([dict(helper, securityContext=safe)], actual['initContainers'])
+                        self.assertEqual(safe, actual['containers'][0]['securityContext'])
+                        reader['status'] = {'phase': 'Succeeded'}
+                        self.assertTrue(qualify.verify(reader, volumes))
+                        actual['containers'][0]['volumeMounts'][0]['readOnly'] = False
+                        with self.assertRaises(RuntimeError):
+                            qualify.verify(reader, volumes)
+
+    def test_only_scratch_claims_can_bind(self):
+        for source, names in {'home-automation': ['automation-state', 'thread-state', 'automation-backups', 'thread-backups'],
+                              'games': ['data-factorio-0', 'data-valheim-0', 'data-beamng-earth-0'],
+                              'backup-qualification': ['backup-canary']}.items():
+            for name in names:
+                for bound in (False, True):
+                    with self.subTest(claim=name, bound=bound):
+                        claim = {'metadata': {'name': name, 'annotations': {'selected-node': 'production'}},
+                                 'spec': {'storageClassName': 'ceph-block', 'dataSource': {'name': 'production'},
+                                          'resources': {'requests': {'storage': '5Gi'}}}}
+                        if bound:
+                            claim['spec']['volumeName'] = 'production'
+                        obj = self.modify('persistentvolumeclaims', source, name, claim)
+                        self.assertEqual(obj['spec'], {'storageClassName': 'automation-restore',
+                            'accessModes': ['ReadWriteOnce'], 'resources': {'requests': {'storage': '5Gi'}}})
+                        self.assertEqual({}, obj['metadata']['annotations'])
+                        self.assertEqual(obj['metadata']['name'].startswith('drill-'), not name.endswith('-state'))
+
+    def test_latest_must_be_fresh_and_complete(self):
+        now = dt.datetime.now(dt.UTC)
+        stamp = (now - dt.timedelta(hours=1)).isoformat()
+        good = {'spec': {'storageLocation': 'default', 'excludedResources': ['secrets']},
+                'metadata': {'creationTimestamp': stamp}, 'status': {'phase': 'Completed',
+                'startTimestamp': stamp, 'completionTimestamp': stamp, 'progress': {'totalItems': 3, 'itemsBackedUp': 3}}}
+        for change in [{'phase': 'PartiallyFailed'}, {'phase': 'InProgress'}, {'errors': 1}, {'hookStatus': {'hooksFailed': 1}},
+                       {'startTimestamp': (now - dt.timedelta(days=2)).isoformat()},
+                       {'completionTimestamp': (now + dt.timedelta(minutes=1)).isoformat()},
+                       {'progress': {'totalItems': 3, 'itemsBackedUp': 2}}]:
+            bad = copy.deepcopy(good)
+            bad['metadata']['creationTimestamp'] = now.isoformat()
+            bad['status'].update(change)
+            with patch.object(qualify, 'listed', return_value=[good, bad]), self.assertRaises(RuntimeError):
+                qualify.latest_backup(None)
+        with patch.object(qualify, 'listed', return_value=[good]):
+            self.assertEqual(qualify.latest_backup(None), good)
+
+    def test_foreign_objects_are_never_recycled(self):
+        restore = {'metadata': {'name': 'ours'}, 'spec': {'backupName': 'point'}}
+        metadata = {'uid': 'expected', 'labels': {'velero.io/restore-name': 'ours', 'velero.io/backup-name': 'point'}}
+        self.assertEqual(qualify.owned({'metadata': metadata}, restore), 'expected')
+        for changed in [{'ownerReferences': [{'uid': 'foreign'}]}, {'labels': dict(metadata['labels'], **{'velero.io/restore-name': 'other'})}]:
+            with self.assertRaises(RuntimeError):
+                qualify.owned({'metadata': dict(metadata, **changed)}, restore)

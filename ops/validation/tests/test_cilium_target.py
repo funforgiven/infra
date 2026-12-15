@@ -73,10 +73,11 @@ class CiliumTargetTests(unittest.TestCase):
                    for p in policies for r in p.get(direction, []))
 
     def test_restore_controller_api_access_is_scoped_to_its_identity(self):
-        controller = endpoint('backup-qualification', 'home-automation-restore')
-        self.assertTrue(self.permits(controller, address='10.0.20.10', port=6443, entity='kube-apiserver'))
-        self.assertFalse(self.permits(controller, address='10.0.20.10', port=6443, entity='host'))
-        self.assertFalse(self.permits(controller, address='8.8.8.8', port=443))
+        for job in ('home-automation-restore', 'restore-qualification'):
+            controller = endpoint('backup-qualification', job)
+            self.assertTrue(self.permits(controller, address='10.0.20.10', port=6443, entity='kube-apiserver'))
+            self.assertFalse(self.permits(controller, address='10.0.20.10', port=6443, entity='host'))
+            self.assertFalse(self.permits(controller, address='8.8.8.8', port=443))
 
 
 if __name__ == '__main__':
