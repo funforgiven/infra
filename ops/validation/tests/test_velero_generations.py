@@ -1,5 +1,7 @@
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 import yaml
@@ -7,19 +9,12 @@ import yaml
 ROOT = Path(__file__).resolve().parents[3]
 INFRA = ROOT / "cluster/infrastructure"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from manifests import chart_owner, key, release_values
+from manifests import chart_owner, key, release_values, render
 
 
 class VeleroGenerations(unittest.TestCase):
     def test_velero_v2_owns_chart_and_targets_r2(self):
-        source = INFRA / "velero/controller"
-        objects = {}
-        for name in ("velero.yaml", "v2.yaml", "runtime-values.yaml"):
-            for document in yaml.safe_load_all((source / name).read_text()):
-                objects[key(document)] = document
-        common = {"kind": "ConfigMap", "metadata": {"namespace": "velero", "name": "velero-controller-values"},
-                  "data": {"values.yaml": (source / "controller-values.yaml").read_text()}}
-        objects[key(common)] = common
+        objects = {key(doc): doc for doc in render("kustomize", INFRA / "velero/controller")}
         self.assertNotIn(("HelmRelease", "velero", "velero"), objects)
         protected = objects["HelmRelease", "velero", "velero-v2"]
         self.assertIs(chart_owner(protected, objects), protected)
@@ -35,16 +30,90 @@ class VeleroGenerations(unittest.TestCase):
         self.assertEqual(protected_location["config"]["s3Url"], "${R2_ENDPOINT}")
         self.assertEqual(protected_location["config"]["region"], "auto")
 
+    @classmethod
+    def setUpClass(cls):
+        cls.objects = {key(doc): doc for doc in render("kustomize", INFRA / "velero/schedules")}
+        cls.schedules = {name: doc["spec"] for (kind, ns, name), doc in cls.objects.items() if kind == "Schedule"}
+
     def test_schedules_cannot_archive_kubernetes_secret_objects(self):
-        for filename in ("schedules.yaml", "data-movement.yaml"):
-            for schedule in yaml.safe_load_all((INFRA / "velero/schedules" / filename).read_text()):
-                with self.subTest(schedule=schedule["metadata"]["name"]):
-                    self.assertEqual(schedule["metadata"]["namespace"], "velero-v2")
-                    template = schedule["spec"]["template"]
-                    if "includedResources" in template:
-                        self.assertEqual(set(template["includedResources"]), {"persistentvolumeclaims", "persistentvolumes"})
-                    else:
-                        self.assertIn("secrets", template["excludedResources"])
+        for (kind, ns, name), obj in self.objects.items():
+            if kind != "Schedule":
+                continue
+            with self.subTest(schedule=name):
+                self.assertEqual(ns, "velero-v2")
+                template = obj["spec"]["template"]
+                if "includedResources" in template:
+                    self.assertEqual(set(template["includedResources"]), {"persistentvolumeclaims", "persistentvolumes"})
+                else:
+                    self.assertIn("secrets", template["excludedResources"])
+                if template["defaultVolumesToFsBackup"]:
+                    ref = template["resourcePolicy"]
+                    data = self.objects[ref["kind"], ns, ref["name"]]["data"]
+                    policy, = data.values()
+                    self.assertEqual(yaml.safe_load(policy)["volumePolicies"], [
+                        {"conditions": {"volumeTypes": ["emptyDir"]}, "action": {"type": "skip"}}])
+
+    def test_intraday_matches_daily_coverage_and_leaves_time_for_one_miss(self):
+        self.assertEqual(self.schedules["services-weekly"]["template"]["ttl"], "2160h")
+        for name in ("services-daily", "harbor-state", "observability-history", "volume-snapshots"):
+            with self.subTest(schedule=name):
+                daily = self.schedules[name]
+                extra = self.schedules["intraday-" + name]
+                self.assertEqual(daily["template"]["ttl"], "720h")
+                self.assertEqual(extra["template"], dict(daily["template"], ttl="72h"))
+                times = []
+                for schedule in (daily, extra):
+                    self.assertFalse(schedule.get("paused"))
+                    self.assertFalse(schedule.get("useOwnerReferencesInBackup"))
+                    minute, hours, *days = schedule["schedule"].split()
+                    self.assertEqual(days, ["*", "*", "*"])
+                    times.extend(int(h) * 60 + int(minute) for h in hours.split(","))
+                times.sort()
+                self.assertEqual([b - a for a, b in zip(times, times[1:] + [times[0] + 1440])], [480] * 3)
+
+    def test_recovery_alerts(self):
+        spec = self.objects["PrometheusRule", "backup-qualification", "offsite-coverage"]["spec"]
+        def series(metric, name, values):
+            return {"series": f'velero_backup_{metric}{{namespace="velero-v2",schedule="{name}"}}',
+                    "values": values}
+
+        def firing(alert, when, schedule=None):
+            labels = 'severity="critical"'
+            if schedule:
+                key = "coverage" if alert == "VeleroRecoveryPointStale" else "schedule"
+                labels += f',namespace="velero-v2",{key}="{schedule}"'
+            return {"expr": f'ALERTS{{alertname="{alert}",alertstate="firing"}}', "eval_time": when,
+                    "exp_samples": [dict(labels=f'ALERTS{{alertname="{alert}",alertstate="firing",{labels}}}', value=1)]}
+
+        def healthy(alert, when):
+            return {"expr": f'ALERTS{{alertname="{alert}",alertstate="firing"}}', "eval_time": when, "exp_samples": []}
+
+        age = "VeleroRecoveryPointStale"
+        missing = "VeleroScheduleMissing"
+        failed = "VeleroBackupErrors"
+        attempts = [series("attempt_total", name, "0x60") for name in self.schedules]
+        tests = [
+            {"input_series": attempts[:-1] + [series("attempt_total", "unknown", "0x60")],
+             "promql_expr_test": [firing(missing, "16m")]},
+            {"input_series": attempts + [
+                series("last_successful_timestamp", "services-daily", "0x600"),
+                series("last_successful_timestamp", "services-weekly", "0+60x600"),
+                series("last_successful_timestamp", "intraday-services-daily", "0x560 33660x39")],
+             "promql_expr_test": [healthy(missing, "16m"), healthy(age, "9h"),
+                                  firing(age, "9h16m", "services-daily"), healthy(age, "9h25m")]},
+        ]
+        for kind in ("failure", "partial_failure", "validation_failure"):
+            tests.append({
+                "input_series": [series(k + "_total", "harbor-state", "0x4 1x55" if k == kind else "0x60")
+                                 for k in ("failure", "partial_failure", "validation_failure")],
+                "promql_expr_test": [healthy(failed, "10m"), firing(failed, "22m", "harbor-state"),
+                                     healthy(failed, "36m")]})
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "rules.yaml").write_text(yaml.safe_dump(spec))
+            (root / "tests.yaml").write_text(yaml.safe_dump({"rule_files": ["rules.yaml"],
+                "evaluation_interval": "1m", "tests": tests}))
+            subprocess.run(["promtool", "test", "rules", "tests.yaml"], cwd=root, check=True)
 
 
 if __name__ == "__main__":

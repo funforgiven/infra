@@ -80,16 +80,15 @@ spec:
         summary: AudioMuse policy reconciliation is stale
         description: AudioMuse cron policy has not reconciled successfully for an hour.
     - alert: AudioMusePostgresBackupStalled
-      expr: "(time() - kube_cronjob_status_last_successful_time{\n  namespace=\"media\",cronjob=\"audiomuse-postgres-backup\"\
-        \n} > 129600) or ((time() - kube_cronjob_created{\n  namespace=\"media\",cronjob=\"audiomuse-postgres-backup\"\
-        \n} > 129600) unless on(namespace,cronjob) kube_cronjob_status_last_successful_time{\n  namespace=\"\
-        media\",cronjob=\"audiomuse-postgres-backup\"\n})"
+      expr: >-
+        time() - kube_cronjob_status_last_successful_time{namespace="media",cronjob="audiomuse-postgres-backup"} > 9 * 3600
+        or absent(kube_cronjob_status_last_successful_time{namespace="media",cronjob="audiomuse-postgres-backup"})
       for: 30m
       labels:
         severity: warning
       annotations:
         summary: AudioMuse PostgreSQL logical backup is stale
-        description: No AudioMuse PostgreSQL logical backup completed in the last 36 hours.
+        description: No AudioMuse PostgreSQL logical backup completed in the last nine hours.
     - alert: DiscordMusicUnavailable
       expr: "kube_deployment_status_replicas_available{\n  namespace=\"media\",deployment=\"discord-music\"\
         \n} < 1 or absent(kube_deployment_status_replicas_available{\n  namespace=\"media\",deployment=\"\

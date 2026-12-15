@@ -1,25 +1,18 @@
-apiVersion: velero.io/v1
-kind: Schedule
+# Never upload disposable caches, downloaded binaries or rendered credentials.
+# Keep opt-out coverage for newly added PVCs.
+apiVersion: v1
+kind: ConfigMap
 metadata:
-  name: services-daily
+  name: persistent-data
   namespace: velero-v2
-spec:
-  paused: false
-  schedule: 30 2 * * *
-  useOwnerReferencesInBackup: false
-  template:
-    storageLocation: default
-    ttl: 720h
-    excludedResources:
-    - secrets
-    includedNamespaces:
-    - backup-qualification
-    - games
-    - home-automation
-    - media
-    - services-databases
-    snapshotVolumes: false
-    defaultVolumesToFsBackup: true
+data:
+  policies.yaml: |
+    version: v1
+    volumePolicies:
+    - conditions:
+        volumeTypes: [emptyDir]
+      action:
+        type: skip
 ---
 apiVersion: velero.io/v1
 kind: Schedule
@@ -43,3 +36,6 @@ spec:
     - services-databases
     snapshotVolumes: false
     defaultVolumesToFsBackup: true
+    resourcePolicy:
+      kind: ConfigMap
+      name: persistent-data

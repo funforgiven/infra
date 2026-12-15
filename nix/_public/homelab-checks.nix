@@ -60,6 +60,7 @@
           {
             nativeBuildInputs = [
               python
+              pkgs.kustomize
               pkgs.prometheus.cli
               pkgs.util-linux
               pkgs.jq

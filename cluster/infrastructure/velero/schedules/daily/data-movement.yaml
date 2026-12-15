@@ -1,6 +1,4 @@
-# Daily CSI snapshots exported to B2 by Velero's data mover. Velero picks the
-# labelled ceph-block-snapshot class; the generic VeleroScheduleBackupStale rule
-# in ../velero/velero.yaml watches every schedule.
+# Export CSI snapshots to R2 through the Velero data mover.
 apiVersion: velero.io/v1
 kind: Schedule
 metadata:
@@ -51,7 +49,7 @@ spec:
     itemOperationTimeout: 4h
 ---
 # Dedicated to Harbor so PostgreSQL and Distribution use the same backup ID.
-# See README.md for the application-level write lock and qualification steps.
+# See ../README.md for the application-level write lock and qualification steps.
 apiVersion: velero.io/v1
 kind: Schedule
 metadata:

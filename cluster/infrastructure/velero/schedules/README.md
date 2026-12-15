@@ -2,9 +2,10 @@
 
 ## Schedules
 
-See [Kopia filesystem backups](schedules.yaml), [CSI data movement](data-movement.yaml)
+See [Kopia filesystem backups](daily/filesystem.yaml), [CSI data movement](daily/data-movement.yaml)
 and [R2 credentials](../controller/README.md). Inspect the `velero-v2` namespace.
-Require a completed backup, expected namespaces and PVCs, completed
+[Extra checkpoints](intraday/kustomization.yaml) use the same templates and expire after 72 hours.
+Keep the [weekly schedule and volume policy](schedules.yaml). Require a completed backup, expected namespaces and PVCs, completed
 PodVolumeBackups or DataUploads, and representative reads. Investigate
 warnings and missing claims even for a completed run.
 
@@ -112,7 +113,7 @@ Concrete cluster qualification receipts (backup/restore/PVC/PV UIDs and Kopia sn
 
 AudioMuse's live PostgreSQL volume is excluded from filesystem backup. Its
 `audiomuse-postgres-backup` CronJob writes a PostgreSQL 15 custom-format dump to the `audiomuse-postgres-dumps` PVC and retains the
-three newest dumps. The volume-snapshot schedule backs up that dump volume even
+nine newest dumps. The volume-snapshot schedule backs up that dump volume even
 when the dump Job has completed. Recover AudioMuse from a
 dump, not from the empty restored live-data PVC.
 

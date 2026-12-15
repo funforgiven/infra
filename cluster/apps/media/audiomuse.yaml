@@ -308,7 +308,7 @@ metadata:
   name: audiomuse-postgres-backup
   namespace: media
 spec:
-  schedule: 45 1 * * *
+  schedule: 45 1,9,17 * * *
   timeZone: ${CLUSTER_TIMEZONE}
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 1800

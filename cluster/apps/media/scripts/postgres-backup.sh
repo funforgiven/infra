@@ -25,7 +25,7 @@ pg_dump \
 mv "$temporary" "$destination"
 find /backups -maxdepth 1 -type f -name 'audiomuse-*.dump' -print \
   | sort -r \
-  | awk 'NR > 3' \
+  | awk 'NR > 9' \
   | while IFS= read -r expired; do
       rm -f -- "$expired"
     done

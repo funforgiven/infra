@@ -1,0 +1,50 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: offsite-coverage
+  namespace: backup-qualification
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+  - name: offsite-coverage
+    rules:
+    # Count distinct schedules, including the zero-attempt counters exported at startup.
+    - alert: VeleroScheduleMissing
+      expr: >-
+        (count(count by (schedule) (velero_backup_attempt_total{namespace="velero-v2",
+        schedule=~"services-weekly|(intraday-)?(services-daily|volume-snapshots|observability-history|harbor-state)"}))
+        or vector(0)) < 9
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: A required R2 backup schedule or the Velero metrics target is missing.
+    # The daily and short-retention schedules alternate. The weekly copy
+    # cannot mask a missed checkpoint in either schedule.
+    - alert: VeleroRecoveryPointStale
+      expr: >-
+        time() - max by (namespace, coverage) (
+          label_replace(velero_backup_last_successful_timestamp{namespace="velero-v2",
+          schedule=~"(intraday-)?(services-daily|volume-snapshots|observability-history|harbor-state)"},
+          "coverage", "$2", "schedule", "(intraday-)?(.+)")
+        ) > 9 * 3600
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: No successful {{ $labels.coverage }} recovery point in nine hours.
+    # InitSchedule resets the last-status gauge on each reconciliation. The
+    # monotonic counters preserve real errors even when that gauge is green.
+    - alert: VeleroBackupErrors
+      expr: >-
+        max by (namespace, schedule) (
+          (increase(velero_backup_failure_total{namespace="velero-v2",schedule!=""}[30m]) > 0)
+          or (increase(velero_backup_validation_failure_total{namespace="velero-v2",schedule!=""}[30m]) > 0)
+          or (increase(velero_backup_partial_failure_total{namespace="velero-v2",schedule!=""}[30m]) > 0)
+        )
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: A scheduled R2 backup failed validation, failed or completed partially.

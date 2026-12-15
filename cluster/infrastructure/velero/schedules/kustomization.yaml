@@ -4,7 +4,9 @@ resources:
 - velero-access/base
 - velero-access/protected
 - schedules.yaml
-- data-movement.yaml
+- daily
+- intraday
+- coverage.yaml
 - harbor-restore-modifiers.yaml
 - restore-qualification.yaml
 - qualification-isolation.yaml
