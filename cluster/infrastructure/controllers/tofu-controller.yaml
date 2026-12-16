@@ -32,11 +32,19 @@ spec:
     remediation:
       retries: 3
   values:
-    allowCrossNamespaceRefs: true
-    watchAllNamespaces: true
+    allowCrossNamespaceRefs: false
+    watchAllNamespaces: false
     awsPackage:
       install: false
     replicaCount: 1
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: tofu-controller
+          matchLabelKeys: [pod-template-hash]
     image:
       repository: ghcr.io/flux-iac/tofu-controller
       tag: v0.17.0@sha256:0bda307fe93e9707d66224be44fbcc0e050c6c4533f449390b9ad81ed2201331
