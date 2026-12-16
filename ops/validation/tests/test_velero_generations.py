@@ -38,10 +38,15 @@ class VeleroGenerations(unittest.TestCase):
         config, = [cm for suffix, cm in values["configMaps"].items()
                    if option.split("=")[1] == release["spec"]["releaseName"] + "-" + suffix]
         data, = config["data"].values()
-        cache = json.loads(data)["cachePVC"]
+        config = json.loads(data)
+        cache = config["cachePVC"]
+        self.assertIs(config["restorePVC"]["ignoreDelayBinding"], True)
         self.assertTrue(0 < cache["residentThresholdInMB"] <= 256)
         classes = {o["metadata"]["name"]: o for o in render("kustomize", INFRA / "rook/storage")
                    if o["kind"] == "StorageClass"}
+        for storage in [*classes.values(), *(o for o in self.objects.values() if o["kind"] == "StorageClass")]:
+            self.assertIn(storage["provisioner"], {"rook-ceph.rbd.csi.ceph.com", "rook-ceph.cephfs.csi.ceph.com"})
+            self.assertFalse(storage.get("allowedTopologies"))
         disk, production = classes[cache["storageClass"]], classes["ceph-block"]
         self.assertEqual(production["reclaimPolicy"], "Retain")
         self.assertEqual(disk["reclaimPolicy"], "Delete")

@@ -35,9 +35,11 @@ ServiceAccount UID or service-account signing key requires a new token even if
 the old Secret can be read. See [recovering individual Kubernetes Secrets](../../../../nix/hosts/cluster/README.md#recovering-individual-kubernetes-secrets).
 
 The [monthly CSI drill](csi-restore.yaml) checks media, automation, Sroster,
-Harbor and history [one namespace at a time](scripts/csi_drill.py). Its inert
-consumer lets the scheduler select a node for Velero's temporary download
-volumes. Keep [isolation](csi-isolation.yaml) in force. The reader jobs have
+Harbor and history [one namespace at a time](scripts/csi_drill.py).
+[Velero](../controller/controller-values.yaml) binds downloads without a consumer
+because RBD is accessible from every node. Revisit `ignoreDelayBinding` before
+adding topology constraints. Keep [isolation](csi-isolation.yaml) in force.
+The [readers](csi-readers.yaml) have
 no production or PV permissions. Keep writable workspaces in bounded memory.
 Disk-backed scratch competes with etcd. The Prometheus reader links immutable
 block files read-only. It accepts an interrupted append only at the newest WAL

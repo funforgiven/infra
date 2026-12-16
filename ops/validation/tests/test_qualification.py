@@ -132,18 +132,23 @@ class Qualification(unittest.TestCase):
                     if kind == 'RoleBinding' and obj['roleRef']['name'] == 'csi-restore-reader'}
         self.assertEqual(bindings, expected)
         self.assertEqual({r for rule in self.objects['ClusterRole', '', 'csi-restore-reader']['rules']
-                          for r in rule['resources']}, {'pods', 'persistentvolumeclaims'})
+                          for r in rule['resources']}, {'pods', 'persistentvolumeclaims', 'podtemplates'})
+        self.assertEqual([rule['verbs'] for rule in self.objects['ClusterRole', '', 'csi-restore-reader']['rules']
+                          if 'podtemplates' in rule['resources']], [['get']])
         for source, (schedule, label, readers) in csi_drill.SUITES.items():
             target = 'drill-' + label
             self.assertIn(source, self.objects['Schedule', 'velero-v2', schedule]['spec']['template']['includedNamespaces'])
             config = self.objects['ConfigMap', target, 'csi-checks']['data']
             for reader in readers:
-                spec = csi_drill.pod(target, 'run', *reader)['spec']
+                spec = self.objects['PodTemplate', target, 'read-' + reader]['template']['spec']
                 process, = spec['containers']
                 volumes = {v['name']: v for v in spec['volumes']}
                 self.assertIn(Path(process['command'][-2]).name, config)
-                if reader[0] in csi_drill.TOOLS:
-                    self.assertRegex(csi_drill.TOOLS[reader[0]], r'@sha256:[a-f0-9]{64}$')
+                self.assertRegex(process['image'], r'@sha256:[a-f0-9]{64}$')
+                if reader in ('loki', 'prometheus', 'alertmanager'):
+                    self.assertRegex(volumes['tools']['image']['reference'], r'@sha256:[a-f0-9]{64}$')
+                self.assertEqual(reader, process['command'][-1])
+                self.assertEqual(set(volumes), {m['name'] for m in process['volumeMounts']})
                 for mount in process['volumeMounts']:
                     volume = volumes[mount['name']]
                     if 'emptyDir' in volume:

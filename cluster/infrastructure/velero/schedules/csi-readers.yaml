@@ -1,0 +1,224 @@
+# One offline reader at a time. Kustomize applies the shared security and resource limits.
+apiVersion: v1
+kind: PodTemplate
+metadata:
+  name: read-media
+  namespace: drill-media
+template:
+  spec:
+    containers:
+    - name: verify
+      command: [python, -I, /checks/offline_catalog.py, media]
+      securityContext: {runAsUser: 1000, runAsGroup: 1000}
+      resources:
+        requests: {memory: 768Mi}
+        limits: {memory: 768Mi}
+      volumeMounts:
+      - {name: beets, mountPath: /beets, readOnly: true}
+      - {name: koito, mountPath: /koito, readOnly: true}
+    volumes:
+    - name: beets
+      persistentVolumeClaim: {claimName: beets-data, readOnly: true}
+    - name: koito
+      persistentVolumeClaim: {claimName: koito-data, readOnly: true}
+    - name: scratch
+      emptyDir: {medium: Memory, sizeLimit: 384Mi}
+---
+apiVersion: v1
+kind: PodTemplate
+metadata:
+  name: read-audio
+  namespace: drill-media
+template:
+  spec:
+    containers:
+    - name: verify
+      image: docker.io/library/postgres:15.19-alpine@sha256:a2c20749c564b4eb73a77bfda626f8a3cde1bbfae020fb97c616a00cdc1a2181
+      command: [sh, /checks/verify-db.sh, audio]
+      securityContext: {runAsUser: 70, runAsGroup: 70}
+      resources:
+        requests: {memory: 2Gi}
+        limits: {memory: 2Gi}
+      volumeMounts:
+      - {name: dumps, mountPath: /dumps, readOnly: true}
+    volumes:
+    - name: dumps
+      persistentVolumeClaim: {claimName: audiomuse-postgres-dumps, readOnly: true}
+    - name: scratch
+      emptyDir: {medium: Memory, sizeLimit: 1Gi}
+---
+apiVersion: v1
+kind: PodTemplate
+metadata:
+  name: read-home
+  namespace: drill-home
+template:
+  spec:
+    containers:
+    - name: verify
+      command: [python, -I, /checks/offline_catalog.py, home]
+      securityContext: {runAsUser: 1000, runAsGroup: 1000}
+      resources:
+        requests: {memory: 2Gi}
+        limits: {memory: 2Gi}
+      volumeMounts:
+      - {name: state, mountPath: /state, readOnly: true}
+      - {name: radio, mountPath: /radio, readOnly: true}
+    volumes:
+    - name: state
+      persistentVolumeClaim: {claimName: automation-state, readOnly: true}
+    - name: radio
+      persistentVolumeClaim: {claimName: thread-state, readOnly: true}
+    - name: scratch
+      emptyDir: {medium: Memory, sizeLimit: 1Gi}
+---
+apiVersion: v1
+kind: PodTemplate
+metadata:
+  name: read-sroster
+  namespace: drill-sroster
+template:
+  spec:
+    containers:
+    - name: verify
+      command: [python, -I, /checks/offline_catalog.py, sroster]
+      securityContext: {runAsUser: 65532, runAsGroup: 65532}
+      resources:
+        requests: {memory: 5Gi}
+        limits: {memory: 5Gi}
+      volumeMounts:
+      - {name: data, mountPath: /data, readOnly: true}
+    volumes:
+    - name: data
+      persistentVolumeClaim: {claimName: sroster-data, readOnly: true}
+    - name: scratch
+      emptyDir: {medium: Memory, sizeLimit: 4Gi}
+---
+apiVersion: v1
+kind: PodTemplate
+metadata:
+  name: read-harbor
+  namespace: drill-harbor
+template:
+  spec:
+    containers:
+    - name: verify
+      image: docker.io/goharbor/harbor-db@sha256:2d53a7f581b9fce06971d2ba10d84a3a76bd92e7f60bb5323a96064963cf236d
+      command: [sh, /checks/verify-db.sh, harbor]
+      securityContext: {runAsUser: 999, runAsGroup: 999}
+      resources:
+        requests: {memory: 3Gi}
+        limits: {memory: 3Gi}
+      volumeMounts:
+      - {name: db, mountPath: /db, readOnly: true}
+      - {name: registry, mountPath: /registry, readOnly: true}
+    volumes:
+    - name: db
+      persistentVolumeClaim: {claimName: harbor-database, readOnly: true}
+    - name: registry
+      persistentVolumeClaim: {claimName: harbor-registry, readOnly: true}
+    - name: scratch
+      emptyDir: {medium: Memory, sizeLimit: 2Gi}
+---
+apiVersion: v1
+kind: PodTemplate
+metadata:
+  name: read-grafana
+  namespace: drill-history
+template:
+  spec:
+    containers:
+    - name: verify
+      command: [python, -I, /checks/offline_catalog.py, grafana]
+      securityContext: {runAsUser: 472, runAsGroup: 472}
+      resources:
+        requests: {memory: 1Gi}
+        limits: {memory: 1Gi}
+      volumeMounts:
+      - {name: data, mountPath: /data, readOnly: true}
+    volumes:
+    - name: data
+      persistentVolumeClaim: {claimName: kube-prometheus-stack-grafana, readOnly: true}
+    - name: scratch
+      emptyDir: {medium: Memory, sizeLimit: 512Mi}
+---
+apiVersion: v1
+kind: PodTemplate
+metadata:
+  name: read-alertmanager
+  namespace: drill-history
+template:
+  spec:
+    containers:
+    - name: verify
+      command: [python, -I, /checks/history.py, alertmanager]
+      securityContext: {runAsUser: 1000, runAsGroup: 1000}
+      resources:
+        requests: {memory: 1Gi}
+        limits: {memory: 1Gi}
+      volumeMounts:
+      - {name: source, mountPath: /source, readOnly: true}
+      - {name: tools, mountPath: /tools, readOnly: true}
+    volumes:
+    - name: source
+      persistentVolumeClaim: {claimName: alertmanager-kube-prometheus-stack-alertmanager-db-alertmanager-kube-prometheus-stack-alertmanager-0, readOnly: true}
+    - name: scratch
+      emptyDir: {medium: Memory, sizeLimit: 512Mi}
+    - name: tools
+      image:
+        reference: quay.io/prometheus/alertmanager@sha256:9e082985f56f4c8c9f724e18f2288c6708f472e56a5286b8863d080434ea065d
+        pullPolicy: IfNotPresent
+---
+apiVersion: v1
+kind: PodTemplate
+metadata:
+  name: read-loki
+  namespace: drill-history
+template:
+  spec:
+    containers:
+    - name: verify
+      command: [python, -I, /checks/history.py, loki]
+      securityContext: {runAsUser: 10001, runAsGroup: 10001}
+      resources:
+        requests: {memory: 6Gi}
+        limits: {memory: 6Gi}
+      volumeMounts:
+      - {name: source, mountPath: /source, readOnly: true}
+      - {name: tools, mountPath: /tools, readOnly: true}
+    volumes:
+    - name: source
+      persistentVolumeClaim: {claimName: storage-loki-0, readOnly: true}
+    - name: scratch
+      emptyDir: {medium: Memory, sizeLimit: 3Gi}
+    - name: tools
+      image:
+        reference: docker.io/grafana/loki@sha256:87f0a067673756a3cede1bcbf0c74875f7df9b09fddb53e399d0c576f756cfcc
+        pullPolicy: IfNotPresent
+---
+apiVersion: v1
+kind: PodTemplate
+metadata:
+  name: read-prometheus
+  namespace: drill-history
+template:
+  spec:
+    containers:
+    - name: verify
+      command: [python, -I, /checks/history.py, prometheus]
+      securityContext: {runAsUser: 1000, runAsGroup: 1000}
+      resources:
+        requests: {memory: 8Gi}
+        limits: {memory: 8Gi}
+      volumeMounts:
+      - {name: source, mountPath: /source, readOnly: true}
+      - {name: tools, mountPath: /tools, readOnly: true}
+    volumes:
+    - name: source
+      persistentVolumeClaim: {claimName: prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0, readOnly: true}
+    - name: scratch
+      emptyDir: {medium: Memory, sizeLimit: 4Gi}
+    - name: tools
+      image:
+        reference: quay.io/prometheus/prometheus@sha256:64f71bb84e03c855948418b0fc5dea53e9543d8e3fc9931598f583805507f05e
+        pullPolicy: IfNotPresent

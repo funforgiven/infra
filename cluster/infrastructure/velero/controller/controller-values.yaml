@@ -38,13 +38,16 @@ resources:
 # The node agent reads this ConfigMap only at startup. Bump both names
 # together on change so the DaemonSet always rolls with the new settings.
 configMaps:
-  restore-cache-v1:
+  restore-volumes-v2:
     data:
       config.json: |-
-        {"cachePVC":{"storageClass":"restore-cache","residentThresholdInMB":256}}
+        {
+          "cachePVC": {"storageClass": "restore-cache", "residentThresholdInMB": 256},
+          "restorePVC": {"ignoreDelayBinding": true}
+        }
 nodeAgent:
   extraArgs:
-  - --node-agent-configmap=velero-v2-restore-cache-v1
+  - --node-agent-configmap=velero-v2-restore-volumes-v2
   resources:
     requests:
       cpu: 100m

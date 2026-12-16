@@ -16,7 +16,19 @@ resources:
 - csi-isolation.yaml
 - csi-access.yaml
 - csi-restore.yaml
+- csi-readers.yaml
 patches:
+- path: csi-reader-defaults.yaml
+  target:
+    kind: PodTemplate
+    namespace: ^drill-.*
+- target:
+    kind: PodTemplate
+    name: ^read-(media|home|sroster|grafana|alertmanager|loki|prometheus)$
+  patch: |-
+    - op: add
+      path: /template/spec/containers/0/image
+      value: docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4
 - path: reader-job.yaml
   target:
     kind: CronJob

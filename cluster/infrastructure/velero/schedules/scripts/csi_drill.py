@@ -4,78 +4,14 @@ import os
 
 from qualify import VELERO, latest_backup, listed, owned, path, release, request, require, wait_for
 
-PYTHON = 'docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4'
-AUDIO = 'docker.io/library/postgres:15.19-alpine@sha256:a2c20749c564b4eb73a77bfda626f8a3cde1bbfae020fb97c616a00cdc1a2181'
-HARBOR = 'docker.io/goharbor/harbor-db@sha256:2d53a7f581b9fce06971d2ba10d84a3a76bd92e7f60bb5323a96064963cf236d'
-TOOLS = {
-    'prometheus': 'quay.io/prometheus/prometheus@sha256:64f71bb84e03c855948418b0fc5dea53e9543d8e3fc9931598f583805507f05e',
-    'loki': 'docker.io/grafana/loki@sha256:87f0a067673756a3cede1bcbf0c74875f7df9b09fddb53e399d0c576f756cfcc',
-    'alertmanager': 'quay.io/prometheus/alertmanager@sha256:9e082985f56f4c8c9f724e18f2288c6708f472e56a5286b8863d080434ea065d',
-}
-# One namespace at a time. Each row is a separate reader so large copies
-# never share scratch space or compete with one another for memory.
+# Read each rendered PodTemplate once before requesting a restore.
 SUITES = {
-    'media': ('volume-snapshots', 'media', [
-        ('media', 1000, '768Mi', '384Mi', {'beets-data': '/beets', 'koito-data': '/koito'}),
-        ('audio', 70, '2Gi', '1Gi', {'audiomuse-postgres-dumps': '/dumps'}),
-    ]),
-    'home-automation': ('volume-snapshots', 'home', [
-        ('home', 1000, '2Gi', '1Gi', {'automation-state': '/state', 'thread-state': '/radio'}),
-    ]),
-    'sroster': ('volume-snapshots', 'sroster', [
-        ('sroster', 65532, '5Gi', '4Gi', {'sroster-data': '/data'}),
-    ]),
-    'harbor': ('harbor-state', 'harbor', [
-        ('harbor', 999, '3Gi', '2Gi', {'harbor-database': '/db', 'harbor-registry': '/registry'}),
-    ]),
-    'services-observability': ('observability-history', 'history', [
-        ('grafana', 472, '1Gi', '512Mi', {'kube-prometheus-stack-grafana': '/data'}),
-        ('alertmanager', 1000, '1Gi', '512Mi', {
-            'alertmanager-kube-prometheus-stack-alertmanager-db-alertmanager-kube-prometheus-stack-alertmanager-0': '/source'}),
-        ('loki', 10001, '6Gi', '3Gi', {'storage-loki-0': '/source'}),
-        ('prometheus', 1000, '8Gi', '4Gi', {
-            'prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0': '/source'}),
-    ]),
+    'media': ('volume-snapshots', 'media', ['media', 'audio']),
+    'home-automation': ('volume-snapshots', 'home', ['home']),
+    'sroster': ('volume-snapshots', 'sroster', ['sroster']),
+    'harbor': ('harbor-state', 'harbor', ['harbor']),
+    'services-observability': ('observability-history', 'history', ['grafana', 'alertmanager', 'loki', 'prometheus']),
 }
-
-
-def pod(ns, run, kind, user, memory, disk, claims):
-    image = {'audio': AUDIO, 'harbor': HARBOR}.get(kind, PYTHON)
-    volumes, mounts = [], []
-
-    def mount(location, read_only=True, **volume):
-        key = 'vol-' + str(len(volumes))
-        volumes.append(dict(volume, name=key))
-        mounts.append({'name': key, 'mountPath': location, 'readOnly': read_only})
-
-    for claim, location in claims.items():
-        mount(location, persistentVolumeClaim={'claimName': claim, 'readOnly': True})
-    if kind == 'consumer':
-        command = ['sleep', '3600']
-    else:
-        mount('/checks', configMap={'name': 'csi-checks'})
-        # Disk-backed emptyDir shares the control-plane filesystem with etcd.
-        mount('/tmp', False, emptyDir={'medium': 'Memory', 'sizeLimit': disk})
-        if kind in TOOLS:
-            mount('/tools', image={'reference': TOOLS[kind], 'pullPolicy': 'IfNotPresent'})
-        command = (['python', '-I', '/checks/' + ('history.py' if kind in TOOLS else 'offline_catalog.py'), kind]
-                   if image == PYTHON else ['sh', '/checks/verify-db.sh', kind])
-    limits = {'cpu': '1', 'memory': memory, 'ephemeral-storage': '64Mi'}
-    return {
-        'apiVersion': 'v1', 'kind': 'Pod',
-        'metadata': {'name': 'read-' + kind, 'namespace': ns, 'labels': {'backup.homelab.internal/run': run}},
-        'spec': {
-            'automountServiceAccountToken': False, 'enableServiceLinks': False, 'restartPolicy': 'Never',
-            'activeDeadlineSeconds': 3600, 'terminationGracePeriodSeconds': 10,
-            'securityContext': {'runAsNonRoot': True, 'seccompProfile': {'type': 'RuntimeDefault'}},
-            'volumes': volumes, 'containers': [{
-                'name': 'verify', 'image': image, 'command': command, 'volumeMounts': mounts,
-                'securityContext': {'runAsUser': user, 'runAsGroup': user, 'allowPrivilegeEscalation': False,
-                                    'readOnlyRootFilesystem': True, 'capabilities': {'drop': ['ALL']}},
-                'resources': {'limits': limits, 'requests': dict(limits, cpu='100m')},
-            }],
-        },
-    }
 
 
 def transfers(resource, selector):
@@ -85,7 +21,8 @@ def transfers(resource, selector):
 
 def snapshots(source, readers, backup):
     uploads = transfers('datauploads', 'velero.io/backup-name=' + backup['metadata']['name'])
-    expected = {claim for *_, mounts in readers for claim in mounts}
+    expected = {v['persistentVolumeClaim']['claimName'] for reader in readers.values()
+                for v in reader['volumes'] if 'persistentVolumeClaim' in v}
     result = {}
     require(len(uploads) == backup['status']['backupItemOperationsCompleted']
             and source in backup['spec']['includedNamespaces'], 'Missing source or data upload')
@@ -124,9 +61,11 @@ def verify_downloads(restore, source, ns, saved):
 
 
 def qualify(source, job):
-    schedule, label, readers = SUITES[source]
+    schedule, label, checks = SUITES[source]
     ns, run = 'drill-' + label, job + '-' + label
     backup = latest_backup(None, schedule)
+    readers = {kind: request('GET', path(ns, 'podtemplates', 'read-' + kind))['template']['spec']
+               for kind in checks}
     saved = snapshots(source, readers, backup)
     pods = path(ns, 'pods', '').rstrip('/')
     claims = path(ns, 'persistentvolumeclaims', '').rstrip('/')
@@ -150,37 +89,32 @@ def qualify(source, job):
                 and not status.get('warnings') and not status.get('errors'), 'CSI restore unsuccessful')
         return status
 
-    def claim_ids(phase):
-        rows = request('GET', claims)['items']
+    def claim_ids(*phases):
         result = {}
-        for obj in rows:
-            claim = obj['metadata']['name']
+        for obj in request('GET', claims)['items']:
+            claim, phase = obj['metadata']['name'], obj['status']['phase']
             uid = owned(obj, restore)
             require(claim in saved and uid != saved[claim][0] and obj['spec']['storageClassName'] == 'drill-csi'
                     and 'velero.io/dynamic-pv-restore' in obj['spec']['selector']['matchLabels']
-                    and obj['status']['phase'] == phase and bool(obj['spec'].get('volumeName')) == (phase == 'Bound'),
-                    'Foreign, pre-bound or incomplete PVC')
+                    and phase in phases and bool(obj['spec'].get('volumeName')) == (phase == 'Bound'),
+                    'Foreign or incomplete PVC')
             result[claim] = uid
         return result
 
-    def pending():
+    # Velero schedules its own mover. A small download may already have bound.
+    def registered():
         progress()
-        return claim_ids('Pending').keys() == saved.keys()
+        return claim_ids('Pending', 'Bound').keys() == saved.keys()
 
-    wait_for(pending, 180)
-    ids = claim_ids('Pending')
+    wait_for(registered, 180)
+    ids = claim_ids('Pending', 'Bound')
     require(ids.keys() == saved.keys(), 'Scratch claims changed')
-    # WaitForFirstConsumer needs a scheduler decision before Velero's own
-    # download PVC can bind. No recovered applications are started.
-    mounts = {claim: '/target/' + str(i) for i, claim in enumerate(ids)}
-    consumer = request('POST', pods, pod(ns, run, 'consumer', 1000, '64Mi', '16Mi', mounts))
     wait_for(lambda: progress().get('phase') == 'Completed', 3300)
     status = progress()
     require(status['progress']['totalItems'] == status['progress']['itemsRestored'] > 0
             and status['restoreItemOperationsCompleted'] == status['restoreItemOperationsAttempted'] == len(saved)
             and ids == claim_ids('Bound'), 'Incomplete or replaced restore')
     verify_downloads(restore, source, ns, saved)
-    release(pods + '/read-consumer', consumer['metadata']['uid'])
 
     def success():
         current = request('GET', location)
@@ -188,12 +122,14 @@ def qualify(source, job):
         require(current['metadata']['uid'] == uid and state.get('phase') != 'Failed', 'Reader failed or replaced')
         return state.get('phase') == 'Succeeded'
 
-    for reader in readers:
-        probe = pod(ns, run, *reader)
-        if reader[0] == 'prometheus':
-            probe['spec']['containers'][0]['args'] = [backup['status']['startTimestamp']]
-        obj = request('POST', pods, probe)
-        location, uid = pods + '/' + obj['metadata']['name'], obj['metadata']['uid']
+    for kind, pod_spec in readers.items():
+        if kind == 'prometheus':
+            pod_spec['containers'][0]['args'] = [backup['status']['startTimestamp']]
+        probe = request('POST', pods, {
+            'apiVersion': 'v1', 'kind': 'Pod', 'spec': pod_spec,
+            'metadata': {'name': 'read-' + kind, 'namespace': ns, 'labels': {'backup.homelab.internal/run': run}},
+        })
+        location, uid = pods + '/' + probe['metadata']['name'], probe['metadata']['uid']
         wait_for(success, 3600)
         release(location, uid)
     require(not request('GET', pods)['items'] and ids == claim_ids('Bound'), 'Unexpected scratch owner')
