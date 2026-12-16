@@ -34,7 +34,12 @@ spec:
       number: 1
       dataDurability: required
       failoverQuorum: true
+    pg_hba:
+    - hostnossl all all all reject
+    - hostnossl replication all all reject
     parameters:
+      ssl_groups: X25519MLKEM768
+      ssl_tls13_ciphers: TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256
       max_connections: '100'
       archive_timeout: 60s
       # Bound the backlog for an offline replica and leave recovery headroom.
