@@ -3,7 +3,6 @@
 Nothing here prints values: failures name only the resource that failed.
 """
 import base64
-import copy
 import hashlib
 import json
 from pathlib import Path
@@ -146,7 +145,7 @@ def apply_postbuild_substitute(document, variables, source=""):
             return sub_str(node)
         return node
 
-    return walk(copy.deepcopy(document))
+    return walk(document)
 
 
 def verify_vendors(root):
@@ -170,26 +169,19 @@ def render(kustomize, path):
 
 def entrypoints(root, kustomize, private_overlay=False):
     """Yield (relative path, documents) for every Kustomize entrypoint."""
-    if not private_overlay:
-        for path in sorted((root / "cluster").rglob("kustomization.yaml")):
-            yield str(path.parent.relative_to(root)), render(kustomize, path.parent)
-        return
-
-    seen = set()
-    targets = [root / "cluster", root / "cluster/recovery"]
-    root_docs = render(kustomize, root / "cluster")
-    for doc in root_docs:
-        if doc.get("kind") == "Kustomization" and doc.get("metadata", {}).get("name") != "flux-system":
-            stage_path = (root / doc["spec"]["path"]).resolve()
-            targets.append(stage_path)
-    for path in sorted((root / "cluster").rglob("kustomization.yaml")):
-        targets.append(path.parent.resolve())
-    for target in targets:
-        resolved = target.resolve()
-        if resolved in seen:
-            continue
-        seen.add(resolved)
-        yield str(resolved.relative_to(root.resolve())), render(kustomize, resolved)
+    root = root.resolve()
+    cluster = root / "cluster"
+    targets = [path.parent.resolve() for path in sorted(cluster.rglob("kustomization.yaml"))]
+    if private_overlay:
+        # Include stages sourced directly from the public pin, in Flux order.
+        documents = render(kustomize, cluster)
+        yield "cluster", documents
+        stages = [(root / doc["spec"]["path"]).resolve() for doc in documents
+                  if doc["kind"] == "Kustomization" and doc["metadata"]["name"] != "flux-system"]
+        targets = [cluster / "recovery", *stages, *targets]
+    for path in dict.fromkeys(targets):
+        if not private_overlay or path != cluster:
+            yield str(path.relative_to(root)), render(kustomize, path)
 
 
 def decrypted_objects(root):

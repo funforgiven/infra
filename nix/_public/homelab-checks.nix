@@ -18,90 +18,57 @@
       python = pkgs.python3.withPackages (ps: [
         ps.ansible
         ps.ansible-core
-        ps.boto3
         ps.jsonpatch
         ps.jsonschema
         ps.pyyaml
         ps.requests
       ]);
-      prepare = ''
-        cp -R ${source}/cluster ./cluster
-        cp -R ${source}/machines ./machines
-        cp -R ${source}/network ./network
-        cp -R ${source}/ops ./ops
-        cp -R ${source}/tofu ./tofu
-        mkdir -p ./nix/hosts
-        cp -R ${source}/nix/hosts/cluster ./nix/hosts/cluster
-        cp -R ${source}/nix/hosts/mail-gcp ./nix/hosts/mail-gcp
-        chmod -R u+w cluster machines network ops tofu nix
-        export ANSIBLE_HOME="$TMPDIR/ansible-home"
-        export ANSIBLE_LOCAL_TEMP="$TMPDIR/ansible-local"
-        export PYTHONPYCACHEPREFIX="$TMPDIR/pycache"
-        mkdir -p "$ANSIBLE_HOME" "$ANSIBLE_LOCAL_TEMP"
-      '';
-      manifests =
-        pkgs.runCommandLocal "homelab-manifests"
-          {
-            nativeBuildInputs = [
-              python
-              pkgs.kubeconform
-              pkgs.kustomize
-            ];
-          }
-          (
-            prepare
-            + ''
-              python ops/validation/validate.py
-              touch "$out"
-            ''
-          );
-      tests =
-        pkgs.runCommandLocal "homelab-python"
-          {
-            nativeBuildInputs = [
-              python
-              pkgs.kustomize
-              pkgs.prometheus.cli
-              pkgs.util-linux
-              pkgs.jq
-              pkgs.curl
-              pkgs.openssl
-            ];
-          }
-          (
-            prepare
-            + ''
-              python -m compileall -q ops network cluster machines nix/hosts/mail-gcp
-              for folder in                 ops/validation                 nix/hosts/mail-gcp                 network                 cluster/apps/valheim                 cluster/apps/home-automation                 cluster/apps/unifi; do
-                python -m unittest discover -s "$folder/tests" -p 'test_*.py'
-              done
-              touch "$out"
-            ''
-          );
-      format = pkgs.runCommandLocal "homelab-tofu-format" { nativeBuildInputs = [ pkgs.opentofu ]; } ''
-        tofu fmt -check -recursive ${source}/tofu
-        touch "$out"
-      '';
-      ansible = pkgs.runCommandLocal "homelab-routeros-syntax" { nativeBuildInputs = [ python ]; } (
-        prepare
-        + ''
-          cd network
-          ansible-inventory --graph >/dev/null
-          ansible-playbook --syntax-check reconcile-routeros.yaml
+      check =
+        name: nativeBuildInputs: test:
+        pkgs.runCommandLocal "homelab-${name}" { inherit nativeBuildInputs; } ''
+          cd ${source}
+          export ANSIBLE_HOME="$TMPDIR/ansible-home"
+          export ANSIBLE_LOCAL_TEMP="$TMPDIR/ansible-local"
+          export PYTHONPYCACHEPREFIX="$TMPDIR/pycache"
+          ${test}
           touch "$out"
-        ''
-      );
-      shell =
-        pkgs.runCommandLocal "homelab-shell"
-          {
-            nativeBuildInputs = [
-              pkgs.findutils
-              pkgs.shellcheck
-            ];
-          }
+        '';
+      manifests = check "manifests" [
+        python
+        pkgs.kubeconform
+        pkgs.kustomize
+      ] "python ops/validation/validate.py";
+      tests =
+        check "python"
+          [
+            python
+            pkgs.kustomize
+            pkgs.prometheus.cli
+            pkgs.util-linux
+            pkgs.jq
+            pkgs.curl
+            pkgs.openssl
+          ]
           ''
-            find ${source}/ops ${source}/network ${source}/tofu ${source}/cluster ${source}/machines -type f -name '*.sh' -print0 | xargs -0 -r shellcheck
-            touch "$out"
+            python -m compileall -q ops network cluster machines nix/hosts/mail-gcp
+            for folder in ops/validation nix/hosts/mail-gcp network cluster/apps/{valheim,home-automation,unifi}; do
+              python -m unittest discover -s "$folder/tests"
+            done
+          '';
+      format = check "tofu-format" [ pkgs.opentofu ] "tofu fmt -check -recursive tofu";
+      ansible = check "routeros-syntax" [ python ] ''
+        cd network
+        ansible-inventory --graph >/dev/null
+        ansible-playbook --syntax-check reconcile-routeros.yaml
+      '';
+      shell =
+        check "shell"
+          [
+            pkgs.findutils
+            pkgs.shellcheck
+          ]
+          ''
+            find ops network tofu cluster machines -type f -name '*.sh' -print0 | xargs -0 -r shellcheck
           '';
     in
     {
@@ -111,28 +78,12 @@
         homelab-tofu-format = format;
         homelab-routeros-syntax = ansible;
         homelab-shell = shell;
-        homelab-configuration = pkgs.linkFarm "homelab-configuration" [
-          {
-            name = "manifests";
-            path = manifests;
-          }
-          {
-            name = "python";
-            path = tests;
-          }
-          {
-            name = "tofu";
-            path = format;
-          }
-          {
-            name = "network";
-            path = ansible;
-          }
-          {
-            name = "shell";
-            path = shell;
-          }
-        ];
+        homelab-configuration = pkgs.linkFarm "homelab-configuration" {
+          inherit manifests shell;
+          python = tests;
+          tofu = format;
+          network = ansible;
+        };
       };
     };
 }

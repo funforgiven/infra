@@ -5,7 +5,7 @@ No cluster or provider calls. Optional Helm rendering uses an existing local
 chart cache. Secret values and schema failure instances are never printed.
 """
 import argparse
-import copy
+from graphlib import TopologicalSorter
 import gzip
 import json
 import re
@@ -25,7 +25,6 @@ from manifests import (
     key,
     load_substitute_vars,
     release_values,
-    render,
     verify_vendors,
 )
 
@@ -58,16 +57,15 @@ def normalize_schema(schema):
 
 
 def write_schema_dir(bundle, directory):
-    definitions = copy.deepcopy(bundle["definitions"])
+    definitions = bundle["definitions"]
     for definition in definitions.values():
         normalize_schema(definition)
     (directory / "_definitions.json").write_text(json.dumps({"definitions": definitions}, separators=(",", ":")))
     for gvk, schema in bundle["schemas"].items():
         api_version, kind = gvk.split(":", 1)
         group, version = api_version.split("/", 1) if "/" in api_version else (api_version, api_version)
-        prepared = copy.deepcopy(schema)
-        normalize_schema(prepared)
-        (directory / f"{group}_{kind.lower()}_{version}.json").write_text(json.dumps(prepared, separators=(",", ":")))
+        normalize_schema(schema)
+        (directory / f"{group}_{kind.lower()}_{version}.json").write_text(json.dumps(schema, separators=(",", ":")))
 
 
 def omit_null_fields(value):
@@ -80,7 +78,7 @@ def omit_null_fields(value):
 
 
 def sanitize_for_schema(document):
-    cleaned = omit_null_fields(copy.deepcopy(document))
+    cleaned = omit_null_fields(document)
     cleaned.pop("sops", None)
     if cleaned.get("kind") == "Secret":
         # SOPS ciphertext is not Kubernetes base64; redact before passing to kubeconform.
@@ -95,25 +93,21 @@ def run_kubeconform(kubeconform, schema_dir, batches):
     """Validate rendered manifest batches with upstream kubeconform -strict."""
     failures = []
     checked = 0
-    if not batches:
-        return checked, failures
     with tempfile.TemporaryDirectory() as docs_tmp:
         docs_dir = Path(docs_tmp)
         file_sources = {}
-        files = []
         for idx, (source, documents) in enumerate(batches):
             if not documents:
                 continue
             target = docs_dir / f"{idx:04d}.yaml"
             target.write_text(yaml.safe_dump_all(documents, sort_keys=False))
             file_sources[str(target)] = source
-            files.append(str(target))
             checked += len(documents)
-        if not files:
+        if not file_sources:
             return checked, failures
         location = str(schema_dir) + "/{{ .Group }}_{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json"
         result = subprocess.run(
-            [kubeconform, "-strict", "-schema-location", location, "-summary", "-output", "json", *files],
+            [kubeconform, "-strict", "-schema-location", location, "-summary", "-output", "json", *file_sources],
             capture_output=True,
             text=True,
         )
@@ -134,6 +128,8 @@ def run_kubeconform(kubeconform, schema_dir, batches):
                 match = SCHEMA_PATH_RE.search(msg)
                 detail = f" field {match.group(1)}" if match else ""
                 failures.append(f"{source}: {identity}{detail} failed kubeconform ({status})")
+        if not failures and (result.returncode or report["summary"]["valid"] != checked):
+            raise ValueError("Incomplete kubeconform validation")
     return checked, failures
 
 
@@ -242,10 +238,9 @@ def validate(root, kustomize, helm_cache=None, decrypt=False, helm="helm", priva
     verify_vendors(root)
     variables = load_substitute_vars(root)
     all_objects = {}
-    entrypoints = []
+    entrypoints = dict(rendered_entrypoints(root, kustomize, private_overlay=private_overlay))
     batches = {}
-    for source, objects in rendered_entrypoints(root, kustomize, private_overlay=private_overlay):
-        entrypoints.append(source)
+    for source, objects in entrypoints.items():
         for document in objects:
             substituted = apply_postbuild_substitute(document, variables, source=source)
             collect_documents(substituted, source, batches)
@@ -266,26 +261,19 @@ def validate(root, kustomize, helm_cache=None, decrypt=False, helm="helm", priva
     with tempfile.TemporaryDirectory() as schema_tmp:
         schema_dir = Path(schema_tmp)
         write_schema_dir(bundle, schema_dir)
-        checked, failures = run_kubeconform(kubeconform, schema_dir, list(batches.items()))
+        checked, failures = run_kubeconform(kubeconform, schema_dir, batches.items())
 
-    waves = [document for document in render(kustomize, root / "cluster") if document["kind"] == "Kustomization" and document["metadata"]["name"] != "flux-system"]
-    graph = {d["metadata"]["name"]: [dep["name"] for dep in d["spec"].get("dependsOn", [])] for d in waves}
-
-    def visit(name, ancestors=()):
-        if name in ancestors:
-            raise ValueError("Flux dependency cycle: " + name)
-        if name not in graph:
-            raise ValueError("Missing Flux dependency: " + name)
-        for dependency in graph[name]:
-            visit(dependency, ancestors + (name,))
-
-    for name in graph:
-        visit(name)
+    waves = [d for d in entrypoints["cluster"] if d["kind"] == "Kustomization" and d["metadata"]["name"] != "flux-system"]
+    graph = {d["metadata"]["name"]: {dep["name"] for dep in d["spec"].get("dependsOn", [])} for d in waves}
+    missing = set().union(*graph.values()) - graph.keys()
+    if missing:
+        raise ValueError("Missing Flux dependencies: " + ", ".join(sorted(missing)))
+    TopologicalSorter(graph).prepare()  # Raises CycleError before accepting any stage.
     for wave in waves:
         path = (root / wave["spec"]["path"]).resolve()
         if not path.is_relative_to(root.resolve()) or not (path / "kustomization.yaml").is_file():
             raise ValueError("Invalid Flux path")
-    require_recovery_hold(waves, render(kustomize, root / "cluster/recovery"))
+    require_recovery_hold(waves, entrypoints["cluster/recovery"])
     require_shared_workload_health(waves)
     storage = {d["metadata"]["name"] for d in all_objects.values() if d["kind"] == "StorageClass"}
 
