@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: internal-coredns
+  namespace: network-services
+data:
+  Corefile: |
+    ops.${CLUSTER_DOMAIN}:53 {
+        errors
+        reload
+        health :8080
+        ready :8181
+        prometheus :9153
+        cache 30
+        hosts /etc/coredns/management.hosts {
+            ttl 60
+            no_reverse
+            fallthrough
+        }
+        file /etc/coredns/ops.zone {
+            reload 30s
+        }
+    }
+    id.${CLUSTER_DOMAIN}:53 {
+        errors
+        cache 30
+        file /etc/coredns/id.zone {
+            reload 30s
+        }
+    }
+    audiomuse.${CLUSTER_DOMAIN}:53 home.${CLUSTER_DOMAIN}:53 music.${CLUSTER_DOMAIN}:53 netbird-api.${CLUSTER_DOMAIN}:53 sroster-publisher.${CLUSTER_DOMAIN}:53 upload.${CLUSTER_DOMAIN}:53 {
+        errors
+        cache 30
+        file /etc/coredns/services.zone {
+            reload 30s
+        }
+    }
+  ops.zone: |
+    $TTL 60
+    @ IN SOA ns1.ops.${CLUSTER_DOMAIN}. hostmaster.ops.${CLUSTER_DOMAIN}. (
+        2026121601 3600 600 86400 60
+    )
+    @ IN NS ns1.ops.${CLUSTER_DOMAIN}.
+    ns1 IN A ${CLUSTER_DNS_VIP}
+    harbor IN A ${CLUSTER_SERVICES_GW_VIP}
+    grafana IN A ${CLUSTER_MGMT_GW_VIP}
+    attic IN A ${CLUSTER_MGMT_GW_VIP}
+    argo IN A ${CLUSTER_MGMT_GW_VIP}
+    zigbee IN A ${CLUSTER_MGMT_GW_VIP}
+  id.zone: |
+    $TTL 60
+    @ IN SOA ns1.ops.${CLUSTER_DOMAIN}. hostmaster.ops.${CLUSTER_DOMAIN}. (
+        2026121601 3600 600 86400 60
+    )
+    @ IN NS ns1.ops.${CLUSTER_DOMAIN}.
+    @ IN A ${CLUSTER_MGMT_GW_VIP}
+  services.zone: |
+    $TTL 60
+    @ IN SOA ns1.ops.${CLUSTER_DOMAIN}. hostmaster.ops.${CLUSTER_DOMAIN}. (
+        2026121601 3600 600 86400 60
+    )
+    @ IN NS ns1.ops.${CLUSTER_DOMAIN}.
+    @ IN A ${CLUSTER_SERVICES_GW_VIP}

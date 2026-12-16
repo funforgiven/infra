@@ -15,6 +15,8 @@ in
       }) homelabHostKeys
     );
 
+    # Keep recovery names available before Kubernetes and its DNS come back.
+    networking.hostFiles = [ config.dendritic.homelab.managementHostsFile ];
     programs.winbox.enable = true;
 
     # Podman for local image builds and tests.

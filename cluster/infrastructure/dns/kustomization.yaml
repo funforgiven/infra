@@ -2,4 +2,11 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
 - base
-- configmap.yaml
+configMapGenerator:
+- name: internal-coredns
+  namespace: network-services
+  behavior: merge
+  files:
+  - management.hosts
+  options:
+    disableNameSuffixHash: true

@@ -44,6 +44,18 @@ spec:
         severity: warning
       annotations:
         summary: Fewer than two private DNS targets are visible to Prometheus.
+    # A process started without reload can serve a stale zone with zero reload failures.
+    - alert: InternalDNSManagementRecordsMissing
+      expr: |-
+        max by (namespace, pod) (
+          (up{service="internal-coredns-metrics"} == 1)
+          unless on (namespace, pod) (coredns_hosts_entries{service="internal-coredns-metrics"} > 0)
+        )
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: Private DNS replica {{ $labels.pod }} has no management hosts loaded.
     - alert: InternalDNSReloadFailed
       expr: max(increase(coredns_reload_failed_total{service="internal-coredns-metrics"}[10m])) > 0
       labels:

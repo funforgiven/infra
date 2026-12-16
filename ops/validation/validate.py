@@ -7,6 +7,7 @@ chart cache. Secret values and schema failure instances are never printed.
 import argparse
 from graphlib import TopologicalSorter
 import gzip
+from ipaddress import IPv4Address
 import json
 import re
 import subprocess
@@ -176,16 +177,22 @@ def require_inventory_copies(inventory, objects):
     values = yaml.safe_load(objects[("ConfigMap", "kube-system", "cilium-values")]["data"]["values.yaml"])
     if values["k8sServiceHost"] != cluster["apiVip"]:
         raise ValueError("Cilium API host differs from the inventory VIP")
-    # Derive internal cloud zone dynamically from cluster.apiName (e.g. cluster-api.mgmt.<zone>)
     api_name = cluster["apiName"]
-    if ".mgmt." not in api_name:
+    suffix = "." + api_name.partition(".")[2]
+    if not suffix.startswith(".mgmt."):
         raise ValueError("Cluster apiName must include .mgmt.<zone>")
-    zone_domain = api_name.split(".mgmt.", 1)[1]
-    zone = objects[("ConfigMap", "network-services", "internal-coredns")]["data"][f"{zone_domain}.zone"]
-    records = {fields[0]: fields[3] for fields in (line.split() for line in zone.splitlines()) if fields[1:3] == ["IN", "A"]}
-    expected = {name + ".mgmt": host["management"] for name, host in hosts.items()}
-    expected[api_name.removesuffix("." + zone_domain)] = cluster["apiVip"]
-    if any(records.get(name) != address for name, address in expected.items()):
+    # The workstation and CoreDNS consume the same file. Never shadow an app or issuer.
+    data = objects[("ConfigMap", "network-services", "internal-coredns")]["data"]
+    records = {}
+    for line in data["management.hosts"].splitlines():
+        address, fqdn = line.split()
+        if (fqdn in records or not fqdn.endswith(suffix) or not IPv4Address(address).is_private
+                or not re.fullmatch(r"[a-z0-9-]+", fqdn.removesuffix(suffix))):
+            raise ValueError("Invalid or duplicate management DNS record")
+        records[fqdn] = address
+    expected = {name + suffix: host["management"] for name, host in hosts.items()}
+    expected[api_name] = cluster["apiVip"]
+    if not expected.items() <= records.items():
         raise ValueError("Internal DNS records differ from the inventory")
     nodes = {d["metadata"]["name"]: d["metadata"].get("annotations", {}).get("network.rook.io/mon-ip") for d in objects.values() if d["kind"] == "Node"}
     if nodes != {name: host["ceph"] for name, host in hosts.items()}:

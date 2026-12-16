@@ -39,6 +39,11 @@ class StorageAlerts(unittest.TestCase):
         dns = '{service="internal-coredns-metrics",pod="a"}'
         tests = [
             scenario({}, ("InternalDNSTargetMissing", "6m", 1)),
+            scenario({"up" + dns: "1x40", "coredns_hosts_entries" + dns: "_x7 4x8 0x8 4x10"},
+                     ("InternalDNSManagementRecordsMissing", "6m", 1),
+                     ("InternalDNSManagementRecordsMissing", "10m", 0),
+                     ("InternalDNSManagementRecordsMissing", "21m", 1),
+                     ("InternalDNSManagementRecordsMissing", "26m", 0)),
             scenario({"up" + dns: "1x30", 'up{service="internal-coredns-metrics",pod="b"}': "_x7 1x23",
                       "coredns_reload_failed_total" + dns: "0x8 1x21"},
                      ("InternalDNSTargetMissing", "5m", 1), ("InternalDNSTargetMissing", "8m", 0),

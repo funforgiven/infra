@@ -1,0 +1,4 @@
+10.0.20.10 node-1.mgmt.ops.example.invalid
+10.0.20.11 node-2.mgmt.ops.example.invalid
+10.0.20.12 node-3.mgmt.ops.example.invalid
+10.0.20.128 cluster-api.mgmt.ops.example.invalid

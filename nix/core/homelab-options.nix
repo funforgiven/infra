@@ -62,6 +62,12 @@
         description = "Default time zone for cluster hosts.";
       };
 
+      managementHostsFile = lib.mkOption {
+        type = lib.types.path;
+        default = ../../cluster/infrastructure/dns/management.hosts;
+        description = "Administrative recovery names shared with internal CoreDNS.";
+      };
+
       clusterInventoryFile = lib.mkOption {
         type = lib.types.path;
         default = ../hosts/cluster/inventory.example.json;

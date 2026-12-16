@@ -45,6 +45,7 @@ metadata:
   namespace: network-services
 spec:
   replicas: 2
+  minReadySeconds: 10
   selector:
     matchLabels:
       app.kubernetes.io/name: internal-coredns
@@ -63,7 +64,11 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       topologySpreadConstraints:
+      # Permit a surge alongside older pods. Keep two hosts even during rollouts.
       - maxSkew: 1
+        minDomains: 2
+        matchLabelKeys: [pod-template-hash]
+        nodeTaintsPolicy: Honor
         topologyKey: kubernetes.io/hostname
         whenUnsatisfiable: DoNotSchedule
         labelSelector:
