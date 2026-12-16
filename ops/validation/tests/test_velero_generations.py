@@ -118,6 +118,7 @@ class VeleroGenerations(unittest.TestCase):
         def healthy(alert, when):
             return {"expr": f'ALERTS{{alertname="{alert}",alertstate="firing"}}', "eval_time": when, "exp_samples": []}
 
+        access = "VeleroBackupLocationUnavailable"
         age = "VeleroRecoveryPointStale"
         missing = "VeleroScheduleMissing"
         failed = "VeleroBackupErrors"
@@ -125,6 +126,13 @@ class VeleroGenerations(unittest.TestCase):
         attempts = [series("attempt_total", name, "0x60") for name in self.schedules]
         drill = '{namespace="backup-qualification",cronjob="csi-restore"}'
         tests = [
+            {"input_series": [
+                {"series": 'velero_backup_location_status_gauge{namespace="velero-v2",backup_location_name="default"}',
+                 "values": "1x2 0x4 1x2 0x11 1x3 stale _x11 1x3"},
+                {"series": 'velero_backup_location_status_gauge{namespace="velero-v2",backup_location_name="other"}',
+                 "values": "1x44"}],
+             "promql_expr_test": [healthy(access, "10m"), firing(access, "21m"), healthy(access, "24m"),
+                                  firing(access, "38m"), healthy(access, "41m")]},
             {"input_series": [{"series": 'services_cronjob_unrecovered_failure' + drill, "values": "1x20 stale"}],
              "promql_expr_test": [healthy("CSIRestoreFailed", "14m"), firing("CSIRestoreFailed", "16m"),
                                   healthy("CSIRestoreFailed", "22m"), firing("CSIRestoreStale", "61m")]},
