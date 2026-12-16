@@ -42,7 +42,20 @@ spec:
         secretKeyRef:
           name: pocket-id-postgres-app
           key: uri
+    extraVolumes:
+    - name: postgres-ca
+      secret:
+        secretName: pocket-id-postgres-ca
+        items:
+        - key: ca.crt
+          path: ca.crt
+    extraVolumeMounts:
+    - name: postgres-ca
+      mountPath: /etc/postgres-ca
+      readOnly: true
     env:
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /etc/postgres-ca/ca.crt
       TRUST_PROXY: ${CLUSTER_POD_CIDR}
       FILE_BACKEND: database
       ANALYTICS_DISABLED: 'true'
