@@ -79,6 +79,19 @@ spec:
     - path:
         type: Exact
         value: /settings/audit-log
+    # Pocket ID redirects fresh authorizations and logout confirmations here.
+    - path:
+        type: Exact
+        value: /interaction
+      method: GET
+    - path:
+        type: Exact
+        value: /interaction/error
+      method: GET
+    - path:
+        type: Exact
+        value: /end-session
+      method: GET
     filters:
     - type: ResponseHeaderModifier
       responseHeaderModifier:
