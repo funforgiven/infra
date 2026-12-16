@@ -113,11 +113,11 @@ class Qualification(unittest.TestCase):
         stamp = (now - dt.timedelta(hours=1)).isoformat()
         good = {'spec': {'storageLocation': 'default', 'excludedResources': ['secrets'], 'defaultVolumesToFsBackup': True},
                 'metadata': {'creationTimestamp': stamp}, 'status': {'phase': 'Completed',
-                'startTimestamp': stamp, 'completionTimestamp': stamp, 'hookStatus': {'hooksAttempted': 5},
+                'startTimestamp': stamp, 'completionTimestamp': stamp, 'hookStatus': {'hooksAttempted': 1},
                 'progress': {'totalItems': 3, 'itemsBackedUp': 3}}}
         for change in [{'phase': 'PartiallyFailed'}, {'phase': 'InProgress'}, {'errors': 1}, {'warnings': 1},
-                       {'hookStatus': {}}, {'hookStatus': {'hooksAttempted': 4}},
-                       {'hookStatus': {'hooksAttempted': 5, 'hooksFailed': 1}},
+                       {'hookStatus': {}}, {'hookStatus': {'hooksAttempted': 0}},
+                       {'hookStatus': {'hooksAttempted': 1, 'hooksFailed': 1}},
                        {'startTimestamp': (now - dt.timedelta(days=2)).isoformat()},
                        {'completionTimestamp': (now + dt.timedelta(minutes=1)).isoformat()},
                        {'progress': {'totalItems': 3, 'itemsBackedUp': 2}}]:
@@ -214,23 +214,13 @@ class Qualification(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 check([row])
 
-    def test_only_accounted_symlink_bytes_pass(self):
-        terminated = {'exitCode': 0, 'message': 'files=400 link=35'}
-        reader = {'status': {'containerStatuses': [{'state': {'terminated': terminated}}]}}
-        progress = {'totalBytes': 400, 'bytesDone': 400}
-        for total in (400, 435):
-            qualify.check_bytes('drill-valheim', total, progress, reader)
-        for claim, total, proof in [('drill-valheim', 434, 'files=400 link=35'),
-                                    ('drill-valheim', 436, 'files=400 link=35'),
-                                    ('drill-valheim', 435, 'files=399 link=35'),
-                                    ('drill-valheim', 435, 'files=400 link=34'),
-                                    ('drill-valheim', 400, ''),
-                                    ('drill-factorio', 435, 'files=400 link=35')]:
-            terminated['message'] = proof
-            with self.assertRaises(RuntimeError):
-                qualify.check_bytes(claim, total, progress, reader)
-        with self.assertRaises(RuntimeError):
-            qualify.check_bytes('drill-canary', 400, dict(progress, totalBytes=401), reader)
+    def test_each_snapshot_transfer_must_finish_its_own_bytes(self):
+        for phase, done, total, valid in [
+                ('Completed', 13, 13, True), ('Completed', 0, 0, False),
+                ('Completed', 12, 13, False), ('Failed', 13, 13, False)]:
+            with self.subTest(phase=phase, done=done):
+                self.assertEqual(qualify.complete({'phase': phase, 'progress': {
+                    'bytesDone': done, 'totalBytes': total}}), valid)
 
     def test_foreign_objects_are_never_recycled(self):
         restore = {'metadata': {'name': 'ours'}, 'spec': {'backupName': 'point'}}

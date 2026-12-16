@@ -27,4 +27,3 @@ configMapGenerator:
       kustomize.toolkit.fluxcd.io/substitute: disabled
   files:
   - scripts/verify-backup.sh
-  - scripts/verify-restore.sh

@@ -103,13 +103,15 @@ class VeleroGenerations(unittest.TestCase):
             return {"series": f'velero_backup_{metric}{{namespace="velero-v2",schedule="{name}"}}',
                     "values": values}
 
-        def firing(alert, when, schedule=None):
+        def firing(alert, when, schedule=None, claim=None):
             labels = 'severity="warning"' if alert == "CSIRecoveryDiskLeftBehind" else 'severity="critical"'
             if alert in ("CSIRestoreStale", "CSIRestoreFailed"):
                 labels += ',namespace="backup-qualification",cronjob="csi-restore"'
             if schedule:
                 key = "coverage" if alert == "VeleroRecoveryPointStale" else "schedule"
                 labels += f',namespace="velero-v2",{key}="{schedule}"'
+            if claim:
+                labels += f',source_namespace="{claim[0]}",persistentvolumeclaim="{claim[1]}"'
             return {"expr": f'ALERTS{{alertname="{alert}",alertstate="firing"}}', "eval_time": when,
                     "exp_samples": [dict(labels=f'ALERTS{{alertname="{alert}",alertstate="firing",{labels}}}', value=1)]}
 
@@ -164,7 +166,7 @@ class VeleroGenerations(unittest.TestCase):
         incomplete = "VeleroBackupIncomplete"
         inventory = "VeleroBackupInventoryMissing"
         source = 'backup_namespace="velero-v2",phase="Completed",location="default",backup_uid="b"'
-        snapshot = source + ',customresource_kind="DataUpload"'
+        snapshot = source + ',customresource_kind="DataUpload",source_namespace="harbor"'
         point = 'kube_customresource_velero_backup_started_timestamp_seconds'
         transfer = 'kube_customresource_velero_snapshot_'
         retired = 'backup_namespace="velero",phase="Completed",location="default",backup_uid="old"'
@@ -177,12 +179,38 @@ class VeleroGenerations(unittest.TestCase):
             "input_series": [
                 {"series": point + '{' + source + ',schedule="harbor-state"}', "values": "1x30"},
             ] + [
-                {"series": transfer + metric + '{' + snapshot + f',transfer="{i}",pvc_uid="{claim}"}}',
+                {"series": f'kube_persistentvolumeclaim_created{{namespace="harbor",persistentvolumeclaim="{claim}"}}',
+                 "values": "2x30" if claim == "added-later" else "1x30"}
+                for claim in ("one", "two", "added-later", "harbor-trivy")
+            ] + [
+                {"series": transfer + metric + '{' + snapshot +
+                 f',transfer="{i}",pvc_uid="{claim}",persistentvolumeclaim="{claim}"}}',
                  "values": "9x18 10x12" if i == 2 and metric == "upload_bytes" else "10x30"}
                 for i, claim in enumerate(["one", "one", "two"]) for metric in ("upload_bytes", "expected_bytes")
             ],
-            "promql_expr_test": [healthy(incomplete, "14m"), firing(incomplete, "16m", "harbor-state"),
+            "promql_expr_test": [healthy(incomplete, "14m"), firing(incomplete, "16m", "harbor-state", ("harbor", "two")),
                                  healthy(incomplete, "20m"), firing(inventory, "16m")]})
+        # A lost CSI selector must not make the missing Sroster transfer invisible.
+        tests.append({
+            "input_series": [
+                {"series": point + '{' + source + ',schedule="volume-snapshots"}', "values": "1x20"},
+                {"series": 'kube_persistentvolumeclaim_created{namespace="sroster",persistentvolumeclaim="sroster-data"}',
+                 "values": "1x20"}],
+            "promql_expr_test": [firing(incomplete, "16m", "volume-snapshots", ("sroster", "sroster-data"))]})
+        # A single missing hook fails even when the volume set is complete.
+        for schedule in ("services-weekly", "intraday-services-daily"):
+            tests.append({
+                "input_series": [
+                    {"series": point + '{' + source + f',schedule="{schedule}"}}', "values": "5x30"},
+                    {"series": 'kube_customresource_velero_backup_hooks_attempted{' + source + f',schedule="{schedule}"}}',
+                     "values": "1x18 2x12"},
+                ] + [
+                    {"series": metric + f'{{namespace="games",pod="game-{i}",uid="{i}"' + extra + '}',
+                     "values": "7x30" if i == 3 and not extra else "1x30"}
+                    for i in (1, 2, 3) for metric, extra in [
+                        ("kube_pod_created", ""), ("kube_pod_annotations", ',annotation_pre_hook_backup_velero_io_on_error="Fail"')]
+                ],
+                "promql_expr_test": [firing(incomplete, "16m", schedule), healthy(incomplete, "20m")]})
         check_rules(groups, tests)
 
 

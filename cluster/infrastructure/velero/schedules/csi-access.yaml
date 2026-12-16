@@ -49,75 +49,25 @@ rules:
   resources: [podtemplates]
   verbs: [get]
 ---
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: csi-restore
-  namespace: drill-media
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: csi-restore-reader
-subjects:
-- kind: ServiceAccount
-  name: csi-restore
-  namespace: backup-qualification
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: csi-restore
-  namespace: drill-sroster
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: csi-restore-reader
-subjects:
-- kind: ServiceAccount
-  name: csi-restore
-  namespace: backup-qualification
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: csi-restore
-  namespace: drill-home
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: csi-restore-reader
-subjects:
-- kind: ServiceAccount
-  name: csi-restore
-  namespace: backup-qualification
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: csi-restore
-  namespace: drill-harbor
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: csi-restore-reader
-subjects:
-- kind: ServiceAccount
-  name: csi-restore
-  namespace: backup-qualification
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: csi-restore
-  namespace: drill-history
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: csi-restore-reader
-subjects:
-- kind: ServiceAccount
-  name: csi-restore
-  namespace: backup-qualification
+# A named binding in each disposable namespace. No cluster-wide grant.
+apiVersion: v1
+kind: List
+items:
+- &reader
+  apiVersion: rbac.authorization.k8s.io/v1
+  kind: RoleBinding
+  metadata: {name: csi-restore, namespace: drill-media}
+  roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: csi-restore-reader}
+  subjects:
+  - {kind: ServiceAccount, name: csi-restore, namespace: backup-qualification}
+- <<: *reader
+  metadata: {name: csi-restore, namespace: drill-sroster}
+- <<: *reader
+  metadata: {name: csi-restore, namespace: drill-home}
+- <<: *reader
+  metadata: {name: csi-restore, namespace: drill-harbor}
+- <<: *reader
+  metadata: {name: csi-restore, namespace: drill-history}
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy

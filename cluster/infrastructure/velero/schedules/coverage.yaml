@@ -9,64 +9,90 @@ spec:
   groups:
   - name: offsite-coverage
     rules:
-    # Count distinct schedules, including the zero-attempt counters exported at startup.
+    # Select live claims, including unmounted ones. A zero with no namespace
+    # keeps the policy visible when inventory disappears. Never count it as data.
+    # AudioMuse uses the dump claim. Koito needs both its file copy and CSI.
+    - record: velero:policy_created_seconds
+      labels: {schedule: services-daily, customresource_kind: PodVolumeBackup}
+      expr: |-
+        (kube_persistentvolumeclaim_created{namespace=~"backup-qualification|games|home-automation|media|services-databases",persistentvolumeclaim!="audiomuse-postgres"}
+          unless on (namespace, persistentvolumeclaim)
+          kube_persistentvolumeclaim_labels{label_backup_homelab_internal_volume_snapshot="true",persistentvolumeclaim!="koito-data"})
+        or (kube_pod_created{namespace=~"backup-qualification|games|home-automation|media|services-databases"}
+          and on (namespace, pod, uid) kube_pod_annotations{annotation_pre_hook_backup_velero_io_on_error="Fail"})
+        or on () vector(0)
+    - record: velero:policy_created_seconds
+      labels: {schedule: volume-snapshots, customresource_kind: DataUpload}
+      expr: |-
+        (kube_persistentvolumeclaim_created{namespace=~"home-automation|media|sroster"}
+          and on (namespace, persistentvolumeclaim) kube_persistentvolumeclaim_labels{label_backup_homelab_internal_volume_snapshot="true"})
+        or kube_persistentvolumeclaim_created{namespace="media",persistentvolumeclaim="koito-data"}
+        or kube_persistentvolumeclaim_created{namespace="sroster",persistentvolumeclaim="sroster-data"}
+        or on () vector(0)
+    - record: velero:policy_created_seconds
+      labels: {schedule: observability-history, customresource_kind: DataUpload}
+      expr: kube_persistentvolumeclaim_created{namespace="services-observability"} or on () vector(0)
+    - record: velero:policy_created_seconds
+      labels: {schedule: harbor-state, customresource_kind: DataUpload}
+      expr: kube_persistentvolumeclaim_created{namespace="harbor",persistentvolumeclaim!~"harbor-redis|harbor-trivy"} or on () vector(0)
+    - record: velero:inventory_created_seconds
+      expr: |-
+        velero:policy_created_seconds
+        or label_replace(velero:policy_created_seconds, "schedule", "intraday-$1", "schedule", "(.+)")
+        or label_replace(velero:policy_created_seconds{schedule="services-daily"}, "schedule", "services-weekly", "schedule", ".+")
     - alert: VeleroScheduleMissing
-      expr: >-
-        (count(count by (schedule) (velero_backup_attempt_total{namespace="velero-v2",
-        schedule=~"services-weekly|(intraday-)?(services-daily|volume-snapshots|observability-history|harbor-state)"}))
-        or vector(0)) < 9
+      expr: group(velero:inventory_created_seconds unless on (schedule) velero_backup_attempt_total{namespace="velero-v2"})
       for: 15m
       labels:
         severity: critical
       annotations:
         summary: A required R2 backup schedule or the Velero metrics target is missing.
-    # A successful Velero status is insufficient if the pod never ran or
-    # its PVC lost a selection label. Compare each schedule's latest result.
     - record: velero:latest_backup_start_seconds
       expr: |-
         topk by (schedule) (1, max by (schedule, backup_uid, location) (
           kube_customresource_velero_backup_started_timestamp_seconds{
-            backup_namespace="velero-v2",phase="Completed",schedule=~"services-weekly|(intraday-)?(services-daily|volume-snapshots|observability-history|harbor-state)"
+            backup_namespace="velero-v2",phase="Completed",schedule!=""
           }
         ))
-    - record: velero:completed_claims
+    - alert: VeleroBackupInventoryMissing
       expr: |-
-        count by (backup_uid, customresource_kind) (
-          count by (backup_uid, customresource_kind, pvc_uid) (
+        group(velero:inventory_created_seconds unless on (schedule) (
+          velero:latest_backup_start_seconds{location="default"} > 0
+          and on (schedule) velero:inventory_created_seconds{persistentvolumeclaim!=""}
+        ))
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: A required R2 schedule lacks a completed backup or its inventory metrics.
+    # A new claim or replacement pod is due only on its first subsequent run.
+    - record: velero:due_item_created_seconds
+      expr: |-
+        label_replace(velero:inventory_created_seconds{namespace!=""}, "source_namespace", "$1", "namespace", "(.+)")
+        <= on (schedule) group_left (backup_uid) velero:latest_backup_start_seconds
+    - alert: VeleroBackupIncomplete
+      expr: |-
+        group by (schedule, source_namespace, persistentvolumeclaim) (
+          velero:due_item_created_seconds{persistentvolumeclaim!=""}
+          unless on (backup_uid, customresource_kind, source_namespace, persistentvolumeclaim) (
             (kube_customresource_velero_filesystem_backup_bytes{backup_namespace="velero-v2",phase="Completed",pvc_uid!="",location="default"}
               == kube_customresource_velero_filesystem_expected_bytes) > 0
             or (kube_customresource_velero_snapshot_upload_bytes{backup_namespace="velero-v2",phase="Completed",pvc_uid!="",location="default"}
               == kube_customresource_velero_snapshot_expected_bytes) > 0
           )
         )
-    - alert: VeleroBackupInventoryMissing
-      expr: (count(velero:latest_backup_start_seconds{location="default"} > 0) or vector(0)) < 9
-      for: 15m
-      labels:
-        severity: critical
-      annotations:
-        summary: A required R2 schedule lacks a completed backup or its inventory metrics.
-    - alert: VeleroBackupIncomplete
-      expr: |-
-        max by (schedule) (
-          (velero:latest_backup_start_seconds{schedule=~"services-weekly|(intraday-)?services-daily"}
-            unless on (backup_uid) (
-              velero:completed_claims{customresource_kind="PodVolumeBackup"} >= 12
-              and on (backup_uid) kube_customresource_velero_backup_hooks_attempted{phase="Completed"} >= 5
-            ))
-          or (velero:latest_backup_start_seconds{schedule=~"(intraday-)?volume-snapshots"}
-            unless on (backup_uid) velero:completed_claims{customresource_kind="DataUpload"} >= 6)
-          or (velero:latest_backup_start_seconds{schedule=~"(intraday-)?observability-history"}
-            unless on (backup_uid) velero:completed_claims{customresource_kind="DataUpload"} >= 4)
-          or (velero:latest_backup_start_seconds{schedule=~"(intraday-)?harbor-state"}
-            unless on (backup_uid) velero:completed_claims{customresource_kind="DataUpload"} >= 2)
+        or group by (schedule) (
+          (count by (schedule, backup_uid) (velero:due_item_created_seconds{persistentvolumeclaim=""})
+            > on (schedule, backup_uid) max by (schedule, backup_uid) (kube_customresource_velero_backup_hooks_attempted))
+          or (velero:latest_backup_start_seconds{schedule=~"services-weekly|(intraday-)?services-daily"}
+            unless on (backup_uid) kube_customresource_velero_backup_hooks_attempted > 0)
         )
       for: 15m
       labels:
         namespace: velero-v2
         severity: critical
       annotations:
-        summary: The latest {{ $labels.schedule }} backup has too few complete volumes or application hooks.
+        summary: '{{ $labels.schedule }} missed {{ if $labels.persistentvolumeclaim }}{{ $labels.source_namespace }}/{{ $labels.persistentvolumeclaim }}{{ else }}application hooks{{ end }}.'
     # The daily and short-retention schedules alternate. The weekly copy
     # cannot mask a missed checkpoint in either schedule.
     - alert: VeleroRecoveryPointStale

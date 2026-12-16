@@ -37,21 +37,16 @@ resourceModifierRules:
   - operation: copy
     from: /spec/containers/0/securityContext
     path: /spec/initContainers/0/securityContext
-  - operation: add
-    path: /metadata/annotations
-    value: '{}'
-  - operation: add
-    path: /metadata/labels
-    value: '{}'
-  - operation: add
-    path: /metadata/ownerReferences
-    value: '[]'
+  - {operation: add, path: /metadata/annotations, value: '{}'}
+  - {operation: add, path: /metadata/labels, value: '{}'}
+  - {operation: add, path: /metadata/ownerReferences, value: '[]'}
 - conditions:
     groupResource: pods
     namespaces: [backup-qualification]
     resourceNameRegex: ^backup-canary-[a-z0-9-]+$
   patches:
-  - operation: add
+  - &busybox
+    operation: add
     path: /spec/containers/0/image
     value: 'docker.io/library/busybox:1.38.0@sha256:dc2d74b28e4cf8984fa52af1f39bc7c3d9c73760b41a74d629f5d11b1ab28616'
   - operation: add
@@ -68,9 +63,7 @@ resourceModifierRules:
     namespaces: [games]
     resourceNameRegex: ^factorio-0$
   patches:
-  - operation: add
-    path: /spec/containers/0/image
-    value: 'docker.io/library/busybox:1.38.0@sha256:dc2d74b28e4cf8984fa52af1f39bc7c3d9c73760b41a74d629f5d11b1ab28616'
+  - *busybox
   - operation: add
     path: /spec/containers/0/command
     value: '["sh", "/checks/verify-saves.sh"]'
@@ -90,7 +83,7 @@ resourceModifierRules:
     value: 'ghcr.io/community-valheim-tools/valheim-server@sha256:138c6f10759e8342309cfefe0b191221a956771ada1ea87157013d62e2befa19'
   - operation: add
     path: /spec/containers/0/command
-    value: '["/bin/bash", "/checks/verify-restore.sh"]'
+    value: '["/bin/bash", "/checks/verify-backup.sh"]'
   - operation: add
     path: /spec/containers/0/env
     value: '[{"name": "WORLD_NAME", "value": "${CLUSTER_BRAND}"}]'
@@ -105,7 +98,8 @@ resourceModifierRules:
     namespaces: [games]
     resourceNameRegex: ^beamng-earth-0$
   patches:
-  - operation: add
+  - &python
+    operation: add
     path: /spec/containers/0/image
     value: 'docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4'
   - operation: add
@@ -122,9 +116,7 @@ resourceModifierRules:
     namespaces: [home-automation]
     resourceNameRegex: ^home-assistant-0$
   patches:
-  - operation: add
-    path: /spec/containers/0/image
-    value: 'docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4'
+  - *python
   - operation: add
     path: /spec/containers/0/command
     value: '["python", "/checks/backup.py", "--verify", "/backups/home-automation.tar.gz"]'
@@ -139,9 +131,7 @@ resourceModifierRules:
     namespaces: [home-automation]
     resourceNameRegex: ^openthread-border-router-0$
   patches:
-  - operation: add
-    path: /spec/containers/0/image
-    value: 'docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4'
+  - *python
   - operation: add
     path: /spec/containers/0/command
     value: '["python", "/checks/thread-recovery.py", "--verify", "/backups/thread-recovery.tar.gz"]'
@@ -156,9 +146,7 @@ resourceModifierRules:
     namespaces: [media]
     resourceNameRegex: ^navidrome-0$
   patches:
-  - operation: add
-    path: /spec/containers/0/image
-    value: 'docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4'
+  - *python
   - operation: add
     path: /spec/containers/0/command
     value: '["python", "/checks/verify_media.py"]'
@@ -182,15 +170,9 @@ resourceModifierRules:
     groupResource: persistentvolumeclaims
     namespaces: [games, backup-qualification, home-automation, media]
   patches:
-  - operation: add
-    path: /metadata/annotations
-    value: '{}'
-  - operation: add
-    path: /metadata/labels
-    value: '{}'
-  - operation: add
-    path: /metadata/ownerReferences
-    value: '[]'
+  - {operation: add, path: /metadata/annotations, value: '{}'}
+  - {operation: add, path: /metadata/labels, value: '{}'}
+  - {operation: add, path: /metadata/ownerReferences, value: '[]'}
   - operation: move
     from: /spec/resources/requests/storage
     path: /capacity
@@ -205,65 +187,49 @@ resourceModifierRules:
     namespaces: [backup-qualification]
     resourceNameRegex: ^backup-canary$
   patches:
-  - operation: add
-    path: /metadata/name
-    value: 'drill-canary'
+  - {operation: add, path: /metadata/name, value: drill-canary}
 - conditions:
     groupResource: persistentvolumeclaims
     namespaces: [games]
     resourceNameRegex: ^data-factorio-0$
   patches:
-  - operation: add
-    path: /metadata/name
-    value: 'drill-factorio'
+  - {operation: add, path: /metadata/name, value: drill-factorio}
 - conditions:
     groupResource: persistentvolumeclaims
     namespaces: [games]
     resourceNameRegex: ^data-valheim-0$
   patches:
-  - operation: add
-    path: /metadata/name
-    value: 'drill-valheim'
+  - {operation: add, path: /metadata/name, value: drill-valheim}
 - conditions:
     groupResource: persistentvolumeclaims
     namespaces: [games]
     resourceNameRegex: ^data-beamng-earth-0$
   patches:
-  - operation: add
-    path: /metadata/name
-    value: 'drill-beamng'
+  - {operation: add, path: /metadata/name, value: drill-beamng}
 - conditions:
     groupResource: persistentvolumeclaims
     namespaces: [home-automation]
     resourceNameRegex: ^automation-backups$
   patches:
-  - operation: add
-    path: /metadata/name
-    value: 'drill-automation'
+  - {operation: add, path: /metadata/name, value: drill-automation}
 - conditions:
     groupResource: persistentvolumeclaims
     namespaces: [home-automation]
     resourceNameRegex: ^thread-backups$
   patches:
-  - operation: add
-    path: /metadata/name
-    value: 'drill-thread'
+  - {operation: add, path: /metadata/name, value: drill-thread}
 - conditions:
     groupResource: persistentvolumeclaims
     namespaces: [media]
     resourceNameRegex: ^navidrome-data$
   patches:
-  - operation: add
-    path: /metadata/name
-    value: 'drill-navidrome'
+  - {operation: add, path: /metadata/name, value: drill-navidrome}
 - conditions:
     groupResource: persistentvolumeclaims
     namespaces: [media]
     resourceNameRegex: ^media-library$
   patches:
-  - operation: add
-    path: /metadata/name
-    value: 'drill-library'
+  - {operation: add, path: /metadata/name, value: drill-library}
   - operation: replace
     path: /spec/storageClassName
     value: 'media-restore'

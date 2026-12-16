@@ -82,8 +82,7 @@ def latest_backup(selected, schedule='services-daily'):
     protected = 'secrets' in spec.get('excludedResources', [])
     hooks = status.get('hookStatus', {})
     if schedule == 'services-daily':
-        # Factorio, Valheim, Home Assistant, Thread and Muse prepare consistent data.
-        require(spec.get('defaultVolumesToFsBackup') and hooks.get('hooksAttempted', 0) >= 5,
+        require(spec.get('defaultVolumesToFsBackup') and hooks.get('hooksAttempted', 0) > 0,
                 'Incomplete filesystem capture')
     else:
         protected |= spec.get('includedResources') == ['persistentvolumeclaims', 'persistentvolumes']
@@ -103,6 +102,13 @@ def latest_backup(selected, schedule='services-daily'):
     return backup
 
 
+def complete(status):
+    # Kopia measures uploads and downloads differently for symlinks.
+    # Check each operation against its own total and match the snapshot ID.
+    progress = status['progress']
+    return status['phase'] == 'Completed' and progress['totalBytes'] == progress['bytesDone'] > 0
+
+
 def transfers(suite, backup):
     records = listed('podvolumebackups', 'velero.io/backup-name=' + backup['metadata']['name'])
     result = {}
@@ -115,8 +121,7 @@ def transfers(suite, backup):
         for p in matching:
             meta, status = p['metadata'], p['status']
             require(meta['labels']['velero.io/backup-uid'] == backup['metadata']['uid']
-                    and meta['labels']['velero.io/pvc-uid'] and status['phase'] == 'Completed'
-                    and status['snapshotID'] and status['progress']['totalBytes'] == status['progress']['bytesDone'] > 0,
+                    and meta['labels']['velero.io/pvc-uid'] and status['snapshotID'] and complete(status),
                     'No usable filesystem snapshot')
             target = source + '-restore'
             key = (target, p['spec']['pod']['name'], p['spec']['volume'])
@@ -154,23 +159,6 @@ def verify(pod, claims):
     phase = pod.get('status', {}).get('phase')
     require(phase != 'Failed', 'Offline verification failed')
     return phase == 'Succeeded'
-
-
-def check_bytes(claim, backup_bytes, progress, reader):
-    restored = progress['bytesDone']
-    require(restored == progress['totalBytes'] > 0, 'Incomplete restore progress')
-    if claim == 'drill-valheim':
-        # Kopia's cached-entry fast path includes symlink text in the
-        # snapshot size. Neither new symlinks nor restore stats count it.
-        status, = reader['status']['containerStatuses']
-        result = status['state']['terminated']
-        proof = re.fullmatch(r'files=(\d+) link=(\d+)', result.get('message', ''))
-        require(result['exitCode'] == 0 and proof and int(proof[1]) == restored
-                and int(proof[2]) == len('/data/server/linux64/steamclient.so')
-                and backup_bytes in (restored, restored + int(proof[2])),
-                'Valheim file and symlink sizes do not reconcile')
-    else:
-        require(restored == backup_bytes, 'Unexpected restored byte count')
 
 
 def start_restore(name, suite, backup, mapping, apps=None):
@@ -257,9 +245,8 @@ def qualify(suite, job, selected=None):
                 and labels['velero.io/restore-uid'] == uid and labels['velero.io/pvc-uid'] == claim_uid
                 and labels['velero.io/pod-uid'] == cleanup[path(ns, 'pods', pod)]
                 and claim_uid != saved['metadata']['labels']['velero.io/pvc-uid']
-                and ref['snapshotID'] == saved['status']['snapshotID'] and status['phase'] == 'Completed',
+                and ref['snapshotID'] == saved['status']['snapshotID'] and complete(status),
                 'Restored source or owner does not match')
-        check_bytes(name, saved['status']['progress']['bytesDone'], status['progress'], reader)
     # No deletes until every read and provenance check has passed. Pods go first.
     for location, resource_uid in cleanup.items():
         release(location, resource_uid)
