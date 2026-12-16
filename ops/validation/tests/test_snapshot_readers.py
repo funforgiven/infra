@@ -41,6 +41,12 @@ class Readers(unittest.TestCase):
                                  'INSERT INTO child VALUES (123);')
             with self.assertRaises(ValueError):
                 offline_catalog.database(database)
+            with closing(sqlite3.connect(database)) as db:
+                db.executescript('DELETE FROM child;')
+            offline_catalog.database(database)
+            Path(str(database) + '-wal').symlink_to(database.with_name('missing'))
+            with self.assertRaises(ValueError):
+                offline_catalog.database(database)
             link = database.with_name('link')
             link.symlink_to(database)
             with self.assertRaises(ValueError):

@@ -6,6 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'cluster/apps/media/scripts'))
+sys.path.insert(0, str(ROOT / 'cluster/infrastructure/velero/schedules/scripts'))
 from originals import fingerprint
 from verify_media import inspect_media
 

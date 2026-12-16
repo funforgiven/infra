@@ -1,10 +1,8 @@
 """Read an isolated Navidrome snapshot without starting any media services."""
 from pathlib import Path
-import shutil
-import sqlite3
 import sys
-import tempfile
 
+from offline_catalog import database
 from originals import entries, fingerprint
 
 
@@ -31,10 +29,6 @@ def inspect_audio(root, path, size):
 
 
 def inspect_library(db, library):
-    db.execute('PRAGMA trusted_schema=OFF')
-    db.execute('PRAGMA query_only=ON')
-    require(db.execute('PRAGMA integrity_check').fetchall() == [('ok',)])
-    require(db.execute('PRAGMA foreign_key_check').fetchone() is None)
     totals = {}
     for label, sql in {
         'playlists': 'SELECT count(*) FROM playlist JOIN user ON owner_id=user.id',
@@ -60,20 +54,7 @@ def inspect_library(db, library):
 
 
 def inspect_media(data, media):
-    # Preserve the matching WAL. Rebuild the shared-memory index only on
-    # temporary storage, never on the read-only recovered claim.
-    with tempfile.TemporaryDirectory() as work:
-        for filename in ('navidrome.db', 'navidrome.db-wal'):
-            source = data / filename
-            if not source.exists() and filename.endswith('-wal'):
-                continue
-            require(source.is_file() and not source.is_symlink())
-            shutil.copyfile(source, Path(work) / filename)
-        db = sqlite3.connect(Path(work) / 'navidrome.db')
-        try:
-            totals = inspect_library(db, media / 'library')
-        finally:
-            db.close()
+    totals = database(data / 'navidrome.db', inspect=lambda db: inspect_library(db, media / 'library'))
     # Navidrome sees only the library subPath. Verify the entire Beets
     # claim was recovered, including uploads outside that subdirectory.
     for label in ('inbox', 'quarantine'):

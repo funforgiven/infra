@@ -20,12 +20,13 @@ def regular(path):
     return path
 
 
-def database(path, tables=()):
+def database(path, tables=(), *, inspect=None):
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
         copy = Path(tmp) / 'database'
         shutil.copyfile(regular(path), copy)
         for suffix in ('-wal', '-journal'):
             sidecar = path.with_name(path.name + suffix)
+            check(not sidecar.is_symlink())
             if sidecar.exists() and sidecar.stat().st_size:
                 shutil.copyfile(regular(sidecar), str(copy) + suffix)
         with closing(sqlite3.connect(copy)) as db:
@@ -40,10 +41,13 @@ def database(path, tables=()):
                 rows = db.execute('SELECT count(*) FROM ' + table).fetchone()[0]
                 check(rows)
                 print('Verified rows', rows, flush=True)
+            if inspect:
+                return inspect(db)
 
 
 def media():
     database(Path('/beets/library.db'), ('items', 'albums'))
+    database(Path('/koito/koito.db'), ('users', 'tracks', 'listens'))
     records = 0
     for path in Path('/koito/archives').rglob('*.zip'):
         with zipfile.ZipFile(regular(path)) as archive:
