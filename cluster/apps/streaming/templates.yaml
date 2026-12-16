@@ -233,6 +233,13 @@ data:
             "enabled": true,
             "when": "header('x-aiostreams-platform') == 'webos' or header('x-aiostreams-platform') == 'tizen' or includes(userAgent, 'webos') or includes(userAgent, 'web0s') or includes(userAgent, 'tizen')",
             "script": "# Auto-applied on LG webOS and Samsung Tizen TVs\nadd excludedVisualTags \"DV Only\"\nadd excludedAudioTags \"TrueHD\", \"DTS-HD MA\", \"DTS:X\"\nadd excludedQualities \"BluRay REMUX\"\nremove preferredQualities \"WEB-DL\", \"BluRay\", \"WEBRip\"\nprepend preferredQualities \"WEB-DL\", \"BluRay\", \"WEBRip\"\nset preferredAudioTags = [\"DD+\", \"AAC\", \"DD\"]"
+          },
+          {
+            "id": "firefox-safe",
+            "name": "Firefox Safe (AAC / OPUS / FLAC audio)",
+            "enabled": true,
+            "when": "(includes(userAgent, 'firefox') or includes(header('x-aiostreams-device'), 'firefox')) and header('x-aiostreams-client') != 'AIOStreams Desktop'",
+            "script": "# Auto-applied on Firefox (WebGPU lacks texture_external, falls back to native <video>)\nadd excludedVisualTags \"DV Only\"\nadd excludedQualities \"BluRay REMUX\"\nadd excludedAudioTags \"TrueHD\", \"DTS-HD MA\", \"DTS-HD\", \"DTS:X\", \"DTS-ES\", \"DTS\", \"Atmos\", \"DD+\", \"DD\"\nset preferredAudioTags = [\"AAC\", \"OPUS\", \"FLAC\"]\nremove preferredQualities \"WEB-DL\", \"BluRay\", \"WEBRip\"\nprepend preferredQualities \"WEB-DL\", \"BluRay\", \"WEBRip\"\nset sortCriteria.global = [{ \"key\": \"cached\", \"direction\": \"desc\" }, { \"key\": \"audioTag\", \"direction\": \"desc\" }, { \"key\": \"resolution\", \"direction\": \"desc\" }, { \"key\": \"quality\", \"direction\": \"desc\" }, { \"key\": \"visualTag\", \"direction\": \"desc\" }, { \"key\": \"audioChannel\", \"direction\": \"desc\" }, { \"key\": \"encode\", \"direction\": \"desc\" }, { \"key\": \"language\", \"direction\": \"desc\" }, { \"key\": \"size\", \"direction\": \"desc\" }]"
           }
         ]
       }
@@ -463,6 +470,13 @@ data:
             "enabled": true,
             "when": "header('x-aiostreams-platform') == 'webos' or header('x-aiostreams-platform') == 'tizen' or includes(userAgent, 'webos') or includes(userAgent, 'web0s') or includes(userAgent, 'tizen')",
             "script": "# Auto-applied on LG webOS and Samsung Tizen TVs\nadd excludedVisualTags \"DV Only\"\nadd excludedAudioTags \"TrueHD\", \"DTS-HD MA\", \"DTS:X\"\nadd excludedQualities \"BluRay REMUX\"\nremove preferredQualities \"WEB-DL\", \"BluRay\", \"WEBRip\"\nprepend preferredQualities \"WEB-DL\", \"BluRay\", \"WEBRip\"\nset preferredAudioTags = [\"DD+\", \"AAC\", \"DD\"]"
+          },
+          {
+            "id": "firefox-safe",
+            "name": "Firefox Safe (AAC / OPUS / FLAC audio)",
+            "enabled": true,
+            "when": "(includes(userAgent, 'firefox') or includes(header('x-aiostreams-device'), 'firefox')) and header('x-aiostreams-client') != 'AIOStreams Desktop'",
+            "script": "# Auto-applied on Firefox (WebGPU lacks texture_external, falls back to native <video>)\nadd excludedVisualTags \"DV Only\"\nadd excludedQualities \"BluRay REMUX\"\nadd excludedAudioTags \"TrueHD\", \"DTS-HD MA\", \"DTS-HD\", \"DTS:X\", \"DTS-ES\", \"DTS\", \"Atmos\", \"DD+\", \"DD\"\nset preferredAudioTags = [\"AAC\", \"OPUS\", \"FLAC\"]\nremove preferredQualities \"WEB-DL\", \"BluRay\", \"WEBRip\"\nprepend preferredQualities \"WEB-DL\", \"BluRay\", \"WEBRip\"\nset sortCriteria.global = [{ \"key\": \"cached\", \"direction\": \"desc\" }, { \"key\": \"audioTag\", \"direction\": \"desc\" }, { \"key\": \"resolution\", \"direction\": \"desc\" }, { \"key\": \"quality\", \"direction\": \"desc\" }, { \"key\": \"visualTag\", \"direction\": \"desc\" }, { \"key\": \"audioChannel\", \"direction\": \"desc\" }, { \"key\": \"encode\", \"direction\": \"desc\" }, { \"key\": \"language\", \"direction\": \"desc\" }, { \"key\": \"size\", \"direction\": \"desc\" }]"
           }
         ]
       }
