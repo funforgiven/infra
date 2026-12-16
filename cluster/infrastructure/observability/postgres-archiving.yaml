@@ -1,4 +1,4 @@
-# Each production cluster switches active WAL after one minute. Slot limits
+# Archived clusters switch active WAL after one minute. Slot limits
 # only bound replica retention. Failed archiving can still fill PGDATA.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -10,7 +10,14 @@ spec:
   - name: postgres-archiving
     rules:
     - alert: PostgresWALArchiveStale
-      expr: time() - cnpg_pg_stat_archiver_last_archived_time > 3600
+      # CNPG exports pg_stat_archiver even on Comet's rebuildable cache.
+      # Require positive ownership and no archiver. Keep backlog alerts global.
+      expr: |-
+        (time() - cnpg_pg_stat_archiver_last_archived_time > 3600)
+        unless on (namespace, pod) (
+          kube_pod_info{namespace="streaming",created_by_kind="Cluster",created_by_name="comet-postgres"}
+          unless on (namespace, pod) kube_pod_init_container_info{container="plugin-barman-cloud"}
+        )
       for: 15m
       labels:
         severity: warning
