@@ -6,4 +6,28 @@ metadata:
 data:
   CLUSTER_DOMAIN: ${CLUSTER_DOMAIN}
   GITHUB_OWNER: ${GITHUB_OWNER}
-  ATTIC_PUBLIC_KEY: ${ATTIC_PUBLIC_KEY}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argo-nix
+  namespace: argo
+data:
+  nix.conf: |
+    experimental-features = nix-command flakes
+    sandbox = false
+    filter-syscalls = false
+    accept-flake-config = true
+    substituters = https://attic.ops.${CLUSTER_DOMAIN}/homelab https://cache.nixos.org/
+    trusted-public-keys = ${ATTIC_PUBLIC_KEY} cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+    connect-timeout = 5
+    fallback = true
+    # Limit concurrent writes to the disk shared with etcd.
+    max-substitution-jobs = 2
+    max-jobs = 2
+  attic.toml: |
+    default-server = "homelab"
+
+    [servers.homelab]
+    endpoint = "https://attic.ops.${CLUSTER_DOMAIN}/"
+    token-file = "/etc/argo-attic/ATTIC_TOKEN"

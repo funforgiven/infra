@@ -8,6 +8,16 @@ let
   homelab = config.dendritic.homelab;
 in
 {
+  perSystem =
+    { pkgs, ... }:
+    {
+      packages.cluster-systems = pkgs.linkFarm "cluster-systems" (
+        lib.mapAttrs (
+          name: _: config.flake.nixosConfigurations.${name}.config.system.build.toplevel
+        ) (lib.importJSON homelab.clusterInventoryFile).hosts
+      );
+    };
+
   dendritic.homelab.mkClusterDisko =
     {
       hostName,

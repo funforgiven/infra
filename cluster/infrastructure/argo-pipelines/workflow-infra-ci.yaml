@@ -25,6 +25,17 @@ spec:
     secret:
       secretName: argo-attic-push
       defaultMode: 256
+      items:
+      - key: ATTIC_TOKEN
+        path: ATTIC_TOKEN
+  - name: nix-config
+    configMap:
+      name: argo-nix
+      items:
+      - key: nix.conf
+        path: nix.conf
+      - key: attic.toml
+        path: attic/config.toml
   - name: work
     emptyDir: {}
   templates:
@@ -39,65 +50,26 @@ spec:
       args:
       - |
         umask 077
-        mkdir -p /etc/nix /work /tmp/attic-cfg/attic
-
-        cat > /etc/nix/nix.conf <<EOF
-        experimental-features = nix-command flakes
-        sandbox = false
-        filter-syscalls = false
-        accept-flake-config = true
-        substituters = https://attic.ops.${CLUSTER_DOMAIN}/homelab https://cache.nixos.org/
-        trusted-public-keys = ${ATTIC_PUBLIC_KEY} cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-        connect-timeout = 5
-        fallback = true
-        max-jobs = auto
-        EOF
-
-        export GIT_SSH_COMMAND="ssh -i /etc/argo-git/identity -o KexAlgorithms=mlkem768x25519-sha256 -o UserKnownHostsFile=/etc/argo-git/known_hosts -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
-        git clone --depth 20 "git@github.com:${GITHUB_OWNER}/infra-private.git" /work/repo
+        git clone --no-tags --depth 1 --revision="${TARGET_REVISION##*@sha1:}" \
+          "git@github.com:${GITHUB_OWNER}/infra-private.git" /work/repo
         cd /work/repo
-
-        REV="${TARGET_REVISION}"
-        if [[ -n "$REV" && "$REV" != "main" ]]; then
-          SHA="${REV##*@sha1:}"
-          git fetch --depth 1 origin "$SHA" || true
-          git checkout "$SHA"
-        fi
         echo "Running infra-ci at $(git rev-parse HEAD)"
-
-        echo "=== 1/3: Running homelab-configuration check ==="
-        nix build .#checks.x86_64-linux.homelab-configuration --no-link --accept-flake-config
-
-        echo "=== 2/3: Building cluster NixOS host closures ==="
-        HOSTS=$(nix eval --raw --impure --expr 'builtins.concatStringsSep " " (builtins.attrNames (builtins.fromJSON (builtins.readFile ./nix/hosts/cluster/inventory.json)).hosts)')
-        TARGETS=()
-        for h in $HOSTS; do
-          TARGETS+=(".#nixosConfigurations.${h}.config.system.build.toplevel")
-        done
-        echo "Building closures for hosts: $HOSTS"
-        nix build "${TARGETS[@]}" --no-link --print-out-paths --accept-flake-config > /tmp/closures.txt
-        cat /tmp/closures.txt
-
-        echo "=== 3/3: Pushing closures to Attic binary cache ==="
-        ATTIC_SERVER=$(tr -d '\r\n' < /etc/argo-attic/ATTIC_SERVER)
-        ATTIC_CACHE=$(tr -d '\r\n' < /etc/argo-attic/ATTIC_CACHE)
-        {
-          printf 'default-server = "homelab"\n\n[servers.homelab]\n'
-          printf 'endpoint = "%s"\n' "$ATTIC_SERVER"
-          printf 'token = "'
-          tr -d '\r\n' < /etc/argo-attic/ATTIC_TOKEN
-          printf '"\n'
-        } > /tmp/attic-cfg/attic/config.toml
-        chmod 600 /tmp/attic-cfg/attic/config.toml
-        export XDG_CONFIG_HOME=/tmp/attic-cfg
-        mapfile -t CLOSURES < /tmp/closures.txt
-        nix run .#attic-client --accept-flake-config -- push "$ATTIC_CACHE" "${CLOSURES[@]}"
-        rm -rf /tmp/attic-cfg
-        echo "infra-ci completed cleanly"
+        nix build .#checks.x86_64-linux.homelab-configuration --no-link
+        nix build .#cluster-systems --out-link /work/systems
+        nix run .#attic-client -- push homelab /work/systems
       envFrom:
       - configMapRef:
           name: argo-ci-config
       env:
+      - name: GIT_SSH_COMMAND
+        value: >-
+          ssh -i /etc/argo-git/identity -o KexAlgorithms=mlkem768x25519-sha256
+          -o UserKnownHostsFile=/etc/argo-git/known_hosts -o StrictHostKeyChecking=yes
+          -o IdentitiesOnly=yes
+      - name: NIX_CONF_DIR
+        value: /etc/argo-nix
+      - name: XDG_CONFIG_HOME
+        value: /etc/argo-nix
       - name: TARGET_REVISION
         value: '{{workflow.parameters.revision}}'
       resources:
@@ -113,6 +85,9 @@ spec:
         readOnly: true
       - name: attic-push
         mountPath: /etc/argo-attic
+        readOnly: true
+      - name: nix-config
+        mountPath: /etc/argo-nix
         readOnly: true
       - name: work
         mountPath: /work
