@@ -73,6 +73,7 @@ spec:
     - services-observability
     - media
     - sroster
+    - streaming
     - argo
     - flux-system
     - home-automation
