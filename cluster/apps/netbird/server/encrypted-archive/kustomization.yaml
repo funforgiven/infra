@@ -3,10 +3,13 @@ kind: Kustomization
 namespace: netbird
 resources:
 - ../../../../infrastructure/databases/archive-client
+- ../../../../infrastructure/databases/restore-check
 - tls.yaml
 - workload.yaml
 - network-policy.yaml
 - object-store.yaml
+patches:
+- path: restore.yaml
 configMapGenerator:
 - name: netbird-archive-tls-proxy
   namespace: netbird

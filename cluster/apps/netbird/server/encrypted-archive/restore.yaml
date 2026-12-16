@@ -1,0 +1,27 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-restore
+spec:
+  schedule: '42 3 * * *'
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          initContainers:
+          - name: download
+            envFrom:
+            - configMapRef:
+                name: netbird-archive-backend
+            - secretRef:
+                name: netbird-archive-r2-reader
+            - secretRef:
+                name: netbird-archive-crypto-v1
+            env:
+            - name: ARCHIVE_SERVER
+              value: netbird-postgres
+          containers:
+          - name: verify
+            env:
+            - name: PGDATABASE
+              value: netbird

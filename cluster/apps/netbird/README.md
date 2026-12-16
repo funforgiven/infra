@@ -139,7 +139,9 @@ accounts, groups and the disabled default policy before switching the server
 to that database. Never point a restore-test cluster's WAL writer at
 the production archive.
 
-Before using the [historical restore check](scripts/restore_check.py),
-review its archive references. It creates a production backup and forces
-a WAL switch. An isolated read-only drill must instead use a completed
-base backup and matching encrypted archive reader.
+Use the [encrypted generation](server/encrypted-archive/object-store.yaml)
+and its matching read-only R2 key and crypt secrets for current recovery.
+The bootstrap source in [postgres.yaml](server/postgres.yaml) targets an
+older generation. Select the verified archive explicitly before rebuilding.
+The [daily drill](../../infrastructure/databases/restore-check/job.yaml)
+replays to a recent time in memory with no production database access.

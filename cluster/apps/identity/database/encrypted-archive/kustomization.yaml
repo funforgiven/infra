@@ -3,12 +3,15 @@ kind: Kustomization
 namespace: identity
 resources:
 - ../../../../infrastructure/databases/archive-client
+- ../../../../infrastructure/databases/restore-check
 - storage.yaml
 - writer-access.yaml
 - reader-access.yaml
 - writer
 - reader
 - object-stores.yaml
+patches:
+- path: restore.yaml
 configMapGenerator:
 - name: zitadel-archive-tls-proxy
   namespace: identity

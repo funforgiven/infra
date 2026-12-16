@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-restore
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          initContainers:
+          - name: download
+            envFrom:
+            - configMapRef:
+                name: zitadel-archive-backend
+            - secretRef:
+                name: zitadel-archive-r2-reader
+            - secretRef:
+                name: zitadel-archive-crypto-v2
+            env:
+            - name: ARCHIVE_SERVER
+              value: pocket-id-postgres
+          containers:
+          - name: verify
+            env:
+            - name: PGDATABASE
+              value: pocketid

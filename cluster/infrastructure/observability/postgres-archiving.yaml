@@ -53,6 +53,28 @@ spec:
         severity: critical
       annotations:
         summary: Daily Barman base backup missing, failed or stale in {{ $labels.namespace }}.
+    - alert: PostgresRestoreFailed
+      expr: services_cronjob_unrecovered_failure{namespace=~"identity|netbird",cronjob="postgres-restore"}
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: PostgreSQL restore verification failed in {{ $labels.namespace }}.
+        description: Check the read-only download, base, WAL replay and application checks. Preserve the last verified archive.
+    - alert: PostgresRestoreStale
+      expr: |-
+        time() - (
+          max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{namespace=~"identity|netbird",cronjob="postgres-restore"})
+          or max by (namespace, cronjob) (kube_cronjob_created{namespace=~"identity|netbird",cronjob="postgres-restore"})
+        ) > 25 * 3600
+        or absent(kube_cronjob_created{namespace="identity",cronjob="postgres-restore"})
+        or absent(kube_cronjob_created{namespace="netbird",cronjob="postgres-restore"})
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: PostgreSQL recovery drill missing or overdue in {{ $labels.namespace }}.
+        description: Check the daily job and its last successful completion. A base backup alone does not prove recovery.
     - alert: PostgresVolumeSpaceLow
       expr: |-
         min by (namespace, persistentvolumeclaim) (

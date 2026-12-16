@@ -10,8 +10,9 @@ Keep the original rclone password and salt for every retained generation.
    R2 reader from the private SOPS overlay. Check the reader endpoint on the
    selected node. The local proxy requires hybrid TLS and a trusted certificate.
 2. Identify a complete base backup and uninterrupted WAL to the target.
-   Verify timeline history and available space. A successful WAL upload
-   alone cannot verify a base backup. Keep checksum calculation at
+   Verify timeline history and available space. Check the latest
+   [daily replay](../../../../infrastructure/databases/restore-check/job.yaml).
+   Keep checksum calculation at
    `when_required` to avoid multipart `MissingContentLength` errors.
    Check the catalog before retrying an interrupted upload.
 3. In the [restore example](recover.yaml.example) set `ARCHIVE_SERVER` to the
