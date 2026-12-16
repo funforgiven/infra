@@ -4,7 +4,7 @@
 
 ## Operator access and internal companions
 
-- Open `https://stream.<domain>/dashboard` over LAN, WireGuard, or NetBird VPN and sign in via Pocket ID (`infra-admin`).
+- Open `https://watch.<domain>/dashboard` over LAN, WireGuard, or NetBird VPN and sign in via Pocket ID (`infra-admin`).
 - Public WAN routes in [routes.yaml](routes.yaml) expose only viewer endpoints and leave `/dashboard`, `/configure`, `/stremio`, and `/api/v1/auth` unrouted.
 - To reach Comet or AIOMetadata setup pages, forward them from `infra-private`:
 

@@ -28,7 +28,7 @@ data:
             reload 30s
         }
     }
-    audiomuse.${CLUSTER_DOMAIN}:53 home.${CLUSTER_DOMAIN}:53 music.${CLUSTER_DOMAIN}:53 netbird-api.${CLUSTER_DOMAIN}:53 sroster-publisher.${CLUSTER_DOMAIN}:53 stream.${CLUSTER_DOMAIN}:53 upload.${CLUSTER_DOMAIN}:53 {
+    audiomuse.${CLUSTER_DOMAIN}:53 home.${CLUSTER_DOMAIN}:53 music.${CLUSTER_DOMAIN}:53 netbird-api.${CLUSTER_DOMAIN}:53 sroster-publisher.${CLUSTER_DOMAIN}:53 upload.${CLUSTER_DOMAIN}:53 watch.${CLUSTER_DOMAIN}:53 {
         errors
         cache 30
         file /etc/coredns/services.zone {
@@ -76,7 +76,7 @@ data:
         cache 30
         forward . ${CLUSTER_DNS_VIP}
     }
-    id.${CLUSTER_DOMAIN}:53 audiomuse.${CLUSTER_DOMAIN}:53 home.${CLUSTER_DOMAIN}:53 music.${CLUSTER_DOMAIN}:53 netbird-api.${CLUSTER_DOMAIN}:53 sroster-publisher.${CLUSTER_DOMAIN}:53 stream.${CLUSTER_DOMAIN}:53 upload.${CLUSTER_DOMAIN}:53 {
+    id.${CLUSTER_DOMAIN}:53 audiomuse.${CLUSTER_DOMAIN}:53 home.${CLUSTER_DOMAIN}:53 music.${CLUSTER_DOMAIN}:53 netbird-api.${CLUSTER_DOMAIN}:53 sroster-publisher.${CLUSTER_DOMAIN}:53 upload.${CLUSTER_DOMAIN}:53 watch.${CLUSTER_DOMAIN}:53 {
         view exact {
             expr len(split(name(), '.')) == len(split('${CLUSTER_DOMAIN}.', '.')) + 1
         }

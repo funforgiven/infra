@@ -80,7 +80,7 @@ spec:
     staticConfig:
       relabelingConfigs:
       - targetLabel: __param_hostname
-        replacement: stream.${CLUSTER_DOMAIN}
+        replacement: watch.${CLUSTER_DOMAIN}
       static:
       - https://${CLUSTER_PUBLIC_GW_VIP}/jellyfin/System/Info/Public
 ---
@@ -100,7 +100,7 @@ spec:
     staticConfig:
       relabelingConfigs:
       - targetLabel: __param_hostname
-        replacement: stream.${CLUSTER_DOMAIN}
+        replacement: watch.${CLUSTER_DOMAIN}
       static:
       - https://${CLUSTER_PUBLIC_GW_VIP}/dashboard
       - https://${CLUSTER_PUBLIC_GW_VIP}/configure

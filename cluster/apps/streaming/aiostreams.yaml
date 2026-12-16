@@ -40,7 +40,7 @@ spec:
         - name: LOG_LEVEL
           value: info
         - name: BASE_URL
-          value: https://stream.${CLUSTER_DOMAIN}
+          value: https://watch.${CLUSTER_DOMAIN}
         - name: TRUSTED_IPS
           value: ${CLUSTER_POD_CIDR}
         - name: DISK_CACHE_DIR

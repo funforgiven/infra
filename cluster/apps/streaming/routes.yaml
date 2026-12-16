@@ -14,7 +14,7 @@ spec:
     namespace: services-network
     sectionName: https-streaming
   hostnames:
-  - stream.${CLUSTER_DOMAIN}
+  - watch.${CLUSTER_DOMAIN}
   rules:
   - matches:
     - path:
@@ -64,7 +64,7 @@ spec:
     namespace: services-network
     sectionName: https
   hostnames:
-  - stream.${CLUSTER_DOMAIN}
+  - watch.${CLUSTER_DOMAIN}
   rules:
   - filters:
     - type: ResponseHeaderModifier
@@ -113,7 +113,7 @@ spec:
     namespace: services-network
     sectionName: https
   hostnames:
-  - stream.${CLUSTER_DOMAIN}
+  - watch.${CLUSTER_DOMAIN}
   rules:
   - filters:
     - type: ResponseHeaderModifier

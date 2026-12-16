@@ -145,7 +145,7 @@ spec:
           matchLabels:
             gateway.homelab.internal/sroster: allowed
   - name: https-streaming
-    hostname: stream.${CLUSTER_DOMAIN}
+    hostname: watch.${CLUSTER_DOMAIN}
     protocol: HTTPS
     port: 443
     tls:
