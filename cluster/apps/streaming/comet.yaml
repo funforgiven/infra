@@ -60,6 +60,12 @@ spec:
           value: live
         - name: SCRAPE_MEDIAFUSION
           value: live
+        - name: MEDIAFUSION_LIVE_SEARCH
+          value: 'False'
+        - name: LIVE_SCRAPE_TIMEOUT
+          value: '4.5'
+        - name: SCRAPE_LOCK_TTL
+          value: '30'
         - name: BACKGROUND_SCRAPER_ENABLED
           value: 'False'
         - name: DOWNLOAD_TORRENT_FILES
