@@ -71,6 +71,20 @@ spec:
               name: streaming-runtime
               key: TMDB_API_KEY
               optional: true
+        - name: ANILIST_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: streaming-runtime
+              key: ANILIST_CLIENT_ID
+              optional: true
+        - name: ANILIST_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: streaming-runtime
+              key: ANILIST_CLIENT_SECRET
+              optional: true
+        - name: ANILIST_REDIRECT_URI
+          value: http://localhost:3232/anilist/callback
         - name: META_COLD_STORE_ENABLED
           value: 'false'
         ports:
