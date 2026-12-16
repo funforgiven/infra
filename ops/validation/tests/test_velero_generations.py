@@ -163,10 +163,15 @@ class VeleroGenerations(unittest.TestCase):
                                      healthy(failed, "36m")]})
         incomplete = "VeleroBackupIncomplete"
         inventory = "VeleroBackupInventoryMissing"
-        source = 'phase="Completed",location="default",backup_uid="b"'
+        source = 'backup_namespace="velero-v2",phase="Completed",location="default",backup_uid="b"'
         snapshot = source + ',customresource_kind="DataUpload"'
         point = 'kube_customresource_velero_backup_started_timestamp_seconds'
         transfer = 'kube_customresource_velero_snapshot_'
+        retired = 'backup_namespace="velero",phase="Completed",location="default",backup_uid="old"'
+        tests.append({
+            "input_series": [{"series": point + '{' + retired + f',schedule="{s}"}}', "values": "1x30"}
+                             for s in self.schedules],
+            "promql_expr_test": [firing(inventory, "16m"), healthy(incomplete, "16m")]})
         # Two transfers for the same PVC must not hide a short second claim.
         tests.append({
             "input_series": [

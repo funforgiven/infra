@@ -77,6 +77,15 @@ spec:
         sha: sha256:85108987d044b18a098126732f98602df408888c0f7d456241f5abefb9744bc1
       metricLabelsAllowlist:
       - cronjobs=[monitoring.homelab.internal/dedicated-job-alerts]
+      # Old Backup and transfer objects share schedule and location names.
+      # Keep the retired namespace out of the active inventory timeseries.
+      prometheus:
+        monitor:
+          http:
+            metricRelabelings:
+            - action: drop
+              sourceLabels: [__name__, backup_namespace]
+              regex: 'kube_customresource_velero_.+;velero'
       # A Completed backup can omit an entire PVC, for example if its pod
       # never started. Count successful transfers with a distinct claim UID.
       rbac:
@@ -92,6 +101,7 @@ spec:
             resources:
             - groupVersionKind: {group: velero.io, version: v1, kind: Backup}
               labelsFromPath:
+                backup_namespace: [metadata, namespace]
                 backup_uid: [metadata, uid]
                 schedule: [metadata, labels, velero.io/schedule-name]
                 phase: [status, phase]
@@ -113,6 +123,7 @@ spec:
                     nilIsZero: true
             - groupVersionKind: {group: velero.io, version: v1, kind: PodVolumeBackup}
               labelsFromPath: &transferLabels
+                backup_namespace: [metadata, namespace]
                 transfer: [metadata, name]
                 backup_uid: [metadata, labels, velero.io/backup-uid]
                 pvc_uid: [metadata, labels, velero.io/pvc-uid]
