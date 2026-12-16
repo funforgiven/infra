@@ -14,8 +14,7 @@ spec:
   path: ./tofu/harbor
   sourceRef:
     kind: GitRepository
-    name: infra-public
-    namespace: flux-system
+    name: tofu-roots
   backendConfig:
     secretSuffix: harbor
     inClusterConfig: true

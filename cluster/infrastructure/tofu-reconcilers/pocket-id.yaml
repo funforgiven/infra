@@ -12,8 +12,7 @@ spec:
   path: ./tofu/pocket-id
   sourceRef:
     kind: GitRepository
-    name: infra-public
-    namespace: flux-system
+    name: tofu-roots
   backendConfig:
     secretSuffix: pocket-id
     inClusterConfig: true
