@@ -95,7 +95,7 @@ locals {
       is_public            = true
       pkce_enabled         = true
       callback_urls        = ["http://localhost:8000", "http://localhost:18000"]
-      logout_callback_urls = []
+      logout_callback_urls = null
       launch_url           = null
       logo_url             = "${local.icon_base}/svg/kubernetes.svg"
       dark_logo_url        = "${local.icon_base}/svg/kubernetes-light.svg"
@@ -203,7 +203,7 @@ locals {
       is_public            = false
       pkce_enabled         = false
       callback_urls        = ["https://netbird.${var.domain}/oauth2/callback"]
-      logout_callback_urls = []
+      logout_callback_urls = null
       launch_url           = null
       logo_url             = "${local.icon_base}/svg/netbird.svg"
       dark_logo_url        = "${local.icon_base}/svg/netbird-light.svg"
