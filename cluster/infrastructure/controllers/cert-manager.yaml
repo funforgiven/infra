@@ -39,11 +39,21 @@ spec:
       enabled: true
       keep: true
     replicaCount: 2
+    topologySpreadConstraints: &spread
+    - maxSkew: 1
+      minDomains: 2
+      nodeTaintsPolicy: Honor
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/instance: cert-manager
+      matchLabelKeys: [app.kubernetes.io/component, pod-template-hash]
     featureGates: MLDSAPrivateKeys=true
     extraArgs:
     - --dns01-recursive-nameservers-only
     - --dns01-recursive-nameservers=1.1.1.1:53,1.0.0.1:53
-    podDisruptionBudget:
+    podDisruptionBudget: &budget
       enabled: true
       minAvailable: 1
     image:
@@ -58,10 +68,11 @@ spec:
         memory: 384Mi
     webhook:
       replicaCount: 2
+      topologySpreadConstraints: *spread
+      extraArgs:
+      - --tls-min-version=VersionTLS13
       featureGates: MLDSAPrivateKeys=true
-      podDisruptionBudget:
-        enabled: true
-        minAvailable: 1
+      podDisruptionBudget: *budget
       image:
         repository: quay.io/jetstack/cert-manager-webhook
         tag: v1.22.0-beta.0
@@ -74,9 +85,8 @@ spec:
           memory: 192Mi
     cainjector:
       replicaCount: 2
-      podDisruptionBudget:
-        enabled: true
-        minAvailable: 1
+      topologySpreadConstraints: *spread
+      podDisruptionBudget: *budget
       image:
         repository: quay.io/jetstack/cert-manager-cainjector
         tag: v1.22.0-beta.0
