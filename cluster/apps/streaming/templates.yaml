@@ -216,6 +216,11 @@ data:
           "precacheFailover": true,
           "includeExternalFailover": true
         },
+        "serviceWrap": {
+          "enabled": true,
+          "presets": ["cmt"],
+          "services": ["torbox"]
+        },
         "proxy": {
           "proxiedAddons": [],
           "proxiedServices": [],
@@ -440,6 +445,11 @@ data:
           "maxAttempts": 3,
           "precacheFailover": true,
           "includeExternalFailover": true
+        },
+        "serviceWrap": {
+          "enabled": true,
+          "presets": ["cmt"],
+          "services": ["torbox"]
         },
         "proxy": {
           "proxiedAddons": [],
