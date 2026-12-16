@@ -64,6 +64,8 @@ spec:
               memory: 128Mi
             limits:
               memory: 512Mi
+      envoyPDB:
+        minAvailable: 1
       envoyService:
         type: LoadBalancer
         externalTrafficPolicy: Local
