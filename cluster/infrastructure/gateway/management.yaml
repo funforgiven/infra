@@ -140,10 +140,7 @@ spec:
     port: 80
     allowedRoutes:
       namespaces:
-        from: Selector
-        selector:
-          matchLabels:
-            gateway.homelab.internal/management: allowed
+        from: Same
   - name: https-id
     hostname: id.${CLUSTER_DOMAIN}
     protocol: HTTPS
