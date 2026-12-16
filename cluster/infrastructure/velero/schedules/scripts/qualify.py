@@ -80,15 +80,20 @@ def latest_backup(selected, schedule='services-daily'):
         backup = max(backups, key=lambda b: b['metadata']['creationTimestamp'])
     spec, status = backup['spec'], backup.get('status', {})
     protected = 'secrets' in spec.get('excludedResources', [])
-    if schedule != 'services-daily':
+    hooks = status.get('hookStatus', {})
+    if schedule == 'services-daily':
+        # Factorio, Valheim, Home Assistant, Thread and Muse prepare consistent data.
+        require(spec.get('defaultVolumesToFsBackup') and hooks.get('hooksAttempted', 0) >= 5,
+                'Incomplete filesystem capture')
+    else:
         protected |= spec.get('includedResources') == ['persistentvolumeclaims', 'persistentvolumes']
-        require(spec['snapshotMoveData'] and not status.get('warnings') and
+        require(spec['snapshotMoveData'] and
                 status['backupItemOperationsAttempted'] == status['backupItemOperationsCompleted'] > 0,
                 'Incomplete snapshot backup')
     require(spec['storageLocation'] == 'default' and protected,
             'Expected a protected backup')
     require(status.get('phase') == 'Completed' and not status.get('errors')
-            and not status.get('hookStatus', {}).get('hooksFailed')
+            and not status.get('warnings') and not hooks.get('hooksFailed')
             and status['progress']['totalItems'] == status['progress']['itemsBackedUp'] > 0,
             'Backup incomplete or failed')
     start = dt.datetime.fromisoformat(status['startTimestamp'])

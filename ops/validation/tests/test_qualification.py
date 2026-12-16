@@ -111,10 +111,13 @@ class Qualification(unittest.TestCase):
     def test_latest_must_be_fresh_and_complete(self):
         now = dt.datetime.now(dt.UTC)
         stamp = (now - dt.timedelta(hours=1)).isoformat()
-        good = {'spec': {'storageLocation': 'default', 'excludedResources': ['secrets']},
+        good = {'spec': {'storageLocation': 'default', 'excludedResources': ['secrets'], 'defaultVolumesToFsBackup': True},
                 'metadata': {'creationTimestamp': stamp}, 'status': {'phase': 'Completed',
-                'startTimestamp': stamp, 'completionTimestamp': stamp, 'progress': {'totalItems': 3, 'itemsBackedUp': 3}}}
-        for change in [{'phase': 'PartiallyFailed'}, {'phase': 'InProgress'}, {'errors': 1}, {'hookStatus': {'hooksFailed': 1}},
+                'startTimestamp': stamp, 'completionTimestamp': stamp, 'hookStatus': {'hooksAttempted': 5},
+                'progress': {'totalItems': 3, 'itemsBackedUp': 3}}}
+        for change in [{'phase': 'PartiallyFailed'}, {'phase': 'InProgress'}, {'errors': 1}, {'warnings': 1},
+                       {'hookStatus': {}}, {'hookStatus': {'hooksAttempted': 4}},
+                       {'hookStatus': {'hooksAttempted': 5, 'hooksFailed': 1}},
                        {'startTimestamp': (now - dt.timedelta(days=2)).isoformat()},
                        {'completionTimestamp': (now + dt.timedelta(minutes=1)).isoformat()},
                        {'progress': {'totalItems': 3, 'itemsBackedUp': 2}}]:
@@ -125,6 +128,10 @@ class Qualification(unittest.TestCase):
                 qualify.latest_backup(None)
         with patch.object(qualify, 'listed', return_value=[good]):
             self.assertEqual(qualify.latest_backup(None), good)
+        for spec in [{'defaultVolumesToFsBackup': False}, {'excludedResources': []}]:
+            bad = dict(good, spec={**good['spec'], **spec})
+            with patch.object(qualify, 'listed', return_value=[bad]), self.assertRaises(RuntimeError):
+                qualify.latest_backup(None)
 
     def test_csi_readers_and_permissions_are_scratch_only(self):
         expected = {'drill-' + label for _, label, _ in csi_drill.SUITES.values()}

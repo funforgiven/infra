@@ -19,20 +19,15 @@ curl --head --tlsv1.3 --curves X25519MLKEM768 https://harbor.ops.example.invalid
 curl --tlsv1.3 --curves X25519 https://harbor.ops.example.invalid/api/v2.0/ping
 ```
 
-## Private projects
+## Projects and credentials
 
-| Project | Repositories | Access |
-| --- | --- | --- |
-| `sroster` | `sroster/api`, `sroster/web` | Managed declaratively by `tofu/harbor` (`tofu-controller`). Pull credentials (`sroster-pull`) flow via ESO to `sroster` and `flux-system`; push credentials (`sroster-push`) flow via ESO to `argo` for in-cluster BuildKit builds. |
-
-The empty default `library` project is private.
-
-## Publish an image
-
-Application images are built and pushed in-cluster by Argo Workflows (`WorkflowTemplate/sroster-build`) using rootless BuildKit and the ESO-synced `argo-harbor-push` Secret. Flux Image Automation scans Harbor and commits digest-pinned image updates back to `infra-private`.
-
-## Rotate project access
-
-Robot accounts are managed by `tofu/harbor` (`Terraform/harbor`) and projected into consumer namespaces via External Secrets Operator (`ClusterSecretStore/tofu-outputs`). Rotating a robot secret in OpenTofu propagates automatically to `sroster`, `flux-system`, and `argo` on the next ESO refresh interval.
+[OpenTofu](../../../tofu/harbor/main.tf) manages the private homelab and
+Sroster projects, their retention policies and separate pull and push robots.
+External Secrets Operator syncs their credentials. Keep the default
+`library` project private. After rotation, check fresh pulls from both
+projects, cross-project denial and the
+[Flux image policies](../argo-pipelines/image-automation.yaml). Argo builds
+publish through BuildKit. Flux writes the selected digests to the deployment
+repo. Preserve the deployed digests when changing retention.
 
 Harbor stores project and grant information in PostgreSQL and stores manifests and image layers in the registry volume. Recover both and reapply the token-signing and runtime secrets from SOPS. [Protected volume recovery](../velero/schedules/README.md#recover-harbor)

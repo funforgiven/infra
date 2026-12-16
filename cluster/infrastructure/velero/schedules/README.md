@@ -81,9 +81,9 @@ certificates can be reissued as a group inside the recovery namespace.
 2. Create a fresh namespace with ingress and egress limited to its own pods and
    DNS. Restore only PVs/PVCs with `includeClusterResources: false`, map `harbor`
    to the fresh namespace, and specify `harbor-restore-modifiers` in `velero-v2`.
-   Start an inert consumer for both waiting claims. Verify two completed
-   DataDownloads and distinct source/target claim UIDs, PV names and Ceph volume
-   handles before removing the consumer. Inspect the **restored PVs' actual
+   With `ignoreDelayBinding` enabled, wait for Velero to bind both claims.
+   Verify two completed DataDownloads and distinct source and target claim
+   UIDs, PV names and Ceph handles. Inspect the **restored PVs' actual
    reclaim policies**. Velero can copy `Retain` from the production PV even
    when the scratch storage class specifies `Delete`. After confirming the
    new claim UID, PV UID, namespace and distinct CSI handle, set only those
@@ -116,7 +116,6 @@ python3 scripts/verify-harbor.py --port 25443 --hostname harbor.ops.example.inva
 
 Harbor describes the read-only capture and Redis handling in its
 [backup and restore procedure](https://goharbor.io/docs/2.15.0/administration/backup-restore/).
-Concrete cluster qualification receipts (backup/restore/PVC/PV UIDs and Kopia snapshot IDs) are kept in `infra-private/docs/velero-recovery-receipts.md`.
 
 AudioMuse's live PostgreSQL volume is excluded from filesystem backup. Its
 `audiomuse-postgres-backup` CronJob writes a PostgreSQL 15 custom-format dump to the `audiomuse-postgres-dumps` PVC and retains the
@@ -160,7 +159,7 @@ checks audio headers, sizes, original batch hashes, quarantine, SQLite
 integrity, playlists and listening history. Keep the restored volumes
 read-only. Never start the importer or a scrobbler in the scratch namespace.
 
-The CSI readers check [catalogs and Koito archives](scripts/offline_catalog.py),
+The CSI readers check [catalogs, Koito listens and archives](scripts/offline_catalog.py),
 [AudioMuse dumps and Harbor blob digests](scripts/verify-db.sh), and
 [monitoring WAL replay and historical queries](scripts/history.py).
 Keep the coordinated automation and Thread archives as the primary recovery

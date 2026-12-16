@@ -42,9 +42,10 @@ spec:
           (increase(velero_backup_failure_total{namespace="velero-v2",schedule!=""}[30m]) > 0)
           or (increase(velero_backup_validation_failure_total{namespace="velero-v2",schedule!=""}[30m]) > 0)
           or (increase(velero_backup_partial_failure_total{namespace="velero-v2",schedule!=""}[30m]) > 0)
+          or (increase(velero_backup_warning_total{namespace="velero-v2",schedule!=""}[30m]) > 0)
         )
       for: 15m
       labels:
         severity: critical
       annotations:
-        summary: A scheduled R2 backup failed validation, failed or completed partially.
+        summary: A scheduled R2 backup failed, was partial or reported warnings.

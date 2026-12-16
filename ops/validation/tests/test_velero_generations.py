@@ -154,10 +154,11 @@ class VeleroGenerations(unittest.TestCase):
              "promql_expr_test": [healthy(missing, "16m"), healthy(age, "9h"),
                                   firing(age, "9h16m", "services-daily"), healthy(age, "9h25m")]},
         ]
-        for kind in ("failure", "partial_failure", "validation_failure"):
+        problems = ("failure", "partial_failure", "validation_failure", "warning")
+        for kind in problems:
             tests.append({
                 "input_series": [series(k + "_total", "harbor-state", "0x4 1x55" if k == kind else "0x60")
-                                 for k in ("failure", "partial_failure", "validation_failure")],
+                                 for k in problems],
                 "promql_expr_test": [healthy(failed, "10m"), firing(failed, "22m", "harbor-state"),
                                      healthy(failed, "36m")]})
         check_rules(groups, tests)
