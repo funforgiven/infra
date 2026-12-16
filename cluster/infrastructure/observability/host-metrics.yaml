@@ -1,0 +1,96 @@
+# Read only CNI inventory. Exporter ports stay closed on management interfaces.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: host-metrics
+  namespace: services-observability
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: host-metrics
+rules:
+- apiGroups: [cilium.io]
+  resources: [ciliumnodes]
+  verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: host-metrics
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: host-metrics
+subjects:
+- kind: ServiceAccount
+  name: host-metrics
+  namespace: services-observability
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: host-metrics
+  namespace: services-observability
+spec:
+  provider:
+    crd:
+      resource:
+        group: cilium.io
+        version: v2
+        kind: CiliumNode
+      server:
+        caProvider:
+          type: ConfigMap
+          name: kube-root-ca.crt
+          key: ca.crt
+      auth:
+        serviceAccount:
+          name: host-metrics
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: host-metrics
+  namespace: services-observability
+spec:
+  refreshInterval: 2m
+  secretStoreRef:
+    kind: SecretStore
+    name: host-metrics
+  dataFrom:
+  - find:
+      name:
+        regexp: .+
+  target:
+    name: host-metrics
+    template:
+      metadata:
+        labels:
+          reconcile.fluxcd.io/watch: Enabled
+      # The exporter subchart exposes relabelings but no scrapeClass.
+      # Reuse its rules on both Rook monitors. Keep instance stable.
+      data:
+        values.yaml: |
+          prometheus-node-exporter:
+            prometheus:
+              monitor:
+                relabelings: &overlay
+                - sourceLabels: [__address__]
+                  targetLabel: instance
+                {{- range $node, $raw := . }}
+                {{- range (mustFromJson $raw).spec.addresses }}
+                {{- if and (eq .type "CiliumInternalIP") (regexMatch "^([0-9]{1,3}[.]){3}[0-9]{1,3}$" .ip) }}
+                - sourceLabels: [__meta_kubernetes_pod_node_name, __address__]
+                  regex: '{{ regexQuoteMeta $node }};[^:]+:([0-9]+)'
+                  replacement: '{{ .ip }}:$1'
+                  targetLabel: __address__
+                {{- end }}
+                {{- end }}
+                {{- end }}
+          prometheus:
+            prometheusSpec:
+              scrapeClasses:
+              - name: host-overlay
+                relabelings: *overlay

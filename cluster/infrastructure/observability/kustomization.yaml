@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
 - persistent-targets.yaml
 - storage-targets.yaml
+- host-metrics.yaml
 - kube-prometheus-stack.yaml
 - blackbox-exporter.yaml
 - loki.yaml

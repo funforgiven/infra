@@ -6,6 +6,7 @@ metadata:
   name: rook-ceph-mgr
   namespace: services-observability
 spec:
+  scrapeClass: host-overlay
   namespaceSelector:
     matchNames: [rook-ceph]
   selector:
@@ -21,6 +22,7 @@ metadata:
   name: rook-ceph-exporter
   namespace: services-observability
 spec:
+  scrapeClass: host-overlay
   namespaceSelector:
     matchNames: [rook-ceph]
   selector:

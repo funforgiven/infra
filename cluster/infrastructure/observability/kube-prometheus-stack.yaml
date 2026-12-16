@@ -49,6 +49,11 @@ spec:
     strategy:
       name: RetryOnFailure
       retryInterval: 1m
+  # Bootstrap monitoring before the first Cilium inventory is available.
+  valuesFrom:
+  - kind: Secret
+    name: host-metrics
+    optional: true
   values:
     defaultRules:
       disabled:
