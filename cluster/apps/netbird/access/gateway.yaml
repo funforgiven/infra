@@ -38,6 +38,18 @@ spec:
     kubernetes:
       envoyDeployment:
         replicas: 2
+        pod:
+          topologySpreadConstraints:
+          - maxSkew: 1
+            minDomains: 2
+            nodeTaintsPolicy: Honor
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: DoNotSchedule
+            labelSelector:
+              matchLabels:
+                gateway.envoyproxy.io/owning-gateway-name: netbird-services
+                gateway.envoyproxy.io/owning-gateway-namespace: services-network
+            matchLabelKeys: [pod-template-hash]
         container:
           resources:
             requests:
