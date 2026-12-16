@@ -140,7 +140,8 @@ to that database. Never point a restore-test cluster's WAL writer at
 the production archive.
 
 Use the [encrypted generation](server/encrypted-archive/object-store.yaml)
-and its matching read-only R2 key and crypt secrets for current recovery.
+and its matching read-only R2 key and crypt secrets. Follow the shared
+[retention procedure](../identity/database/encrypted-archive/README.md#retention-during-outages).
 The bootstrap source in [postgres.yaml](server/postgres.yaml) targets an
 older generation. Select the verified archive explicitly before rebuilding.
 The [daily drill](../../infrastructure/databases/restore-check/job.yaml)

@@ -27,5 +27,15 @@ Keep the original rclone password and salt for every retained generation.
    server name. Retain previous readers and qualify the new archive before
    retiring any recovery path.
 
-Historical ZITADEL seed, handover and restore evidence remains in the Git
-history of this file. Its finite WAL range cannot recover Pocket ID.
+## Retention during outages
+
+For both databases, [Barman keep](https://docs.pgbarman.org/release/3.19.1/user_guide/barman_cloud.html#barman-cloud-backup-keep)
+with `--target full` protects a base and all subsequent WAL from pruning.
+After a successful replay, confirm the backup ID, WAL and keys independently,
+apply the new hold and check `--status` and the read-only copy before releasing
+an older hold. Review before the 30-day window expires to bound storage cost.
+Keep the last verified point through any outage. If WAL is missing on return,
+keep surviving data, take and verify a new base and resume from it. Never
+clear `pg_wal` or acknowledge failed uploads.
+
+The historical ZITADEL archive cannot recover Pocket ID.

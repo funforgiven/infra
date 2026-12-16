@@ -47,6 +47,8 @@ spec:
             - /archive
             - --max-age=2h
             - --max-transfer=672Mi
+            # A new retention marker on an old base is not another recent backup.
+            - --exclude=/base/*/annotations/**
             - --use-server-modtime
             - --fast-list
             - --transfers=4

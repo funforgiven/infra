@@ -68,7 +68,12 @@ spec:
       cpu: '1'
       memory: 1Gi
   postgresql:
+    pg_hba:
+    - hostnossl all all all reject
+    - hostnossl replication all all reject
     parameters:
+      ssl_groups: X25519MLKEM768
+      ssl_tls13_ciphers: TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256
       max_connections: '200'
       max_slot_wal_keep_size: 256MB
   bootstrap:
