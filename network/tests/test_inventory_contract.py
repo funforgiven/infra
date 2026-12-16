@@ -16,7 +16,6 @@ HOST_INVENTORY = (
     else ROOT / "nix/hosts/cluster/inventory.example.json"
 )
 HOST_KEYS = ROOT / "machines/ssh-host-keys.json"
-INTERNAL_DNS = ROOT / "cluster/infrastructure/dns/configmap.yaml"
 PLAYBOOK = ROOT / "network/reconcile-routeros.yaml"
 CLUSTER_BASE = (
     ROOT / "vendor/infra/cluster"
@@ -25,6 +24,23 @@ CLUSTER_BASE = (
 )
 FACTORIO_WORKLOAD = CLUSTER_BASE / "apps/factorio/factorio.yaml"
 ANSIBLE_CONFIG = ROOT / "network/ansible.cfg"
+
+
+def selected_tasks(*arguments: str) -> str:
+    return subprocess.run(
+        [
+            "ansible-playbook",
+            "--list-tasks",
+            "--limit",
+            "core_router",
+            *arguments,
+            "reconcile-routeros.yaml",
+        ],
+        cwd=PLAYBOOK.parent,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
 
 
 class NetworkInventoryContractTests(unittest.TestCase):
@@ -42,12 +58,6 @@ class NetworkInventoryContractTests(unittest.TestCase):
         cls.host_inventory = cls.inventory_doc["hosts"]
         cls.host_keys = (
             json.loads(HOST_KEYS.read_text()) if HOST_KEYS.is_file() else None
-        )
-        cls.internal_dns = "\n".join(
-            value
-            for document in yaml.safe_load_all(INTERNAL_DNS.read_text())
-            if document["kind"] == "ConfigMap"
-            for value in document.get("data", {}).values()
         )
         cls.playbook = PLAYBOOK.read_text()
         factorio_documents = list(yaml.safe_load_all(FACTORIO_WORKLOAD.read_text()))
@@ -108,22 +118,6 @@ class NetworkInventoryContractTests(unittest.TestCase):
             self.assertTrue(set(lan["trunk_ports"]) <= set(membership))
 
     def test_lan_port_tag_preserves_preflight_and_limits_writes(self) -> None:
-        def selected_tasks(*arguments: str) -> str:
-            return subprocess.run(
-                [
-                    "ansible-playbook",
-                    "--list-tasks",
-                    "--limit",
-                    "core_router",
-                    *arguments,
-                    "reconcile-routeros.yaml",
-                ],
-                cwd=PLAYBOOK.parent,
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout
-
         readonly = selected_tasks()
         selected = selected_tasks("--tags", "lan-ports")
         mutation = (
@@ -136,6 +130,19 @@ class NetworkInventoryContractTests(unittest.TestCase):
             selected.index("Read the core router LAN ports and VLANs"),
             selected.index(mutation),
         )
+
+    def test_dns_forwarders_never_prune_and_require_an_explicit_tag(self) -> None:
+        mutation = "Reconcile Git-owned private DNS forwarders"
+        selected = selected_tasks("--tags", "dns-forwards")
+        self.assertNotIn(mutation, selected_tasks())
+        self.assertLess(selected.index("Refuse duplicate or conflicting private DNS forwarders"),
+                        selected.index(mutation))
+        self.assertLess(selected.index(mutation), selected.index("Prove every Git-owned private DNS forwarder"))
+        self.assertNotIn("Reconcile Git-owned WAN port forwards", selected)
+        for play in yaml.safe_load(self.playbook):
+            for task in play.get("tasks", []):
+                for command in task.get("community.routeros.command", {}).get("commands", []):
+                    self.assertNotRegex(command, r"/ip[ /]dns[ /]static[ /]remove\b")
 
     def test_static_leases_and_rules_are_unique(self) -> None:
         leases = self.router["routeros_static_leases"]
@@ -164,22 +171,6 @@ class NetworkInventoryContractTests(unittest.TestCase):
             {host["management"] for host in self.host_inventory.values()},
             {peer["address"] for peer in bgp["peers"]},
         )
-
-        def selected_tasks(*arguments: str) -> str:
-            return subprocess.run(
-                [
-                    "ansible-playbook",
-                    "--list-tasks",
-                    "--limit",
-                    "core_router",
-                    *arguments,
-                    "reconcile-routeros.yaml",
-                ],
-                cwd=PLAYBOOK.parent,
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout
 
         readonly = selected_tasks()
         selected = selected_tasks("--tags", "bgp")

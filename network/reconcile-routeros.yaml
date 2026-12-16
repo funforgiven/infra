@@ -411,6 +411,11 @@
 - name: Reconcile current core router routed services
   hosts: core_router
   gather_facts: false
+  vars:
+    # Trials target a single inventoried name and never join a routine apply.
+    dns_forwarders: >-
+      {{ routeros_dns_trials | default([]) | selectattr('name', 'equalto', dns_trial) | list
+         if dns_trial is defined else routeros_private_dns_forwards }}
   pre_tasks:
     - name: Load the core router controller credential
       ansible.builtin.import_tasks: tasks/load-routeros-login-password.yaml
@@ -426,6 +431,12 @@
           - routeros_management_dhcp.dns_server | length > 0
           - routeros_management_dhcp.lease_time | length > 0
           - routeros_private_dns_forwards | length > 0
+          - >-
+            dns_trial is not defined or
+            (ansible_run_tags | list == ['dns-forwards'] and dns_forwarders | length == 1
+            and not dns_forwarders[0].match_subdomain
+            and dns_trial not in routeros_private_dns_forwards | map(attribute='name')
+            and dns_forwarders[0].comment not in routeros_private_dns_forwards | map(attribute='comment'))
           - >-
             routeros_private_dns_forwards | map(attribute='name') | list |
             unique | length == routeros_private_dns_forwards | length
@@ -519,7 +530,7 @@
           - item.match_subdomain is boolean
           - item.comment | length > 0
         fail_msg: "Invalid private DNS forwarder: {{ item.comment | default('unnamed') }}"
-      loop: "{{ routeros_private_dns_forwards }}"
+      loop: "{{ dns_forwarders }}"
       tags: [always, inventory-contract]
 
     - name: Validate WAN port forwards
@@ -791,12 +802,16 @@
             :error "duplicate Git-owned private DNS forwarder" };
             :if ([:len $named] > 1) do={
             :error "duplicate private DNS name" };
-            :if ([:len $named] = 1) do={
+            :if (([:len $named] = 1) or ([:len $owned] = 1)) do={
             :if ([:len [/ip dns static find where
-            name="{{ item.name }}" and
+            name="{{ item.name }}" and type=FWD and
             comment="{{ item.comment }}"]] != 1) do={
-            :error "private DNS name is owned by another row" } }
-      loop: "{{ routeros_private_dns_forwards }}"
+            :error "private DNS name, type or ownership conflict" } };
+            :put ("__infra_" . "dns_ok__")
+        wait_for:
+          - result[0] contains "__infra_dns_ok__"
+        retries: 1
+      loop: "{{ dns_forwarders }}"
       changed_when: false
       tags: [always]
 
@@ -1360,42 +1375,33 @@
             :local row [/ip dns static find where
             comment="{{ item.comment }}"];
             :if ([:len $row] = 0) do={
+            :if ([:len [/ip dns static find where name="{{ item.name }}"]] != 0) do={
+            :error "private DNS name already exists" };
             /ip dns static add comment="{{ item.comment }}"
             disabled=no forward-to={{ item.forward_to }}
             match-subdomain={{
             item.match_subdomain | ternary('yes', 'no') }}
             name="{{ item.name }}"
             type={{ item.type }} } else={
-            :if ([:len $row] != 1) do={
-            :error "duplicate Git-owned private DNS forwarder" };
+            :if (([:len $row] != 1) or
+            ([:len [/ip dns static find where name="{{ item.name }}" and
+            comment="{{ item.comment }}" and type=FWD]] != 1)) do={
+            :error "private DNS ownership changed" };
             /ip dns static set $row disabled=no
             forward-to={{ item.forward_to }}
             match-subdomain={{
-            item.match_subdomain | ternary('yes', 'no') }}
-            name="{{ item.name }}"
-            type={{ item.type }} }
-      loop: "{{ routeros_private_dns_forwards }}"
+            item.match_subdomain | ternary('yes', 'no') }} };
+            :put ("__infra_" . "dns_ok__")
+        wait_for:
+          - result[0] contains "__infra_dns_ok__"
+        retries: 1
+      loop: "{{ dns_forwarders }}"
       tags:
         - never
         - apply
         - dns-forwards
 
-    - name: Remove retired Git-owned private DNS forwarders
-      community.routeros.command:
-        commands:
-          - >-
-            :foreach row in=[/ip dns static find where
-            comment~"^infra: private .* split DNS$"] do={
-            :local c [/ip dns static get $row comment];
-            :if ({{ routeros_private_dns_forwards | map(attribute='comment') |
-            map('tojson') | map('regex_replace', '^', '$c != ') |
-            join(' and ') }}) do={
-            /ip dns static remove $row } }
-      tags:
-        - never
-        - apply
-        - dns-forwards
-
+    # RouterOS omits the default false value, so "=no" misses exact names.
     - name: Prove every Git-owned private DNS forwarder
       community.routeros.command:
         commands:
@@ -1411,12 +1417,15 @@
             :if ([:len [/ip dns static find where
             comment="{{ item.comment }}" and disabled=no and
             forward-to={{ item.forward_to }} and
-            match-subdomain={{
-            item.match_subdomain | ternary('yes', 'no') }} and
+            {{ item.match_subdomain | ternary('match-subdomain=yes', 'match-subdomain!=yes') }} and
             name="{{ item.name }}" and
             type={{ item.type }}]] != 1) do={
-            :error "private DNS postflight: row does not match Git" }
-      loop: "{{ routeros_private_dns_forwards }}"
+            :error "private DNS postflight: row does not match Git" };
+            :put ("__infra_" . "dns_ok__")
+        wait_for:
+          - result[0] contains "__infra_dns_ok__"
+        retries: 1
+      loop: "{{ dns_forwarders }}"
       changed_when: false
       tags:
         - never

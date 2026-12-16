@@ -23,6 +23,26 @@ and `infra-private/network/inventory/`.
   RouterOS objects automatically; legacy objects are removed only via
   `--tags retire-legacy --extra-vars migration_exports_verified=true`.
 
+## DNS changes
+
+Keep DHCP and both client networks on RouterOS. Use a local rescue console,
+export the current DNS settings and rows, and rehearse restoring them first.
+Check time, trusted CAs, bootstrap after a cold start, parent suffixes and
+regular expressions. Test uncached answers on both client networks before and
+after each step. Revert the single change on any regression.
+
+- Verify private answers and negatives directly. Test one exact inventory name
+  with `--limit core_router --tags dns-forwards -e dns_trial=<fqdn>`. Move a
+  proven entry to the regular list separately. Retire an unused row only by
+  its inspected identity. Never infer removal from an absent inventory entry.
+- For [DoH](https://manual.mikrotik.com/docs/network-management/dns/), pin an
+  independent bootstrap A for `cloudflare-dns.com` at `1.1.1.1`. Test a named,
+  certificate-verified DoH-only forwarder on a disposable exact canary first.
+  Require no dynamic DNS servers. The global target is
+  `/ip dns set servers="" use-doh-server=https://cloudflare-dns.com/dns-query verify-doh-cert=yes`.
+  Keep private FWD targets explicit. Test signed and bogus DNSSEC answers.
+  Cloudflare validates upstream. Public cache misses fail during a DoH outage.
+
 ## Verification
 
 ```sh

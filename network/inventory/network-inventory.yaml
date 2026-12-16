@@ -210,6 +210,28 @@ all:
             forward_to: 10.0.20.129
             match_subdomain: false
             comment: 'infra: private id split DNS'
+          routeros_dns_trials:
+          - <<: &dns_trial
+                type: FWD
+                forward_to: 10.0.20.129
+                match_subdomain: false
+            name: audiomuse.example.invalid
+            comment: 'infra: private audiomuse split DNS'
+          - <<: *dns_trial
+            name: home.example.invalid
+            comment: 'infra: private home split DNS'
+          - <<: *dns_trial
+            name: music.example.invalid
+            comment: 'infra: private music split DNS'
+          - <<: *dns_trial
+            name: netbird-api.example.invalid
+            comment: 'infra: private netbird-api split DNS'
+          - <<: *dns_trial
+            name: sroster-publisher.example.invalid
+            comment: 'infra: private sroster-publisher split DNS'
+          - <<: *dns_trial
+            name: upload.example.invalid
+            comment: 'infra: private upload split DNS'
           routeros_unifi_dns:
             name: unifi
             address: 10.0.40.127
