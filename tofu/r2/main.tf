@@ -103,13 +103,14 @@ variable "token_generations" {
 
 locals {
   buckets = {
-    "tofu-state"      = "${var.bucket_prefix}-tofu-state"
-    "homelab-velero"  = "${var.bucket_prefix}-homelab-velero"
-    "homelab-zitadel" = "${var.bucket_prefix}-homelab-zitadel"
-    "homelab-netbird" = "${var.bucket_prefix}-homelab-netbird"
-    "homelab-etcd"    = "${var.bucket_prefix}-homelab-etcd"
-    "homelab-unifi"   = "${var.bucket_prefix}-homelab-unifi"
-    "mail-backups"    = "${var.bucket_prefix}-mail-backups"
+    "tofu-state"        = "${var.bucket_prefix}-tofu-state"
+    "homelab-velero"    = "${var.bucket_prefix}-homelab-velero"
+    "homelab-zitadel"   = "${var.bucket_prefix}-homelab-zitadel"
+    "homelab-netbird"   = "${var.bucket_prefix}-homelab-netbird"
+    "homelab-streaming" = "${var.bucket_prefix}-homelab-streaming"
+    "homelab-etcd"      = "${var.bucket_prefix}-homelab-etcd"
+    "homelab-unifi"     = "${var.bucket_prefix}-homelab-unifi"
+    "mail-backups"      = "${var.bucket_prefix}-mail-backups"
   }
 
   tokens = {
@@ -140,6 +141,16 @@ locals {
     }
     "homelab-netbird-reader" = {
       bucket = "homelab-netbird"
+      access = "read-only"
+      tier   = "homelab"
+    }
+    "homelab-streaming-writer" = {
+      bucket = "homelab-streaming"
+      access = "read-write"
+      tier   = "homelab"
+    }
+    "homelab-streaming-reader" = {
+      bucket = "homelab-streaming"
       access = "read-only"
       tier   = "homelab"
     }
