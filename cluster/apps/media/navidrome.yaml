@@ -31,6 +31,8 @@ spec:
         app.kubernetes.io/part-of: media
     spec:
       automountServiceAccountToken: false
+      imagePullSecrets:
+      - name: navidrome-registry
       securityContext:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
@@ -261,12 +263,9 @@ spec:
       volumes:
       # Keep package code immutable and separate from writable /data/plugins state.
       - name: plugins
-        projected:
-          sources:
-          - configMap:
-              name: navidrome-audiomuseai
-          - configMap:
-              name: navidrome-nd-lyrics
+        image:
+          reference: harbor.ops.${CLUSTER_DOMAIN}/homelab/navidrome-plugins@sha256:b8fc399f5ce009684109bd142195f152389c34dae2f80386d047c5ff55f94b9a
+          pullPolicy: IfNotPresent
       - name: bootstrap-bin
         emptyDir: {}
       - name: data

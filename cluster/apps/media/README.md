@@ -17,6 +17,11 @@ decoded PCM, missing tags and artwork. Verify that a small test album scans in
 music mount read-only. Check both library and quarantine in an
 [isolated restore](../../infrastructure/velero/schedules/README.md#isolated-media-restore).
 
+For plugin upgrades, update the [recipe](plugins/Dockerfile) first. Argo
+builds it in Harbor. Verify the package and notices, then pin the digest in
+[Navidrome](navidrome.yaml) with the matching [checksums](scripts/plugins.sha256).
+Cached images work offline. Restore Harbor before scheduling on an uncached node.
+
 ## Accounts and scrobbling
 
 Create the first Navidrome administrator through one-time setup. Connect
