@@ -22,9 +22,7 @@ data:
     trusted-public-keys = ${ATTIC_PUBLIC_KEY} cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
     connect-timeout = 5
     fallback = true
-    # Substitutes share a disk with etcd. The transfer limit is per request, in KiB/s.
-    max-substitution-jobs = 1
-    download-speed = 4096
+    max-substitution-jobs = 2
     max-jobs = 2
   attic.toml: |
     default-server = "homelab"

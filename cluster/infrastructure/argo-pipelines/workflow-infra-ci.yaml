@@ -37,11 +37,33 @@ spec:
       - key: attic.toml
         path: attic/config.toml
   - name: work
-    emptyDir: {}
+    emptyDir:
+      medium: Memory
+      sizeLimit: 1Gi
+  - name: store
+    emptyDir:
+      medium: Memory
+      sizeLimit: 14Gi
   templates:
   - name: ci
+    # Seed the image's registered paths before mounting /nix. Keep cold
+    # cache downloads and unpacking off the host disk shared with etcd.
+    initContainers:
+    - name: seed-store
+      image: &nix nixos/nix:2.36.0@sha256:746280551ddc1c72177d1a597c05eacac86dfaa18d5d649bf86411278bcd5470
+      command: [cp, -a, /nix/., /seed/]
+      volumeMounts:
+      - name: store
+        mountPath: /seed
+      resources:
+        requests:
+          cpu: 100m
+          memory: 1Gi
+        limits:
+          cpu: '1'
+          memory: 2Gi
     container:
-      image: nixos/nix:2.36.0@sha256:746280551ddc1c72177d1a597c05eacac86dfaa18d5d649bf86411278bcd5470
+      image: *nix
       command:
       - bash
       - -euo
@@ -75,11 +97,13 @@ spec:
       resources:
         requests:
           cpu: 500m
-          memory: 2Gi
+          memory: 14Gi
         limits:
           cpu: '8'
-          memory: 16Gi
+          memory: 20Gi
       volumeMounts:
+      - name: store
+        mountPath: /nix
       - name: git-auth
         mountPath: /etc/argo-git
         readOnly: true
