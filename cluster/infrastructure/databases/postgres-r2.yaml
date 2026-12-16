@@ -35,6 +35,7 @@ spec:
           values:
           - identity
           - netbird
+          - streaming
       podSelector:
         matchLabels:
           backup.homelab.internal/transport: postgres-r2

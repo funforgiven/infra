@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
 - public.yaml
 - sroster-certificates.yaml
+- streaming-certificates.yaml
 - issuer.yaml
 - gateway.yaml
 - management.yaml

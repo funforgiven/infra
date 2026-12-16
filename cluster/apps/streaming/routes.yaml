@@ -1,0 +1,129 @@
+# Public WAN surface allows Jellyfin API, built-in WebGPU player (/jellyfin/web
+# and /jellyfin-web/static), playback resolution (/api/v1/debrid/playback),
+# status notice clips (/static), and watch-party relay (/party/v1) while
+# leaving /dashboard, /configure, /stremio, /api/v1/auth, and admin APIs
+# unrouted (404).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: aiostreams-public
+  namespace: streaming
+spec:
+  parentRefs:
+  - name: public
+    namespace: services-network
+    sectionName: https-streaming
+  hostnames:
+  - stream.${CLUSTER_DOMAIN}
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /jellyfin
+    - path:
+        type: PathPrefix
+        value: /jellyfin-web/static
+    - path:
+        type: PathPrefix
+        value: /api/v1/debrid/playback
+    - path:
+        type: PathPrefix
+        value: /static
+    - path:
+        type: PathPrefix
+        value: /party/v1
+    - path:
+        type: Exact
+        value: /favicon.ico
+    - path:
+        type: Exact
+        value: /logo.png
+    filters:
+    - type: ResponseHeaderModifier
+      responseHeaderModifier:
+        set:
+        - name: Strict-Transport-Security
+          value: max-age=31536000
+    timeouts:
+      request: 0s
+      backendRequest: 0s
+    backendRefs:
+    - name: aiostreams
+      port: 3000
+---
+# Internal LAN/WireGuard surface exposes the full UI (/dashboard, /configure,
+# Pocket ID OIDC callback) alongside local viewer traffic.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: aiostreams-services
+  namespace: streaming
+spec:
+  parentRefs:
+  - name: services
+    namespace: services-network
+    sectionName: https
+  hostnames:
+  - stream.${CLUSTER_DOMAIN}
+  rules:
+  - filters:
+    - type: ResponseHeaderModifier
+      responseHeaderModifier:
+        set:
+        - name: Strict-Transport-Security
+          value: max-age=31536000
+    timeouts:
+      request: 0s
+      backendRequest: 0s
+    backendRefs:
+    - name: aiostreams
+      port: 3000
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: aiostreams-services-private
+  namespace: streaming
+spec:
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: aiostreams-services
+  authorization:
+    defaultAction: Deny
+    rules:
+    - name: lan-and-admin-vpn
+      action: Allow
+      principal:
+        clientCIDRs:
+        - ${CLUSTER_LAN_CIDR}
+        - ${CLUSTER_MGMT_CIDR}
+        - ${CLUSTER_VPN_ADMIN_CIDR}
+---
+# NetBird private-services surface for remote operator access (/dashboard and
+# Quick Connect approval via Pocket ID OIDC over NetBird VPN).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: netbird-aiostreams
+  namespace: streaming
+spec:
+  parentRefs:
+  - name: netbird-services
+    namespace: services-network
+    sectionName: https
+  hostnames:
+  - stream.${CLUSTER_DOMAIN}
+  rules:
+  - filters:
+    - type: ResponseHeaderModifier
+      responseHeaderModifier:
+        set:
+        - name: Strict-Transport-Security
+          value: max-age=31536000
+    timeouts:
+      request: 0s
+      backendRequest: 0s
+    backendRefs:
+    - name: aiostreams
+      port: 3000

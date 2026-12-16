@@ -234,6 +234,18 @@ locals {
       dark_logo_url        = null
       allowed_groups       = ["infra_admin", "sroster_players"]
     }
+    aiostreams = {
+      name                 = "AIOStreams"
+      client_id            = "aiostreams"
+      is_public            = false
+      pkce_enabled         = true
+      callback_urls        = ["https://stream.${var.domain}/api/v1/auth/oidc/callback"]
+      logout_callback_urls = ["https://stream.${var.domain}/"]
+      launch_url           = "https://stream.${var.domain}/dashboard"
+      logo_url             = null
+      dark_logo_url        = null
+      allowed_groups       = ["infra_admin"]
+    }
   }
 }
 
@@ -384,5 +396,15 @@ output "sroster_development_client_id" {
 
 output "sroster_development_client_secret" {
   value     = pocketid_client.app["sroster_development"].client_secret
+  sensitive = true
+}
+
+output "aiostreams_client_id" {
+  value     = pocketid_client.app["aiostreams"].id
+  sensitive = true
+}
+
+output "aiostreams_client_secret" {
+  value     = pocketid_client.app["aiostreams"].client_secret
   sensitive = true
 }

@@ -26,11 +26,14 @@ spec:
         count by (job) (probe_success{job="services-http"}) < 4
         or count by (job) (probe_success{job=~"identity-public|identity-admin-public"}) < 3
         or count by (job) (probe_success{job="mail-admin-public"}) < 2
+        or count by (job) (probe_success{job="streaming-admin-public"}) < 6
         or absent(probe_success{job="services-http"})
         or absent(probe_success{job="identity-public"})
         or absent(probe_success{job="identity-admin-public"})
         or absent(probe_success{job="mail-jmap"})
         or absent(probe_success{job="mail-admin-public"})
+        or absent(probe_success{job="streaming-public"})
+        or absent(probe_success{job="streaming-admin-public"})
         or absent(probe_success{job="netbird-relay"})
         or absent(probe_success{job="unifi-origin"})
       for: 10m
@@ -38,6 +41,27 @@ spec:
         severity: critical
       annotations:
         summary: Synthetic probe results are missing for {{ $labels.job }}
+    - alert: StreamingPublicEndpointDown
+      expr: probe_success{job="streaming-public"} == 0
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: Public streaming Jellyfin probe failed for {{ $labels.instance }}
+    - alert: StreamingCertificateExpiring
+      expr: probe_ssl_earliest_cert_expiry{job="streaming-public"} - time() < 21 * 86400
+      for: 15m
+      labels:
+        severity: warning
+      annotations:
+        summary: Streaming TLS certificate expires within 21 days on {{ $labels.instance }}
+    - alert: StreamingAdminAccessRestrictionFailed
+      expr: probe_success{job="streaming-admin-public"} == 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: Streaming public administration restriction check failed for {{ $labels.instance }}
     - alert: MailCertificateExpiring
       expr: probe_ssl_earliest_cert_expiry{job="mail-jmap"} - time() < 21 * 86400
       for: 15m

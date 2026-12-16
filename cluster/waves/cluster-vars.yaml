@@ -17,6 +17,7 @@ data:
   R2_VELERO_BUCKET: homelab-example-homelab-velero
   R2_ZITADEL_BUCKET: homelab-example-homelab-zitadel
   R2_NETBIRD_BUCKET: homelab-example-homelab-netbird
+  R2_STREAMING_BUCKET: homelab-example-homelab-streaming
   HOME_WAN_IPV4: 198.51.100.10
   CLUSTER_TIMEZONE: UTC
   CLUSTER_COUNTRY: US

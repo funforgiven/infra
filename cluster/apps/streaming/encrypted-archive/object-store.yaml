@@ -1,0 +1,33 @@
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: streaming-encrypted-writer
+  namespace: streaming
+spec:
+  retentionPolicy: 30d
+  configuration:
+    destinationPath: s3://archive/postgresql
+    endpointURL: https://streaming-archive-writer.streaming.svc
+    endpointCA:
+      name: streaming-archive-ca
+      key: ca.crt
+    s3Credentials:
+      accessKeyId:
+        name: streaming-archive-auth-v1
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: streaming-archive-auth-v1
+        key: ACCESS_SECRET_KEY
+      region:
+        name: streaming-archive-auth-v1
+        key: AWS_REGION
+    data:
+      compression: gzip
+      jobs: 2
+    wal:
+      compression: gzip
+      maxParallel: 2
+  instanceSidecarConfiguration:
+    env:
+    - name: AWS_REQUEST_CHECKSUM_CALCULATION
+      value: when_required

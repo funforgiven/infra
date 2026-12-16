@@ -1,0 +1,55 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: streaming-archive-selfsigned
+  namespace: streaming
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: streaming-archive-ca
+  namespace: streaming
+spec:
+  isCA: true
+  commonName: Streaming encrypted archive CA
+  secretName: streaming-archive-ca
+  duration: 87600h
+  renewBefore: 8760h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  issuerRef:
+    name: streaming-archive-selfsigned
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: streaming-archive-ca
+  namespace: streaming
+spec:
+  ca:
+    secretName: streaming-archive-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: streaming-archive-writer-tls
+  namespace: streaming
+spec:
+  secretName: streaming-archive-writer-tls
+  issuerRef:
+    name: streaming-archive-ca
+    kind: Issuer
+  dnsNames:
+  - streaming-archive-writer.streaming.svc
+  - streaming-archive-writer.streaming.svc.cluster.local
+  duration: 2160h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always

@@ -347,6 +347,24 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: streaming
+  namespace: flux-system
+  labels:
+    homelab.internal/recovery: hold
+spec:
+  path: ./cluster/apps/streaming
+  wait: true
+  dependsOn:
+  - name: databases
+  - name: gateway
+  - name: identity
+  - name: storage
+  - name: tofu-reconcilers
+  - name: netbird-access
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: synthetic-monitoring
   namespace: flux-system
   labels:
@@ -357,6 +375,7 @@ spec:
   dependsOn:
   - name: home-automation
   - name: media
+  - name: streaming
   - name: factorio
   - name: valheim
 ---

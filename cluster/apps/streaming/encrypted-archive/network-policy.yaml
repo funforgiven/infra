@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: streaming-archive-writer
+  namespace: streaming
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: streaming-archive-writer
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          cnpg.io/cluster: streaming-postgres
+    ports:
+    - protocol: TCP
+      port: 8443

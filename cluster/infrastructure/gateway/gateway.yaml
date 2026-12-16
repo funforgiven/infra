@@ -106,6 +106,7 @@ spec:
   dnsNames:
   - audiomuse.${CLUSTER_DOMAIN}
   - music.${CLUSTER_DOMAIN}
+  - stream.${CLUSTER_DOMAIN}
   - upload.${CLUSTER_DOMAIN}
   - home.${CLUSTER_DOMAIN}
   - netbird-api.${CLUSTER_DOMAIN}
@@ -180,6 +181,7 @@ spec:
     sectionName: http
   hostnames:
   - music.${CLUSTER_DOMAIN}
+  - stream.${CLUSTER_DOMAIN}
   - upload.${CLUSTER_DOMAIN}
   - home.${CLUSTER_DOMAIN}
   rules:

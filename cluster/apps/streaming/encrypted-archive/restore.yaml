@@ -1,0 +1,27 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-restore
+spec:
+  schedule: '52 3 * * *'
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          initContainers:
+          - name: download
+            envFrom:
+            - configMapRef:
+                name: streaming-archive-backend
+            - secretRef:
+                name: streaming-archive-r2-reader
+            - secretRef:
+                name: streaming-archive-crypto-v1
+            env:
+            - name: ARCHIVE_SERVER
+              value: streaming-postgres
+          containers:
+          - name: verify
+            env:
+            - name: PGDATABASE
+              value: aiostreams

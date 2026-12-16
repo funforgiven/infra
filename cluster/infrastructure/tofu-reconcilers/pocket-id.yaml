@@ -49,3 +49,5 @@ spec:
     - sroster_production_client_secret
     - sroster_development_client_id
     - sroster_development_client_secret
+    - aiostreams_client_id
+    - aiostreams_client_secret
