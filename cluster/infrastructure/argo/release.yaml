@@ -34,20 +34,6 @@ spec:
     crds: CreateReplace
     remediation:
       retries: 3
-  # Enable election before scaling. A combined update can scale the old controller first.
-  postRenderers:
-  - kustomize:
-      patches:
-      - target:
-          kind: Deployment
-          name: argo-workflows-workflow-controller
-        patch: |-
-          - op: replace
-            path: /spec/replicas
-            value: 1
-          - op: add
-            path: /spec/strategy
-            value: {type: Recreate}
   values:
     singleNamespace: true
     crds:
