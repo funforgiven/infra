@@ -5,3 +5,8 @@ resources:
 - netbird.yaml
 - harbor.yaml
 - grafana-oidc.yaml
+patches:
+- path: runner.yaml
+  target:
+    group: infra.contrib.fluxcd.io
+    kind: Terraform
