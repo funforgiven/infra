@@ -15,38 +15,54 @@ mock_provider "harbor" {
 }
 
 variables {
-  domain          = "example.invalid"
-  harbor_password = "test"
+  domain               = "example.invalid"
+  harbor_password      = "test"
+  harbor_client_id     = "test-harbor"
+  harbor_client_secret = "test"
 }
 
-run "sroster_project_robots_and_retention" {
+run "private_projects_and_oidc" {
   command = plan
 
   assert {
-    condition     = harbor_project.sroster.name == "sroster" && harbor_project.sroster.public == false && harbor_project.sroster.vulnerability_scanning == true
-    error_message = "Harbor sroster project must stay private with vulnerability scanning enabled."
-  }
-
-  assert {
     condition = (
-      harbor_robot_account.sroster_pull.level == "project" &&
-      length(one(harbor_robot_account.sroster_pull.permissions).access) == 1 &&
-      one(one(harbor_robot_account.sroster_pull.permissions).access).action == "pull" &&
-      one(one(harbor_robot_account.sroster_pull.permissions).access).resource == "repository"
+      harbor_config_auth.oidc.auth_mode == "oidc_auth" &&
+      harbor_config_auth.oidc.primary_auth_mode &&
+      harbor_config_auth.oidc.oidc_verify_cert &&
+      harbor_config_auth.oidc.oidc_endpoint == "https://id.${var.domain}" &&
+      harbor_config_auth.oidc.oidc_admin_group == "infra-admin"
     )
-    error_message = "Pull robot must be strictly read-only (repository pull only)."
+    error_message = "Harbor must use the verified Pocket ID issuer with the restricted admin group."
   }
 
   assert {
-    condition = (
-      harbor_robot_account.sroster_push.level == "project" &&
-      toset([for a in one(harbor_robot_account.sroster_push.permissions).access : a.action]) == toset(["pull", "push"])
-    )
-    error_message = "Push robot must grant only pull and push on sroster repositories."
+    condition = alltrue([
+      for name, project in { sroster = harbor_project.sroster, homelab = harbor_project.homelab } :
+      project.name == name && !project.public && project.vulnerability_scanning
+    ])
+    error_message = "Application projects must stay private with vulnerability scanning enabled."
   }
 
   assert {
-    condition     = harbor_retention_policy.sroster.schedule == "Daily" && harbor_retention_policy.sroster.rule[0].most_recently_pushed == 15
-    error_message = "Harbor sroster project must keep a daily retention policy."
+    condition = alltrue([
+      for project, robots in {
+        sroster = { pull = harbor_robot_account.sroster_pull, push = harbor_robot_account.sroster_push }
+        homelab = { pull = harbor_robot_account.homelab_pull, push = harbor_robot_account.homelab_push }
+        } : alltrue([
+          for role, robot in robots :
+          robot.level == "project" && one(robot.permissions).namespace == project &&
+          toset([for grant in one(robot.permissions).access : "${grant.resource}:${grant.action}"]) ==
+          (role == "pull" ? toset(["repository:pull"]) : toset(["repository:pull", "repository:push"]))
+      ])
+    ])
+    error_message = "Robots may only pull their own repositories, with push reserved for CI."
+  }
+
+  assert {
+    condition = alltrue([
+      for policy in [harbor_retention_policy.sroster, harbor_retention_policy.homelab] :
+      policy.schedule == "Daily" && one(policy.rule).most_recently_pushed == 15
+    ])
+    error_message = "Both projects must retain the latest 15 pushes under the daily policy."
   }
 }
