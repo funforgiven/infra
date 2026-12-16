@@ -18,7 +18,33 @@ patches:
 - target:
     kind: Deployment
     name: snapshot-controller
-  patch: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: snapshot-controller\n\
-    spec:\n  template:\n    spec:\n      containers:\n      - name: snapshot-controller\n\
-    \        resources:\n          requests:\n            cpu: 20m\n            memory:\
-    \ 64Mi\n          limits:\n            memory: 256Mi\n"
+  patch: |-
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: snapshot-controller
+    spec:
+      strategy:
+        rollingUpdate:
+          maxSurge: 1
+          maxUnavailable: 0
+      template:
+        spec:
+          topologySpreadConstraints:
+          - maxSkew: 1
+            minDomains: 2
+            nodeTaintsPolicy: Honor
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: DoNotSchedule
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: snapshot-controller
+            matchLabelKeys: [pod-template-hash]
+          containers:
+          - name: snapshot-controller
+            resources:
+              requests:
+                cpu: 20m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
