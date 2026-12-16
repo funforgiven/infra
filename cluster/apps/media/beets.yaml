@@ -34,6 +34,8 @@ spec:
             - /bin/sh
             - /opt/beets/import.sh
             env:
+            - name: ORIGINALS_LIMIT_GIB
+              value: '32'
             - name: BEETSDIR
               value: /config
             - name: HOME

@@ -35,7 +35,11 @@ def fingerprint(root):
     return digest.hexdigest()
 
 
-def prepare(media):
+def upload_bytes(root):
+    return sum(info.st_size for _, info in entries(root) if stat.S_ISREG(info.st_mode))
+
+
+def prepare(media, limit):
     inbox = media / 'inbox'
     staging = media / '.beets-pending'
     work = staging / 'inbox'
@@ -70,6 +74,11 @@ def prepare(media):
     key = fingerprint(work)
     destination = originals / key
     if not destination.exists():
+        # The Forbid CronJob is the only publisher. Never evict a previous
+        # original to admit new music. Leave the pending input untouched.
+        used = upload_bytes(originals) if originals.exists() else 0
+        if used + upload_bytes(work) > limit:
+            raise OverflowError('Originals budget reached')
         # A killed copy resumes outside the published originals tree.
         partial = staging / 'copy'
         shutil.copytree(work, partial, symlinks=True, dirs_exist_ok=True)
@@ -87,6 +96,9 @@ def prepare(media):
 
 if __name__ == '__main__':
     try:
-        print('ready' if prepare(Path(sys.argv[1])) else 'waiting')
+        limit = int(os.environ['ORIGINALS_LIMIT_GIB']) * 1024**3
+        print('ready' if prepare(Path(sys.argv[1]), limit) else 'waiting')
+    except OverflowError:
+        sys.exit('Originals budget reached. Review the pending upload and backup before increasing the limit.')
     except Exception:
         sys.exit('Upload preservation failed. Check the pending batch and available storage.')
