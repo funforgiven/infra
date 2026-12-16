@@ -28,38 +28,42 @@ run "creates_isolated_buckets_and_scoped_tokens" {
   command = plan
 
   assert {
-    condition     = length(cloudflare_r2_bucket.storage) == 7
-    error_message = "Expected 7 isolated R2 buckets."
-  }
-
-  assert {
-    condition     = cloudflare_r2_bucket.storage["tofu-state"].name == "homelab-test-tofu-state"
-    error_message = "Unexpected tofu-state bucket name."
-  }
-
-  assert {
-    condition = length(cloudflare_account_token.bucket) == 9 && alltrue([
-      for bucket in ["homelab-zitadel", "homelab-netbird"] :
-      jsondecode(cloudflare_account_token.bucket["${bucket}-reader"].policies[0].resources) == {
-        "com.cloudflare.edge.r2.bucket.${var.account_id}_default_${var.bucket_prefix}-${bucket}" = "*"
-      } &&
-      contains(keys(output.homelab_credentials), "${bucket}-reader") &&
-      length(cloudflare_account_token.bucket["${bucket}-reader"].policies) == 1 &&
-      [for g in cloudflare_account_token.bucket["${bucket}-reader"].policies[0].permission_groups : g.id] == ["6a018a9f2fc74eb6b293b0c548f38b39"]
+    condition = toset(keys(cloudflare_account_token.bucket)) == toset([
+      "tofu-state", "mail-backups", "homelab-velero", "homelab-etcd", "homelab-unifi",
+      "homelab-zitadel-reader", "homelab-zitadel-writer", "homelab-netbird-reader", "homelab-netbird",
+      "homelab-streaming-reader", "homelab-streaming-writer",
     ])
-    error_message = "Each PostgreSQL restore token must only have Item Read on its own bucket."
+    error_message = "The plan must contain exactly the approved state, mail, backup and recovery credentials."
+  }
+
+  assert {
+    condition = toset(keys(cloudflare_r2_bucket.storage)) == toset([
+      for key in keys(cloudflare_account_token.bucket) : trimsuffix(key, "-writer") if !endswith(key, "-reader")
+      ]) && alltrue([
+      for key, bucket in cloudflare_r2_bucket.storage : bucket.name == "${var.bucket_prefix}-${key}"
+    ])
+    error_message = "Each writer must have its own named bucket."
   }
 
   assert {
     condition = alltrue([
-      for k in ["homelab-zitadel-writer", "homelab-netbird", "mail-backups"] :
-      toset([for g in cloudflare_account_token.bucket[k].policies[0].permission_groups : g.id]) == toset(["6a018a9f2fc74eb6b293b0c548f38b39", "2efd5506f9c8494dacb1fa10a3e7d5b6"])
+      for key, token in cloudflare_account_token.bucket :
+      length(token.policies) == 1 && token.policies[0].effect == "allow" &&
+      jsondecode(token.policies[0].resources) == {
+        "com.cloudflare.edge.r2.bucket.${var.account_id}_default_${var.bucket_prefix}-${trimsuffix(trimsuffix(key, "-writer"), "-reader")}" = "*"
+      } &&
+      toset([for g in token.policies[0].permission_groups : g.id]) == (endswith(key, "-reader") ?
+        toset(["6a018a9f2fc74eb6b293b0c548f38b39"]) :
+        toset(["6a018a9f2fc74eb6b293b0c548f38b39", "2efd5506f9c8494dacb1fa10a3e7d5b6"])
+      )
     ])
-    error_message = "Backup writers must retain read and write access."
+    error_message = "Tokens must be confined to their own bucket and restore readers must never write."
   }
 
   assert {
-    condition     = !contains(keys(output.homelab_credentials), "tofu-state") && !contains(keys(output.homelab_credentials), "mail-backups")
-    error_message = "homelab_credentials must exclude tfstate and mail-backups tokens."
+    condition = toset(keys(output.homelab_credentials)) == toset([
+      for key in keys(cloudflare_account_token.bucket) : key if startswith(key, "homelab-")
+    ])
+    error_message = "Only homelab credentials belong in the cluster."
   }
 }
