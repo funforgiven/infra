@@ -21,8 +21,10 @@ spec:
     count: 2
     allowMultiplePerNode: false
     modules:
+    # The optional dashboard integration crashes on Tentacle. The Kubernetes
+    # operator manages storage independently of this Ceph manager module.
     - name: rook
-      enabled: true
+      enabled: false
   dashboard:
     enabled: false
   network:
