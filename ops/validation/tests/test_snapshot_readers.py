@@ -5,7 +5,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'cluster/infrastructure/velero/schedules/scripts'))
@@ -69,12 +69,32 @@ class Readers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 history.copy(src, Path(root) / 'other', blocks=True)
 
+    def test_append_check_never_changes_source_or_accepts_persistent_damage(self):
+        with tempfile.TemporaryDirectory() as root:
+            source = Path(root)
+            segment = source / 'wal/00000001'
+            segment.parent.mkdir()
+            segment.write_bytes(b'original')
+            # Supply only the CLI exit statuses. The reader must not depend on its output.
+            with patch.object(history, 'executable', return_value='promtool'):
+                for before, after in ((1, 0), (0, 0), (1, 1), (-9, 0)):
+                    with self.subTest(before=before, after=after), patch.object(
+                            history.subprocess, 'run', side_effect=[Mock(returncode=before), Mock(returncode=after)]):
+                        if (before, after) == (1, 0):
+                            history.check_append(source)
+                        else:
+                            with self.assertRaises(ValueError):
+                                history.check_append(source)
+                        self.assertEqual(segment.read_bytes(), b'original')
+
     def test_fresh_server_cannot_mask_lost_history(self):
         loki = b'loki_ingester_wal_recovered_streams_total 5\n'
         logs = b'{"data":{"result":[{"values":[["1","test"]]}]}}'
         empty = b'{"data":{"result":[]}}'
         point = b'{"data":{"result":[{"value":[1,"1"]}]}}'
         metrics = b'prometheus_tsdb_wal_corruptions_total 0\nprometheus_tsdb_mmap_chunk_corruptions_total 0\n'
+        with patch.object(history, 'get', side_effect=[metrics.replace(b' 0', b' 1', 1), point, point]):
+            self.assertTrue(history.verify('prometheus', '1', first=True))
         for kind, data in [('loki', [loki, logs]), ('prometheus', [metrics, point, point])]:
             with patch.object(history, 'get', side_effect=data):
                 history.verify(kind, '1')
