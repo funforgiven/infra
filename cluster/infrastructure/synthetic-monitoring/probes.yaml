@@ -17,3 +17,49 @@ spec:
       - https://home.${CLUSTER_DOMAIN}
       - https://upload.${CLUSTER_DOMAIN}/web/client/
       - https://music.${CLUSTER_DOMAIN}/ping
+# Split DNS points the issuer at management. Probe the public VIP with the
+# same Host header and TLS server name a remote browser sends.
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: identity-public
+  namespace: services-observability
+spec:
+  interval: 60s
+  scrapeTimeout: 15s
+  jobName: identity-public
+  module: public_sign_in
+  prober:
+    url: blackbox-exporter.services-observability.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      relabelingConfigs:
+      - targetLabel: __param_hostname
+        replacement: id.${CLUSTER_DOMAIN}
+      static:
+      - https://${CLUSTER_PUBLIC_GW_VIP}/interaction
+      - https://${CLUSTER_PUBLIC_GW_VIP}/interaction/error
+      - https://${CLUSTER_PUBLIC_GW_VIP}/end-session
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: identity-admin-public
+  namespace: services-observability
+spec:
+  interval: 60s
+  scrapeTimeout: 15s
+  jobName: identity-admin-public
+  module: public_admin_denied
+  prober:
+    url: blackbox-exporter.services-observability.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      relabelingConfigs:
+      - targetLabel: __param_hostname
+        replacement: id.${CLUSTER_DOMAIN}
+      static:
+      - https://${CLUSTER_PUBLIC_GW_VIP}/settings/admin
+      - https://${CLUSTER_PUBLIC_GW_VIP}/api/admin/clients
+      - https://${CLUSTER_PUBLIC_GW_VIP}/api/signup/setup

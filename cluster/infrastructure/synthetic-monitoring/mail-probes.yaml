@@ -24,7 +24,7 @@ spec:
   interval: 60s
   scrapeTimeout: 15s
   jobName: mail-admin-public
-  module: mail_public_admin_denied
+  module: public_admin_denied
   prober:
     url: blackbox-exporter.services-observability.svc.cluster.local:9115
   targets:

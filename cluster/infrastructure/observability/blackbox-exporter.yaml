@@ -4,19 +4,60 @@ metadata:
   name: blackbox-exporter
   namespace: services-observability
 data:
-  config.yaml: "modules:\n  http_2xx:\n    prober: http\n    timeout: 15s\n    http:\n      follow_redirects:\
-    \ true\n      preferred_ip_protocol: ip4\n  tcp_connect:\n    prober: tcp\n    timeout: 10s\n    tcp:\n\
-    \      preferred_ip_protocol: ip4\n  netbird_relay:\n    prober: http\n    timeout: 15s\n    http:\n\
-    \      preferred_ip_protocol: ip4\n      # NetBird 0.80.0's combined server registers its relay WebSocket\n\
-    \      # handler without standalone listeners. /health therefore returns\n      # 503/listeners:null\
-    \ even when its public WSS/TLS check succeeds.\n      valid_status_codes: [200, 503]\n      fail_if_body_not_matches_regexp:\n\
-    \        - '\"certificate_valid\"\\s*:\\s*true'\n        - '\"status\"\\s*:\\s*\"healthy\"|\"listeners\"\
-    \\s*:\\s*null'\n  mail_jmap:\n    prober: http\n    timeout: 10s\n    http:\n      preferred_ip_protocol:\
-    \ ip4\n      follow_redirects: true\n      fail_if_not_ssl: true\n      fail_if_body_not_matches_regexp:\n\
-    \        - '\"apiUrl\"\\s*:\\s*\"https://mail\\.${CLUSTER_DOMAIN_REGEX}/jmap/\"'\n        - '\"urn:ietf:params:jmap:mail\"\
-    '\n        - '\"urn:ietf:params:jmap:submission\"'\n  mail_public_admin_denied:\n    prober: http\n\
-    \    timeout: 10s\n    http:\n      preferred_ip_protocol: ip4\n      follow_redirects: false\n  \
-    \    fail_if_not_ssl: true\n      valid_status_codes: [404]\n"
+  config.yaml: |
+    modules:
+      http_2xx:
+        prober: http
+        timeout: 15s
+        http:
+          follow_redirects: true
+          preferred_ip_protocol: ip4
+      tcp_connect:
+        prober: tcp
+        timeout: 10s
+        tcp:
+          preferred_ip_protocol: ip4
+      netbird_relay:
+        prober: http
+        timeout: 15s
+        http:
+          preferred_ip_protocol: ip4
+          # Combined NetBird serves WebSockets without standalone listeners.
+          valid_status_codes: [200, 503]
+          fail_if_body_not_matches_regexp:
+            - '"certificate_valid"\s*:\s*true'
+            - '"status"\s*:\s*"healthy"|"listeners"\s*:\s*null'
+      mail_jmap:
+        prober: http
+        timeout: 10s
+        http:
+          preferred_ip_protocol: ip4
+          follow_redirects: true
+          fail_if_not_ssl: true
+          fail_if_body_not_matches_regexp:
+            - '"apiUrl"\s*:\s*"https://mail\.${CLUSTER_DOMAIN_REGEX}/jmap/"'
+            - '"urn:ietf:params:jmap:mail"'
+            - '"urn:ietf:params:jmap:submission"'
+      public_admin_denied:
+        prober: http
+        timeout: 10s
+        http:
+          preferred_ip_protocol: ip4
+          follow_redirects: false
+          fail_if_not_ssl: true
+          valid_status_codes: [404]
+      public_sign_in:
+        prober: http
+        timeout: 10s
+        http:
+          preferred_ip_protocol: ip4
+          follow_redirects: false
+          fail_if_not_ssl: true
+          tls_config:
+            min_version: TLS13
+          valid_status_codes: [200]
+          fail_if_body_not_matches_regexp:
+          - '/_app/immutable/'
 ---
 apiVersion: v1
 kind: Service
@@ -39,7 +80,11 @@ metadata:
   name: blackbox-exporter
   namespace: services-observability
 spec:
-  replicas: 1
+  replicas: 2
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app.kubernetes.io/name: blackbox-exporter
@@ -50,6 +95,17 @@ spec:
         app.kubernetes.io/part-of: self-hosted-platform
     spec:
       automountServiceAccountToken: false
+      enableServiceLinks: false
+      topologySpreadConstraints:
+      - maxSkew: 1
+        minDomains: 2
+        nodeTaintsPolicy: Honor
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        matchLabelKeys: [pod-template-hash]
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: blackbox-exporter
       securityContext:
         runAsGroup: 65534
         runAsNonRoot: true
@@ -99,3 +155,14 @@ spec:
       - name: config
         configMap:
           name: blackbox-exporter
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: blackbox-exporter
+  namespace: services-observability
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: blackbox-exporter
