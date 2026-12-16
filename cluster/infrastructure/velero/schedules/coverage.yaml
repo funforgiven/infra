@@ -20,6 +20,53 @@ spec:
         severity: critical
       annotations:
         summary: A required R2 backup schedule or the Velero metrics target is missing.
+    # A successful Velero status is insufficient if the pod never ran or
+    # its PVC lost a selection label. Compare each schedule's latest result.
+    - record: velero:latest_backup_start_seconds
+      expr: |-
+        topk by (schedule) (1, max by (schedule, backup_uid, location) (
+          kube_customresource_velero_backup_started_timestamp_seconds{
+            phase="Completed",schedule=~"services-weekly|(intraday-)?(services-daily|volume-snapshots|observability-history|harbor-state)"
+          }
+        ))
+    - record: velero:completed_claims
+      expr: |-
+        count by (backup_uid, customresource_kind) (
+          count by (backup_uid, customresource_kind, pvc_uid) (
+            (kube_customresource_velero_filesystem_backup_bytes{phase="Completed",pvc_uid!="",location="default"}
+              == kube_customresource_velero_filesystem_expected_bytes) > 0
+            or (kube_customresource_velero_snapshot_upload_bytes{phase="Completed",pvc_uid!="",location="default"}
+              == kube_customresource_velero_snapshot_expected_bytes) > 0
+          )
+        )
+    - alert: VeleroBackupInventoryMissing
+      expr: (count(velero:latest_backup_start_seconds{location="default"} > 0) or vector(0)) < 9
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: A required R2 schedule lacks a completed backup or its inventory metrics.
+    - alert: VeleroBackupIncomplete
+      expr: |-
+        max by (schedule) (
+          (velero:latest_backup_start_seconds{schedule=~"services-weekly|(intraday-)?services-daily"}
+            unless on (backup_uid) (
+              velero:completed_claims{customresource_kind="PodVolumeBackup"} >= 12
+              and on (backup_uid) kube_customresource_velero_backup_hooks_attempted{phase="Completed"} >= 5
+            ))
+          or (velero:latest_backup_start_seconds{schedule=~"(intraday-)?volume-snapshots"}
+            unless on (backup_uid) velero:completed_claims{customresource_kind="DataUpload"} >= 6)
+          or (velero:latest_backup_start_seconds{schedule=~"(intraday-)?observability-history"}
+            unless on (backup_uid) velero:completed_claims{customresource_kind="DataUpload"} >= 4)
+          or (velero:latest_backup_start_seconds{schedule=~"(intraday-)?harbor-state"}
+            unless on (backup_uid) velero:completed_claims{customresource_kind="DataUpload"} >= 2)
+        )
+      for: 15m
+      labels:
+        namespace: velero-v2
+        severity: critical
+      annotations:
+        summary: The latest {{ $labels.schedule }} backup has too few complete volumes or application hooks.
     # The daily and short-retention schedules alternate. The weekly copy
     # cannot mask a missed checkpoint in either schedule.
     - alert: VeleroRecoveryPointStale

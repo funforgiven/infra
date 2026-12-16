@@ -161,6 +161,23 @@ class VeleroGenerations(unittest.TestCase):
                                  for k in problems],
                 "promql_expr_test": [healthy(failed, "10m"), firing(failed, "22m", "harbor-state"),
                                      healthy(failed, "36m")]})
+        incomplete = "VeleroBackupIncomplete"
+        inventory = "VeleroBackupInventoryMissing"
+        source = 'phase="Completed",location="default",backup_uid="b"'
+        snapshot = source + ',customresource_kind="DataUpload"'
+        point = 'kube_customresource_velero_backup_started_timestamp_seconds'
+        transfer = 'kube_customresource_velero_snapshot_'
+        # Two transfers for the same PVC must not hide a short second claim.
+        tests.append({
+            "input_series": [
+                {"series": point + '{' + source + ',schedule="harbor-state"}', "values": "1x30"},
+            ] + [
+                {"series": transfer + metric + '{' + snapshot + f',transfer="{i}",pvc_uid="{claim}"}}',
+                 "values": "9x18 10x12" if i == 2 and metric == "upload_bytes" else "10x30"}
+                for i, claim in enumerate(["one", "one", "two"]) for metric in ("upload_bytes", "expected_bytes")
+            ],
+            "promql_expr_test": [healthy(incomplete, "14m"), firing(incomplete, "16m", "harbor-state"),
+                                 healthy(incomplete, "20m"), firing(inventory, "16m")]})
         check_rules(groups, tests)
 
 

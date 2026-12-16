@@ -77,6 +77,71 @@ spec:
         sha: sha256:85108987d044b18a098126732f98602df408888c0f7d456241f5abefb9744bc1
       metricLabelsAllowlist:
       - cronjobs=[monitoring.homelab.internal/dedicated-job-alerts]
+      # A Completed backup can omit an entire PVC, for example if its pod
+      # never started. Count successful transfers with a distinct claim UID.
+      rbac:
+        extraRules:
+        - apiGroups: [velero.io]
+          resources: [backups, podvolumebackups, datauploads]
+          verbs: [list, watch]
+      customResourceState:
+        enabled: true
+        config:
+          kind: CustomResourceStateMetrics
+          spec:
+            resources:
+            - groupVersionKind: {group: velero.io, version: v1, kind: Backup}
+              labelsFromPath:
+                backup_uid: [metadata, uid]
+                schedule: [metadata, labels, velero.io/schedule-name]
+                phase: [status, phase]
+                location: [spec, storageLocation]
+              metrics:
+              - name: velero_backup_started_timestamp_seconds
+                help: Start of the backup in Unix seconds.
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [status, startTimestamp]
+                    nilIsZero: true
+              - name: velero_backup_hooks_attempted
+                help: Application hooks attempted by this backup.
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [status, hookStatus, hooksAttempted]
+                    nilIsZero: true
+            - groupVersionKind: {group: velero.io, version: v1, kind: PodVolumeBackup}
+              labelsFromPath: &transferLabels
+                transfer: [metadata, name]
+                backup_uid: [metadata, labels, velero.io/backup-uid]
+                pvc_uid: [metadata, labels, velero.io/pvc-uid]
+                phase: [status, phase]
+                location: [spec, backupStorageLocation]
+              metrics:
+              - name: velero_filesystem_backup_bytes
+                help: Bytes backed up by this filesystem transfer.
+                each: &transferBytes
+                  type: Gauge
+                  gauge:
+                    path: [status, progress, bytesDone]
+                    nilIsZero: true
+              - name: velero_filesystem_expected_bytes
+                help: Expected size of the filesystem transfer.
+                each: &transferSize
+                  type: Gauge
+                  gauge:
+                    path: [status, progress, totalBytes]
+                    nilIsZero: true
+            - groupVersionKind: {group: velero.io, version: v2alpha1, kind: DataUpload}
+              labelsFromPath: *transferLabels
+              metrics:
+              - name: velero_snapshot_upload_bytes
+                help: Bytes backed up by this CSI transfer.
+                each: *transferBytes
+              - name: velero_snapshot_expected_bytes
+                help: Expected size of the CSI transfer.
+                each: *transferSize
     crds:
       enabled: true
       upgradeJob:
