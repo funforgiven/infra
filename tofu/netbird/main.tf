@@ -11,6 +11,7 @@ terraform {
 variable "netbird_token" {
   type      = string
   sensitive = true
+  ephemeral = true
 }
 
 variable "default_policy_id" {

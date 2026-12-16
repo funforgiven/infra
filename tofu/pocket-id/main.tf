@@ -18,6 +18,7 @@ variable "api_token" {
   description = "Static or scoped API key for Pocket ID administration"
   type        = string
   sensitive   = true
+  ephemeral   = true
 }
 
 variable "domain" {

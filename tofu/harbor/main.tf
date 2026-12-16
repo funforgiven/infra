@@ -25,6 +25,7 @@ variable "harbor_password" {
   description = "Harbor administrator password"
   type        = string
   sensitive   = true
+  ephemeral   = true
 }
 
 variable "harbor_client_id" {

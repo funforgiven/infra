@@ -6,12 +6,21 @@
       env:
       - name: PATH
         value: /tofu-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      # The controller unpacks its source, variable files and plans under TMPDIR.
+      - name: TMPDIR
+        value: /workspace
       volumes:
+      - name: work
+        emptyDir:
+          medium: Memory
+          sizeLimit: 128Mi
       - name: tofu-bin
         image:
           reference: ghcr.io/opentofu/opentofu:1.13.11@sha256:5223c0208298aa2af371ed072cb2401b60823c5508e56060d0b89d60c19a691f
           pullPolicy: IfNotPresent
       volumeMounts:
+      - name: work
+        mountPath: /workspace
       - name: tofu-bin
         mountPath: /tofu-bin
         subPath: usr/local/bin
