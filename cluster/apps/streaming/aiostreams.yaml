@@ -199,7 +199,12 @@ spec:
         - name: data
           mountPath: /app/data
         - name: templates
-          mountPath: /app/data/templates
+          mountPath: /app/data/templates/homelab-owner.json
+          subPath: homelab-owner.json
+          readOnly: true
+        - name: templates
+          mountPath: /app/data/templates/homelab-friend.json
+          subPath: homelab-friend.json
           readOnly: true
         - name: tmp
           mountPath: /tmp
