@@ -2,7 +2,7 @@
 """Qualify CSI data movement. Never restore a workload or access production volumes."""
 import os
 
-from qualify import VELERO, latest_backup, listed, owned, path, release, request, require, wait_for
+from qualify import VELERO, latest_backup, listed, owned, path, release, request, require, start_restore, wait_for
 
 # Read each rendered PodTemplate once before requesting a restore.
 SUITES = {
@@ -71,23 +71,7 @@ def qualify(source, job):
     claims = path(ns, 'persistentvolumeclaims', '').rstrip('/')
     require(not request('GET', pods)['items'] and not request('GET', claims)['items'],
             'Inspect existing scratch resources before retrying')
-    spec = {'backupName': backup['metadata']['name'], 'includedNamespaces': [source],
-            'includedResources': ['persistentvolumeclaims', 'persistentvolumes'],
-            'namespaceMapping': {source: ns}, 'includeClusterResources': False, 'restorePVs': True,
-            'resourceModifier': {'kind': 'ConfigMap', 'name': 'csi-drill-volumes'}}
-    restore = request('POST', VELERO + '/restores', {
-        'apiVersion': 'velero.io/v1', 'kind': 'Restore', 'spec': spec,
-        'metadata': {'name': run, 'labels': {'backup.homelab.internal/qualification': 'csi-' + label}},
-    })
-
-    def progress():
-        obj = request('GET', VELERO + '/restores/' + run)
-        status = obj.get('status', {})
-        require(obj['metadata']['uid'] == restore['metadata']['uid'] and
-                all(obj['spec'].get(k) == v for k, v in spec.items()), 'Restore changed')
-        require(status.get('phase') not in ('Failed', 'PartiallyFailed', 'FailedValidation')
-                and not status.get('warnings') and not status.get('errors'), 'CSI restore unsuccessful')
-        return status
+    restore, progress = start_restore(run, 'csi-' + label, backup, {source: ns})
 
     def claim_ids(*phases):
         result = {}
@@ -111,8 +95,7 @@ def qualify(source, job):
     require(ids.keys() == saved.keys(), 'Scratch claims changed')
     wait_for(lambda: progress().get('phase') == 'Completed', 3300)
     status = progress()
-    require(status['progress']['totalItems'] == status['progress']['itemsRestored'] > 0
-            and status['restoreItemOperationsCompleted'] == status['restoreItemOperationsAttempted'] == len(saved)
+    require(status['restoreItemOperationsCompleted'] == status['restoreItemOperationsAttempted'] == len(saved)
             and ids == claim_ids('Bound'), 'Incomplete or replaced restore')
     verify_downloads(restore, source, ns, saved)
 

@@ -117,7 +117,7 @@ spec:
   - expression: >-
       request.namespace == 'velero-v2' &&
       object.spec.includedResources == ['pods', 'persistentvolumeclaims', 'persistentvolumes'] &&
-      object.spec.includeClusterResources == false &&
+      object.spec.includeClusterResources == false && object.spec.restorePVs == true &&
       object.spec.resourceModifier.kind == 'ConfigMap' &&
       object.spec.resourceModifier.name == 'qualification-readers' &&
       !has(object.spec.hooks) && !has(object.spec.existingResourcePolicy)
@@ -129,6 +129,17 @@ spec:
       size(object.spec.namespaceMapping) == size(object.spec.includedNamespaces) &&
       object.spec.includedNamespaces.all(n, object.spec.namespaceMapping[n] == n + '-restore')
     message: Every source must map to its own scratch namespace.
+  - expression: >-
+      has(object.spec.backupName) && object.spec.backupName != '' && !has(object.spec.scheduleName) &&
+      !has(object.spec.restoreStatus) && !has(object.spec.uploaderConfig) &&
+      !has(object.spec.orLabelSelectors) && !has(object.spec.labelSelector.matchLabels) &&
+      size(object.spec.labelSelector.matchExpressions) == 1 &&
+      object.spec.labelSelector.matchExpressions.all(s,
+        s.key == 'app.kubernetes.io/name' && s.operator == 'In' &&
+        sets.equivalent(s.values, request.userInfo.username.endsWith(':home-automation-restore')
+          ? ['home-assistant', 'openthread-border-router'] : request.userInfo.username.endsWith(':media-restore')
+          ? ['navidrome'] : ['backup-canary', 'factorio', 'valheim', 'beamng-earth']))
+    message: The selected backup and workload set must match the complete drill.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -159,7 +170,10 @@ spec:
   validations:
   - expression: >-
       object.spec.automountServiceAccountToken == false && object.spec.restartPolicy == 'Never' &&
+      object.spec.activeDeadlineSeconds > 0 && object.spec.activeDeadlineSeconds <= 2400 &&
+      !has(object.spec.imagePullSecrets) &&
       size(object.spec.containers) == 1 && object.spec.containers[0].name == 'verify' &&
+      object.spec.containers.all(c, !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom)))) &&
       object.spec.containers[0].image.contains('@sha256:') &&
       size(object.spec.initContainers) == 1 && object.spec.initContainers[0].name == 'restore-wait' &&
       object.spec.initContainers[0].image.startsWith('docker.io/velero/velero@sha256:') &&
@@ -180,4 +194,41 @@ metadata:
   name: restrict-qualification-readers
 spec:
   policyName: restrict-qualification-readers
+  validationActions: [Deny]
+---
+# Velero resolves PVCs before the reader pod is rewritten. Even a failed
+# rewrite must not prebind a disk, clone a production claim or use Retain.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: restrict-qualification-claims
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: kubernetes.io/metadata.name
+        operator: In
+        values: [games-restore, backup-qualification-restore, home-automation-restore, media-restore]
+    resourceRules:
+    - apiGroups: ['']
+      apiVersions: [v1]
+      operations: [CREATE]
+      resources: [persistentvolumeclaims]
+  validations:
+  - expression: >-
+      request.userInfo.username == 'system:serviceaccount:velero-v2:velero-v2-server' &&
+      'velero.io/restore-name' in object.metadata.labels && 'velero.io/backup-name' in object.metadata.labels &&
+      !has(object.spec.volumeName) && !has(object.spec.selector) &&
+      !has(object.spec.dataSource) && !has(object.spec.dataSourceRef) &&
+      object.spec.storageClassName == (request.namespace == 'media-restore' && object.metadata.name == 'drill-library'
+        ? 'media-restore' : 'automation-restore')
+    message: Only fresh Velero claims on the disposable restore classes may enter these namespaces.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: restrict-qualification-claims
+spec:
+  policyName: restrict-qualification-claims
   validationActions: [Deny]

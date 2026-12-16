@@ -133,6 +133,24 @@ class Qualification(unittest.TestCase):
             with patch.object(qualify, 'listed', return_value=[bad]), self.assertRaises(RuntimeError):
                 qualify.latest_backup(None)
 
+    def test_restore_completion_requires_clean_status_and_unchanged_spec(self):
+        backup = {'metadata': {'name': 'point'}}
+        with patch.object(qualify, 'request') as api:
+            api.return_value = {'metadata': {'uid': 'new'}}
+            _, progress = qualify.start_restore('run', 'media', backup, {'media': 'media-restore'}, ['navidrome'])
+            result = copy.deepcopy(api.call_args.args[2])
+            result['metadata']['uid'] = 'new'
+            result['status'] = {'phase': 'Completed', 'progress': {'totalItems': 3, 'itemsRestored': 3}}
+            api.return_value = result
+            self.assertEqual(progress()['phase'], 'Completed')
+            for field, change in [('metadata', {'uid': 'another'}), ('spec', {'resourceModifier': {}}),
+                                  ('status', {'warnings': 1}), ('status', {'phase': 'PartiallyFailed'}),
+                                  ('status', {'progress': {'itemsRestored': 2, 'totalItems': 3}})]:
+                api.return_value = copy.deepcopy(result)
+                api.return_value[field].update(change)
+                with self.assertRaises(RuntimeError):
+                    progress()
+
     def test_csi_readers_and_permissions_are_scratch_only(self):
         expected = {'drill-' + label for _, label, _ in csi_drill.SUITES.values()}
         bindings = {ns for (kind, ns, name), obj in self.objects.items()

@@ -173,6 +173,38 @@ def check_bytes(claim, backup_bytes, progress, reader):
         require(restored == backup_bytes, 'Unexpected restored byte count')
 
 
+def start_restore(name, suite, backup, mapping, apps=None):
+    resources = ['persistentvolumeclaims', 'persistentvolumes']
+    spec = {
+        'backupName': backup['metadata']['name'], 'includedNamespaces': sorted(mapping),
+        'namespaceMapping': mapping, 'includedResources': resources,
+        'includeClusterResources': False, 'restorePVs': True,
+        'resourceModifier': {'kind': 'ConfigMap', 'name': 'qualification-readers' if apps else 'csi-drill-volumes'},
+    }
+    if apps:
+        resources.insert(0, 'pods')
+        spec['labelSelector'] = {'matchExpressions': [
+            {'key': 'app.kubernetes.io/name', 'operator': 'In', 'values': apps}]}
+    restore = request('POST', VELERO + '/restores', {
+        'apiVersion': 'velero.io/v1', 'kind': 'Restore', 'spec': spec,
+        'metadata': {'name': name, 'namespace': 'velero-v2', 'labels': {'backup.homelab.internal/qualification': suite}},
+    })
+
+    def progress():
+        obj = request('GET', VELERO + '/restores/' + name)
+        status = obj.get('status', {})
+        require(obj['metadata']['uid'] == restore['metadata']['uid'] and
+                all(obj['spec'].get(k) == v for k, v in spec.items()), 'Restore changed')
+        require(status.get('phase') not in ('Failed', 'PartiallyFailed', 'FailedValidation')
+                and not status.get('warnings') and not status.get('errors'), 'Velero restore unsuccessful')
+        if status.get('phase') == 'Completed':
+            require(status['progress']['totalItems'] == status['progress']['itemsRestored'] > 0,
+                    'Incomplete restore')
+        return status
+
+    return restore, progress
+
+
 def qualify(suite, job, selected=None):
     backup = latest_backup(selected)
     expected = transfers(suite, backup)
@@ -192,30 +224,9 @@ def qualify(suite, job, selected=None):
             require(request('GET', path(ns, kind, name), missing_ok=True) is None,
                     'Scratch target already exists; inspect ownership and the previous Restore')
 
-    spec = {
-        'backupName': backup['metadata']['name'], 'includedNamespaces': sorted(mapping),
-        'includedResources': ['pods', 'persistentvolumeclaims', 'persistentvolumes'],
-        'labelSelector': {'matchExpressions': [{'key': 'app.kubernetes.io/name', 'operator': 'In',
-                                               'values': [app for _, app, *_ in SUITES[suite]]}]},
-        'includeClusterResources': False, 'namespaceMapping': mapping, 'restorePVs': True,
-        'resourceModifier': {'kind': 'ConfigMap', 'name': 'qualification-readers'},
-    }
-    restore = request('POST', VELERO + '/restores', {
-        'apiVersion': 'velero.io/v1', 'kind': 'Restore',
-        'metadata': {'name': job, 'namespace': 'velero-v2',
-                     'labels': {'backup.homelab.internal/qualification': suite}}, 'spec': spec})
+    restore, progress = start_restore(job, suite, backup, mapping, [app for _, app, *_ in SUITES[suite]])
     uid = restore['metadata']['uid']
-
-    def completed():
-        obj = request('GET', VELERO + '/restores/' + job)
-        status = obj.get('status', {})
-        require(obj['metadata']['uid'] == uid and obj['spec']['namespaceMapping'] == mapping
-                and obj['spec']['backupName'] == spec['backupName'], 'Restore changed')
-        require(status.get('phase') not in ('Failed', 'PartiallyFailed', 'FailedValidation')
-                and not status.get('errors'), 'Velero restore failed')
-        return status.get('phase') == 'Completed'
-
-    wait_for(completed, 2700)
+    wait_for(lambda: progress().get('phase') == 'Completed', 2700)
     downloads = listed('podvolumerestores', 'velero.io/restore-name=' + job)
     require(len(downloads) == len(expected), 'Incomplete transfer set')
     cleanup = {}
