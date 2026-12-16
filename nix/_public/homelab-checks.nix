@@ -35,8 +35,8 @@
         '';
       manifests = check "manifests" [
         python
+        pkgs.fluxcd
         pkgs.kubeconform
-        pkgs.kustomize
       ] "python ops/validation/validate.py";
       tests =
         check "python"

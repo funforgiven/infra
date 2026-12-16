@@ -18,13 +18,12 @@ import yaml
 
 from manifests import (
     RECOVERY_HOLD,
-    apply_postbuild_substitute,
     chart_owner,
     decrypted_objects,
     entrypoints as rendered_entrypoints,
+    flux_builder,
     helm_template,
     key,
-    load_substitute_vars,
     release_values,
     verify_vendors,
 )
@@ -240,18 +239,16 @@ def collect_documents(document, source, batches):
                     collect_documents(item, source + " embedded " + name, batches)
 
 
-def validate(root, kustomize, helm_cache=None, decrypt=False, helm="helm", private_overlay=False, kubeconform="kubeconform"):
+def validate(root, flux, helm_cache=None, decrypt=False, helm="helm", private_overlay=False, kubeconform="kubeconform"):
     bundle = json.loads(gzip.decompress((root / "ops/validation/schemas.json.gz").read_bytes()))
     verify_vendors(root)
-    variables = load_substitute_vars(root)
     all_objects = {}
-    entrypoints = dict(rendered_entrypoints(root, kustomize, private_overlay=private_overlay))
+    entrypoints = dict(rendered_entrypoints(root, flux_builder(root, flux), private_overlay=private_overlay))
     batches = {}
     for source, objects in entrypoints.items():
         for document in objects:
-            substituted = apply_postbuild_substitute(document, variables, source=source)
-            collect_documents(substituted, source, batches)
-            all_objects[key(substituted)] = substituted
+            collect_documents(document, source, batches)
+            all_objects[key(document)] = document
 
     helm_count = 0
     if helm_cache:
@@ -313,7 +310,7 @@ def validate(root, kustomize, helm_cache=None, decrypt=False, helm="helm", priva
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repository-root", type=Path, default=Path.cwd())
-    parser.add_argument("--kustomize", default="kustomize")
+    parser.add_argument("--flux", default="flux")
     parser.add_argument("--kubeconform", default="kubeconform")
     parser.add_argument("--helm", default="helm")
     parser.add_argument("--helm-cache", type=Path)
@@ -322,7 +319,7 @@ def main():
     args = parser.parse_args()
     return validate(
         args.repository_root,
-        args.kustomize,
+        args.flux,
         args.helm_cache,
         args.decrypt,
         args.helm,

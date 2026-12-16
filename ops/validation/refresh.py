@@ -4,7 +4,7 @@ from pathlib import Path
 import argparse, concurrent.futures, gzip, hashlib, io, json, re, subprocess, tarfile
 import requests, yaml
 from helm_values_schema import derived_chart
-from manifests import KUBE_VERSION, chart_owner, decrypted_objects, entrypoints as rendered_entrypoints, helm_template, key, release_values, verify_vendors
+from manifests import KUBE_VERSION, chart_owner, decrypted_objects, entrypoints as rendered_entrypoints, helm_template, key, release_values, render, verify_vendors
 
 
 def main():
@@ -64,7 +64,7 @@ def main():
 
     native=[]
     entrypoints=[]
-    for path,documents in rendered_entrypoints(root,kustomize):
+    for path,documents in rendered_entrypoints(root,lambda path:render(kustomize,path)):
         entrypoints.append({'path':path,'resources':len(documents)})
         native.extend(documents)
     objects={key(d):d for d in native}

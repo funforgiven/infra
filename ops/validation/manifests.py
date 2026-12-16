@@ -5,8 +5,7 @@ Nothing here prints values: failures name only the resource that failed.
 import base64
 import hashlib
 import json
-from pathlib import Path
-import re
+import shutil
 import subprocess
 
 import yaml
@@ -27,62 +26,6 @@ KUBE_VERSION = "1.36.4"
 API_VERSIONS = ("monitoring.coreos.com/v1", "monitoring.coreos.com/v1/ServiceMonitor", "monitoring.coreos.com/v1/PodMonitor")
 # Flux stages labelled with this stay suspended in the recovery overlay.
 RECOVERY_HOLD = ("homelab.internal/recovery", "hold")
-SUBSTITUTE_ANNOTATION = "kustomize.toolkit.fluxcd.io/substitute"
-VAR_PATTERN = re.compile(r"\$\{([^}]+)\}")
-
-EXAMPLE_SUBSTITUTE_VARS = {
-    "CLUSTER_DOMAIN": "example.invalid",
-    "CLUSTER_DOMAIN_REGEX": r"example\.invalid",
-    "CLUSTER_BRAND": "Homelab",
-    "ACME_EMAIL": "admin@example.invalid",
-    "ALERT_EMAIL": "alerts@example.invalid",
-    "GCP_MONITORING_PROJECT_ID": "homelab-monitoring-example",
-    "MEDIA_OWNER_EMAIL": "owner@example.invalid",
-    "R2_ENDPOINT": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com",
-    "R2_ENDPOINT_HOST": "0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com",
-    "R2_VELERO_BUCKET": "homelab-example-homelab-velero",
-    "R2_ZITADEL_BUCKET": "homelab-example-homelab-zitadel",
-    "R2_NETBIRD_BUCKET": "homelab-example-homelab-netbird",
-    "HOME_WAN_IPV4": "198.51.100.10",
-    "CLUSTER_TIMEZONE": "UTC",
-    "CLUSTER_COUNTRY": "US",
-    "CLUSTER_CURRENCY": "USD",
-    "FACTORIO_SERVER_TAG": "homelab",
-    "CLUSTER_API_VIP": "10.0.20.128",
-    "CLUSTER_DNS_VIP": "10.0.20.129",
-    "CLUSTER_MGMT_GW_VIP": "10.0.20.131",
-    "CLUSTER_SERVICES_GW_VIP": "10.0.40.122",
-    "CLUSTER_PUBLIC_GW_VIP": "10.0.40.128",
-    "CLUSTER_NETBIRD_STUN_VIP": "10.0.40.129",
-    "CLUSTER_HA_VIP": "10.0.40.120",
-    "CLUSTER_FACTORIO_VIP": "10.0.40.123",
-    "CLUSTER_VALHEIM_VIP": "10.0.40.124",
-    "CLUSTER_BEAMNG_VIP": "10.0.40.125",
-    "CLUSTER_UNIFI_IP": "10.0.40.127",
-    "CLUSTER_UNIFI_MAC_PRIMARY": "02:00:00:00:01:27",
-    "CLUSTER_UNIFI_MAC_SECONDARY": "02:00:00:00:01:28",
-    "CLUSTER_POD_CIDR": "10.244.0.0/16",
-    "CLUSTER_CEPH_CIDR": "10.0.30.0/24",
-    "CLUSTER_LAN_CIDR": "10.0.10.0/24",
-    "CLUSTER_MGMT_CIDR": "10.0.20.0/24",
-    "CLUSTER_MGMT_ROUTER_IP": "10.0.20.1",
-    "CLUSTER_VPN_ADMIN_CIDR": "10.0.91.0/24",
-    "CLUSTER_VPN_WORKSTATION_IP": "10.0.91.2",
-    "CLUSTER_WORKSTATION_IP": "10.0.10.20",
-    "CLUSTER_WINDOWS_HOST_IP": "10.0.10.106",
-    "CLUSTER_NODE_1_MGMT_IP": "10.0.20.10",
-    "CLUSTER_NODE_2_MGMT_IP": "10.0.20.11",
-    "CLUSTER_NODE_3_MGMT_IP": "10.0.20.12",
-    "CLUSTER_IOT_HA_IP": "10.0.50.10",
-    "CLUSTER_IOT_THREAD_IP": "10.0.50.11",
-    "CLUSTER_NETBIRD_SERVICE_IP": "10.96.0.80",
-    "CLUSTER_ARCHIVE_SERVICE_IP": "10.96.0.81",
-    "CLUSTER_MGMT_VLAN": "20",
-    "CLUSTER_SERVICES_VLAN": "40",
-    "CLUSTER_IOT_VLAN": "50",
-    "GITHUB_OWNER": "example-owner",
-    "ATTIC_PUBLIC_KEY": "homelab:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-}
 
 
 def key(document):
@@ -97,55 +40,28 @@ def merge(left, right):
             left[name] = value
 
 
-def load_substitute_vars(root):
-    """Load real Flux postBuild vars from cluster/waves/cluster-vars.yaml if present, else example defaults."""
-    for rel in ("cluster/waves/cluster-vars.yaml", "cluster/cluster-vars.yaml"):
-        vars_file = root / rel
-        if vars_file.is_file():
-            doc = yaml.safe_load(vars_file.read_text())
-            if isinstance(doc, dict) and doc.get("kind") == "ConfigMap" and isinstance(doc.get("data"), dict):
-                return {str(k): str(v) for k, v in doc["data"].items()}
-    return dict(EXAMPLE_SUBSTITUTE_VARS)
+def flux_builder(root, flux):
+    """Flux dry-runs skip substituteFrom. Supply the same ConfigMap inline over stdin."""
+    variables = yaml.safe_load((root / "cluster/waves/cluster-vars.yaml").read_bytes())
+    if key(variables) != ("ConfigMap", "flux-system", "cluster-vars") or not variables.get("data"):
+        raise ValueError("Missing Flux variables")
+    stage = json.dumps({
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1", "kind": "Kustomization",
+        "metadata": {"name": "validate", "namespace": "flux-system"},
+        "spec": {"postBuild": {"substitute": variables["data"]}},
+    }).encode()
 
+    def build(path):
+        result = subprocess.run(
+            [shutil.which(flux), "build", "kustomization", "validate", "--dry-run", "--in-memory-build",
+             "--strict-substitute", "--kustomization-file=/dev/stdin", "--path", str(path)],
+            input=stage, capture_output=True, env={},
+        )
+        if result.returncode:
+            raise ValueError("Flux build failed for " + str(path))
+        return [document for document in yaml.safe_load_all(result.stdout) if document]
 
-def apply_postbuild_substitute(document, variables, source=""):
-    """Simulate Flux postBuild.substituteFrom and reject unguarded unknown ${...} expressions."""
-    annotations = (document.get("metadata") or {}).get("annotations") or {}
-    if annotations.get(SUBSTITUTE_ANNOTATION) == "disabled":
-        return document
-    # Never run postBuild substitution on SOPS-encrypted Secrets or Flux CRDs themselves.
-    if document.get("kind") == "CustomResourceDefinition":
-        return document
-
-    identity = (
-        f"{document.get('kind', '?')} "
-        f"{(document.get('metadata') or {}).get('namespace', '')}/"
-        f"{(document.get('metadata') or {}).get('name', '')}"
-    )
-
-    def sub_str(text):
-        if "${" not in text:
-            return text
-        def repl(match):
-            expr = match.group(1)
-            if expr in variables:
-                return variables[expr]
-            raise ValueError(
-                f"{source}: {identity} contains unguarded postBuild variable ${{{expr}}}; "
-                "add to cluster-vars or annotate with kustomize.toolkit.fluxcd.io/substitute: disabled"
-            )
-        return VAR_PATTERN.sub(repl, text)
-
-    def walk(node):
-        if isinstance(node, dict):
-            return {k: (v if k == "sops" else walk(v)) for k, v in node.items()}
-        if isinstance(node, list):
-            return [walk(item) for item in node]
-        if isinstance(node, str):
-            return sub_str(node)
-        return node
-
-    return walk(document)
+    return build
 
 
 def verify_vendors(root):
@@ -167,21 +83,23 @@ def render(kustomize, path):
     return [document for document in yaml.safe_load_all(result.stdout) if document]
 
 
-def entrypoints(root, kustomize, private_overlay=False):
+def entrypoints(root, build, private_overlay=False):
     """Yield (relative path, documents) for every Kustomize entrypoint."""
     root = root.resolve()
     cluster = root / "cluster"
     targets = [path.parent.resolve() for path in sorted(cluster.rglob("kustomization.yaml"))]
     if private_overlay:
         # Include stages sourced directly from the public pin, in Flux order.
-        documents = render(kustomize, cluster)
+        documents = build(cluster)
         yield "cluster", documents
         stages = [(root / doc["spec"]["path"]).resolve() for doc in documents
                   if doc["kind"] == "Kustomization" and doc["metadata"]["name"] != "flux-system"]
         targets = [cluster / "recovery", *stages, *targets]
     for path in dict.fromkeys(targets):
+        if not path.is_relative_to(root) or not (path / "kustomization.yaml").is_file():
+            raise ValueError("Invalid Flux path")
         if not private_overlay or path != cluster:
-            yield str(path.relative_to(root)), render(kustomize, path)
+            yield str(path.relative_to(root)), build(path)
 
 
 def decrypted_objects(root):
@@ -225,7 +143,7 @@ def release_values(release, objects, decrypted=None):
             raise ValueError("Missing valuesFrom resource for " + name)
         if reference.get("targetPath"):
             raise ValueError("Explicit targetPath support required")
-        if document.get("sops") or (document["kind"] == "Secret" and decrypted is None):
+        if document.get("sops") or (document["kind"] == "Secret" and source not in (decrypted or {})):
             raise ValueError("Use --decrypt to validate encrypted Helm values")
         values_key = reference.get("valuesKey", "values.yaml")
         if document["kind"] == "Secret":
