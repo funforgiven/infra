@@ -2,7 +2,10 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: shared-restore-settings
+  labels:
+    monitoring.homelab.internal/dedicated-job-alerts: "true"
 spec:
+  timeZone: ${CLUSTER_TIMEZONE}
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600
   failedJobsHistoryLimit: 2

@@ -85,11 +85,8 @@ kind: CronJob
 metadata:
   name: home-automation-restore
   namespace: backup-qualification
-  labels:
-    monitoring.homelab.internal/dedicated-job-alerts: "true"
 spec:
   schedule: 30 5 2 * *
-  timeZone: ${CLUSTER_TIMEZONE}
   successfulJobsHistoryLimit: 2
   jobTemplate:
     spec:
@@ -126,8 +123,7 @@ spec:
       annotations:
         summary: No isolated home automation restore has succeeded within 40 days.
     - alert: HomeAutomationRestoreFailed
-      expr: kube_job_status_failed{namespace="backup-qualification",job_name=~"home-automation-restore-.*"}
-        > 0
+      expr: services_cronjob_unrecovered_failure{namespace="backup-qualification",cronjob="home-automation-restore"}
       for: 15m
       labels:
         severity: critical

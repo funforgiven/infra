@@ -8,15 +8,27 @@ spec:
   - name: job-health
     rules:
     - record: services_cronjob_last_failed_start_timestamp_seconds
-      expr: "max by (namespace, cronjob) (\n  label_replace(\n    (kube_job_status_start_time\n     and\
-        \ on (namespace, job_name) (kube_job_failed{condition=\"true\"} == 1))\n    * on (namespace, job_name)\
-        \ group_left (owner_name)\n    max by (namespace, job_name, owner_name) (kube_job_owner{owner_kind=\"\
-        CronJob\"}),\n    \"cronjob\", \"$1\", \"owner_name\", \"(.+)\"\n  )\n)"
+      expr: |-
+        max by (namespace, cronjob) (
+          label_replace(
+            (kube_job_status_start_time
+             and on (namespace, job_name) (kube_job_failed{condition="true"} == 1))
+            * on (namespace, job_name) group_left (owner_name)
+            max by (namespace, job_name, owner_name) (kube_job_owner{owner_kind="CronJob"}),
+            "cronjob", "$1", "owner_name", "(.+)"
+          )
+        )
     - record: services_cronjob_unrecovered_failure
-      expr: "(\n  (services_cronjob_last_failed_start_timestamp_seconds\n   > on (namespace, cronjob)\n\
-        \   max by (namespace, cronjob) (kube_cronjob_status_last_successful_time))\n  or\n  (services_cronjob_last_failed_start_timestamp_seconds\n\
-        \   unless on (namespace, cronjob)\n   max by (namespace, cronjob) (kube_cronjob_status_last_successful_time))\n\
-        ) and on (namespace, cronjob) (max by (namespace, cronjob) (kube_cronjob_spec_suspend) == 0)"
+      expr: |-
+        (
+          (services_cronjob_last_failed_start_timestamp_seconds
+           > on (namespace, cronjob)
+           max by (namespace, cronjob) (kube_cronjob_status_last_successful_time))
+          or
+          (services_cronjob_last_failed_start_timestamp_seconds
+           unless on (namespace, cronjob)
+           max by (namespace, cronjob) (kube_cronjob_status_last_successful_time))
+        ) and on (namespace, cronjob) (max by (namespace, cronjob) (kube_cronjob_spec_suspend) == 0)
     # CronJobs with service-specific failure alerts opt out with the label
     # monitoring.homelab.internal/dedicated-job-alerts=true (allowlisted in
     # kube-state-metrics).

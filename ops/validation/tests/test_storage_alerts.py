@@ -20,6 +20,24 @@ def scenario(series, *checks):
 
 
 class StorageAlerts(unittest.TestCase):
+    def test_retained_failed_restore_after_successful_retry(self):
+        groups = [g for path in ("observability", "velero/schedules")
+                  for obj in render("kustomize", ROOT / "cluster/infrastructure" / path)
+                  if obj["kind"] == "PrometheusRule" for g in obj["spec"]["groups"]]
+        ns = 'namespace="backup-qualification"'
+        job = ns + ',job_name="home-automation-restore-1"'
+        cron = ns + ',cronjob="home-automation-restore"'
+        failure = "HomeAutomationRestoreFailed"
+        check_rules(groups, [scenario({
+            f'kube_job_status_start_time{{{job}}}': "60x30",
+            f'kube_job_owner{{{job},owner_kind="CronJob",owner_name="home-automation-restore"}}': "1x30",
+            f'kube_job_failed{{{job},condition="true"}}': "0x1 1x28",
+            f'kube_job_status_failed{{{job}}}': "0x1 1x28",
+            f'kube_cronjob_spec_suspend{{{cron}}}': "0x30",
+            f'kube_cronjob_labels{{{cron},label_monitoring_homelab_internal_dedicated_job_alerts="true"}}': "1x30",
+            f'kube_cronjob_status_last_successful_time{{{cron}}}': "0x20 1260x9",
+        }, (failure, "16m", 0), (failure, "19m", 1), ("KubeJobFailed", "19m", 0), (failure, "23m", 0))])
+
     def test_failures_and_recovery(self):
         groups = [group for resource in render("kustomize", ROOT / "cluster/infrastructure/observability")
                   if resource["kind"] == "PrometheusRule" for group in resource["spec"]["groups"]]

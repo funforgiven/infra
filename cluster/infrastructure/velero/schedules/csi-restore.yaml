@@ -3,11 +3,8 @@ kind: CronJob
 metadata:
   name: csi-restore
   namespace: backup-qualification
-  labels:
-    monitoring.homelab.internal/dedicated-job-alerts: "true"
 spec:
   schedule: 0 9 4 * *
-  timeZone: ${CLUSTER_TIMEZONE}
   successfulJobsHistoryLimit: 3
   jobTemplate:
     spec:

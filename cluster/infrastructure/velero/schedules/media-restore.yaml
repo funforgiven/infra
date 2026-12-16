@@ -60,11 +60,8 @@ kind: CronJob
 metadata:
   name: media-restore
   namespace: backup-qualification
-  labels:
-    monitoring.homelab.internal/dedicated-job-alerts: "true"
 spec:
   schedule: 0 9 3 * *
-  timeZone: ${CLUSTER_TIMEZONE}
   successfulJobsHistoryLimit: 3
   jobTemplate:
     spec:
