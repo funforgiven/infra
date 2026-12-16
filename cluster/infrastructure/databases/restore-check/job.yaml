@@ -14,7 +14,7 @@ spec:
   failedJobsHistoryLimit: 2
   jobTemplate:
     spec:
-      activeDeadlineSeconds: 1500
+      activeDeadlineSeconds: 2400
       backoffLimit: 0
       ttlSecondsAfterFinished: 129600
       template:
@@ -41,14 +41,8 @@ spec:
           initContainers:
           - name: download
             image: docker.io/rclone/rclone@sha256:075cf0e4e0f623996646cfb8a434c71cb4fcfe75bbbe27ccbb296ca04a7cd260
+            command: [/bin/sh, /checks/check-pitr.sh, download]
             args:
-            - copy
-            - c:archive/postgresql/$(ARCHIVE_SERVER)
-            - /archive
-            - --max-age=2h
-            - --max-transfer=672Mi
-            # A new retention marker on an old base is not another recent backup.
-            - --exclude=/base/*/annotations/**
             - --use-server-modtime
             - --fast-list
             - --transfers=4
@@ -58,7 +52,7 @@ spec:
             - --low-level-retries=3
             - --contimeout=8s
             - --timeout=40s
-            - --log-file=/dev/null
+            - --log-level=ERROR
             - --stats=0
             env:
             - name: RCLONE_CONFIG
@@ -76,13 +70,16 @@ spec:
             resources:
               requests:
                 cpu: 50m
-                memory: 512Mi
+                memory: 2Gi
               limits:
                 cpu: '1'
-                memory: 1280Mi
+                memory: 8Gi
             volumeMounts:
             - name: archive
               mountPath: /archive
+            - name: checks
+              mountPath: /checks
+              readOnly: true
           containers:
           - name: verify
             image: ghcr.io/cloudnative-pg/postgresql:18.4-standard-trixie@sha256:f0cc49632b5cc1e51f65ba03658c89bd31d64ea2672b14843a808a8d281417e1
@@ -110,7 +107,7 @@ spec:
           - name: archive
             emptyDir:
               medium: Memory
-              sizeLimit: 768Mi
+              sizeLimit: 7Gi
           - name: work
             emptyDir:
               medium: Memory

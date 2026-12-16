@@ -4,6 +4,9 @@ resources:
 - job.yaml
 configMapGenerator:
 - name: postgres-restore
+  options:
+    annotations:
+      kustomize.toolkit.fluxcd.io/substitute: disabled
   files:
   - check-pitr.sh
   - postgresql.conf
