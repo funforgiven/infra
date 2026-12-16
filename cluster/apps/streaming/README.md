@@ -13,7 +13,9 @@ nix run .#cluster-access --accept-flake-config -- cluster -- kubectl -n streamin
 nix run .#cluster-access --accept-flake-config -- cluster -- kubectl -n streaming port-forward service/comet 8000:8000
 ```
 
-- Connect internal manifests inside AIOStreams using `http://aiometadata.streaming.svc.cluster.local:3232/...` and `http://comet.streaming.svc.cluster.local:8000/...`.
+- AIOStreams pins `COMET_URL` to `http://comet.streaming.svc.cluster.local:8000`, hard-blocks `p2p,usenet,stremio-usenet` via `DISABLED_STREAM_TYPES`, reads `FORCED_SERVICE_CREDENTIALS` (`torbox.apiKey=...`), `TMDB_API_KEY`, and `TMDB_ACCESS_TOKEN` from `streaming-runtime`, and ships declarative Owner and Friend profile templates in [templates.yaml](templates.yaml) (`homelab.owner`, `homelab.friend`).
+- AIOMetadata reads `BUILT_IN_TMDB_API_KEY` from `streaming-runtime` (`TMDB_API_KEY`) server-side without exposing it on `/api/config`.
+- Connect internal AIOMetadata manifests inside AIOStreams using `http://aiometadata.streaming.svc.cluster.local:3232/...`.
 
 ## Profile policy and backups
 

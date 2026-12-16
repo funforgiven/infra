@@ -108,7 +108,35 @@ spec:
           value: 'true'
         - name: JELLYFIN_IMAGE_DELIVERY
           value: redirect
-        # Cloud-only delivery: disable built-in proxy, NNTP, native torrents, and *arr APIs.
+        # Self-hosted Comet preset & declarative Homelab templates.
+        - name: COMET_URL
+          value: http://comet.streaming.svc.cluster.local:8000
+        - name: FEATURED_TEMPLATE_IDS
+          value: homelab.owner,homelab.friend
+        - name: VARIANT_ACCESS
+          value: all
+        # Forced TorBox credentials & TMDB keys injected from SOPS (hidden from UI).
+        - name: FORCED_SERVICE_CREDENTIALS
+          valueFrom:
+            secretKeyRef:
+              name: streaming-runtime
+              key: AIOSTREAMS_FORCED_SERVICE_CREDENTIALS
+              optional: true
+        - name: TMDB_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: streaming-runtime
+              key: TMDB_API_KEY
+              optional: true
+        - name: TMDB_ACCESS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: streaming-runtime
+              key: TMDB_ACCESS_TOKEN
+              optional: true
+        # Cloud-only cached TorBox torrent delivery: disable proxy, NNTP, P2P, Usenet, and *arr APIs.
+        - name: DISABLED_STREAM_TYPES
+          value: p2p,usenet,stremio-usenet
         - name: DEFAULT_PROXY_ENABLED
           value: 'false'
         - name: FORCE_PROXY_ENABLED
@@ -170,6 +198,9 @@ spec:
           readOnly: true
         - name: data
           mountPath: /app/data
+        - name: templates
+          mountPath: /app/data/templates
+          readOnly: true
         - name: tmp
           mountPath: /tmp
       volumes:
@@ -182,6 +213,9 @@ spec:
       - name: data
         emptyDir:
           sizeLimit: 128Mi
+      - name: templates
+        configMap:
+          name: aiostreams-templates
       - name: tmp
         emptyDir:
           sizeLimit: 512Mi

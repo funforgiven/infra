@@ -8,6 +8,7 @@ resources:
 - valkey.yaml
 - comet.yaml
 - aiometadata.yaml
+- templates.yaml
 - aiostreams.yaml
 - routes.yaml
 - network-policy.yaml

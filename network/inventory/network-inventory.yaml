@@ -232,6 +232,9 @@ all:
           - <<: *dns_trial
             name: upload.example.invalid
             comment: 'infra: private upload split DNS'
+          - <<: *dns_trial
+            name: watch.example.invalid
+            comment: 'infra: private watch split DNS'
           routeros_unifi_dns:
             name: unifi
             address: 10.0.40.127

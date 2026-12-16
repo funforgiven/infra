@@ -65,6 +65,12 @@ spec:
             secretKeyRef:
               name: streaming-runtime
               key: AIOMETADATA_IMAGE_PROXY_SIGNING_SECRET
+        - name: BUILT_IN_TMDB_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: streaming-runtime
+              key: TMDB_API_KEY
+              optional: true
         - name: META_COLD_STORE_ENABLED
           value: 'false'
         ports:
