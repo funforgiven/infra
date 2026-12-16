@@ -61,3 +61,26 @@ data:
     )
     @ IN NS ns1.ops.${CLUSTER_DOMAIN}.
     @ IN A ${CLUSTER_SERVICES_GW_VIP}
+---
+# Extend K3s' packaged resolver without taking over cluster.local or the
+# public parent. Match single hosts exactly so ACME labels keep working.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  private.server: |
+    ops.${CLUSTER_DOMAIN}:53 {
+        errors
+        cache 30
+        forward . ${CLUSTER_DNS_VIP}
+    }
+    id.${CLUSTER_DOMAIN}:53 audiomuse.${CLUSTER_DOMAIN}:53 home.${CLUSTER_DOMAIN}:53 music.${CLUSTER_DOMAIN}:53 netbird-api.${CLUSTER_DOMAIN}:53 sroster-publisher.${CLUSTER_DOMAIN}:53 upload.${CLUSTER_DOMAIN}:53 {
+        view exact {
+            expr len(split(name(), '.')) == len(split('${CLUSTER_DOMAIN}.', '.')) + 1
+        }
+        errors
+        cache 30
+        forward . ${CLUSTER_DNS_VIP}
+    }
