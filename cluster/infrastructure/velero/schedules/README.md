@@ -42,9 +42,9 @@ adding topology constraints. Keep [isolation](csi-isolation.yaml) in force.
 The [readers](csi-readers.yaml) have
 no production or PV permissions. Keep writable workspaces in bounded memory.
 Disk-backed scratch competes with etcd. The Prometheus reader links immutable
-block files read-only. It accepts an interrupted append only at the newest WAL
-file's exact end, after a clean restart and a sample within two minutes of
-capture. If a check fails, preserve the scratch
+block files read-only. Require a sample within two minutes of capture and
+zero WAL or chunk repairs. A snapshot taken during an append can require
+repair. Test a fresh backup before relying on it. If a check fails, preserve the scratch
 claims, check Restore and DataDownload ownership and inspect the corresponding
 reader. Before releasing a claim, verify that its UID, PV and CSI handle differ
 from production and its bound scratch disk has the Delete policy. Never

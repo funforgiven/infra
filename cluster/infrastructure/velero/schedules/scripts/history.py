@@ -7,7 +7,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -82,33 +81,31 @@ def ready(process, kind):
             return
         except OSError:
             time.sleep(2)
+    print('Readiness failed', kind, 'exit', process.poll(), flush=True)
     raise RuntimeError('Server unavailable')
 
 
-def torn_tail(source, diagnostic):
-    # A live CSI snapshot can end midway through a multi-page append. The
-    # pinned reader reports this at EOF. Repair anywhere else discards data.
-    segments = sorted(p for p in (source / 'wal').iterdir() if p.name.isdigit())
-    last = segments[-1]
-    size = last.stat().st_size
-    errors = re.findall(rb'corruption in segment (\S+) at (\d+): ([^"\n]+)', diagnostic)
-    return size > 0 and errors == [(os.fsencode(DATA / 'wal' / last.name), str(size).encode(), b'last record is torn')]
+def sample(query, **params):
+    series = json.loads(get('/api/v1/query', query=query, **params))['data']['result']
+    if not series:
+        print('No matching historical samples', flush=True)
+        raise ValueError('Empty series')
+    return float(series[0]['value'][1])
 
 
-def verify(kind, captured, diagnostic):
+def verify(kind, captured):
     metrics = get('/metrics').decode()
     if kind == 'prometheus':
         check(captured)
-        result = json.loads(get('/api/v1/query', query='count(last_over_time(up[24h]))'))
-        check(float(result['data']['result'][0]['value'][1]) > 0)
+        # Reject any repair. A query can still succeed after a damaged
+        # segment and everything following it have been discarded.
+        for counter in ('mmap_chunk', 'wal'):
+            if not re.search(rf'^prometheus_tsdb_{counter}_corruptions_total 0$', metrics, re.M):
+                print('Missing or nonzero Prometheus', counter, 'corruption counter', flush=True)
+                raise ValueError('Unverified history')
+        check(sample('count(last_over_time(up[24h]))') > 0)
         # A readable old block alone doesn't qualify a fresh checkpoint.
-        recent = json.loads(get('/api/v1/query', query='time()-max(timestamp(up == 1))', time=captured))
-        check(0 <= float(recent['data']['result'][0]['value'][1]) < 120)
-        check(re.search(r'^prometheus_tsdb_mmap_chunk_corruptions_total 0$', metrics, re.M))
-        if not re.search(r'^prometheus_tsdb_wal_corruptions_total 0$', metrics, re.M):
-            check(re.search(r'^prometheus_tsdb_wal_corruptions_total 1$', metrics, re.M))
-            check(torn_tail(Path('/source/prometheus-db'), os.pread(diagnostic.fileno(), 1 << 20, 0)))
-            return True
+        check(0 <= sample('time()-max(timestamp(up == 1))', time=captured) < 120)
     elif kind == 'loki':
         corruptions = re.findall(r'^loki_ingester_wal_corruptions_total(?:\{.*\})? (\S+)', metrics, re.M)
         check(all(float(count) == 0 for count in corruptions))
@@ -127,24 +124,19 @@ def main(kind, captured=None):
     copy(source, DATA, blocks=kind == 'prometheus')
     args = launch(kind)
     print('Starting', kind, flush=True)
-    for attempt in range(2):
-        with tempfile.TemporaryFile() as log, subprocess.Popen(
-                args, stdout=subprocess.DEVNULL, stderr=log if kind == 'prometheus' else subprocess.DEVNULL,
-                env={'HOME': '/tmp', 'GOMAXPROCS': '2'}) as server:
+    # Server logs may include private labels and samples. Report stages and exit codes only.
+    with subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+                          env={'HOME': '/tmp', 'GOMAXPROCS': '2'}) as server:
+        try:
+            ready(server, kind)
+            print('Checking', kind, flush=True)
+            verify(kind, captured)
+        finally:
+            server.terminate()
             try:
-                ready(server, kind)
-                print('Checking', kind, flush=True)
-                replay_again = verify(kind, captured, log)
-            finally:
-                server.terminate()
-                try:
-                    server.wait(timeout=30)
-                except subprocess.TimeoutExpired:
-                    server.kill()
-        if not replay_again:
-            break
-        check(attempt == 0)
-        print('Incomplete final append at WAL EOF. Checking clean restart.', flush=True)
+                server.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                server.kill()
     print('Verified', kind, flush=True)
 
 
