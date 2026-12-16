@@ -1,4 +1,19 @@
 apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: internal-coredns
+  namespace: services-observability
+spec:
+  namespaceSelector:
+    matchNames: [network-services]
+  selector:
+    matchLabels:
+      monitoring.homelab.internal/target: internal-coredns
+  endpoints:
+  - port: metrics
+    interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
   name: persistent-targets
@@ -22,6 +37,19 @@ spec:
         description: '{{ printf "%.4g" $value }}% of the {{ $labels.job }}/{{ $labels.service }} targets
           in {{ $labels.namespace }} namespace are down.'
         runbook_url: https://runbooks.prometheus-operator.dev/runbooks/general/targetdown
+    - alert: InternalDNSTargetMissing
+      expr: (count(up{service="internal-coredns-metrics"}) or vector(0)) < 2
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: Fewer than two private DNS targets are visible to Prometheus.
+    - alert: InternalDNSReloadFailed
+      expr: max(increase(coredns_reload_failed_total{service="internal-coredns-metrics"}[10m])) > 0
+      labels:
+        severity: warning
+      annotations:
+        summary: Private DNS rejected a configuration change. Check both replicas for stale answers.
   - name: services-statefulset-updates
     rules:
     - alert: KubePodNotReady

@@ -36,7 +36,14 @@ class StorageAlerts(unittest.TestCase):
         low, full = "PostgresVolumeSpaceLow", "PostgresVolumeExhaustion"
         backup, lease = "PostgresBaseBackupUnhealthy", "etcdSlowLeaseOperations"
         wal = "MonitoringHistoryWALFailure"
+        dns = '{service="internal-coredns-metrics",pod="a"}'
         tests = [
+            scenario({}, ("InternalDNSTargetMissing", "6m", 1)),
+            scenario({"up" + dns: "1x30", 'up{service="internal-coredns-metrics",pod="b"}': "_x7 1x23",
+                      "coredns_reload_failed_total" + dns: "0x8 1x21"},
+                     ("InternalDNSTargetMissing", "5m", 1), ("InternalDNSTargetMissing", "8m", 0),
+                     ("InternalDNSReloadFailed", "8m", 0), ("InternalDNSReloadFailed", "11m", 1),
+                     ("InternalDNSReloadFailed", "20m", 0)),
             scenario({'ceph_health_status{namespace="rook-ceph"}': "0x2 1x6 2x3 0x20",
                       'ceph_pg_active{namespace="rook-ceph"}': "81x19 80x4 81x6",
                       'ceph_pg_total{namespace="rook-ceph"}': "81x30",
