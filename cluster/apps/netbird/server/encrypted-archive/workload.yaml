@@ -26,13 +26,20 @@ spec:
   updateStrategy:
     type: RollingUpdate
     rollingUpdate:
-      maxUnavailable: 1
+      maxUnavailable: 0
+      maxSurge: 1
+  minReadySeconds: 10
   template:
     metadata:
       labels:
         app.kubernetes.io/name: netbird-archive-writer
         velero.io/exclude-from-backup: 'true'
+        backup.homelab.internal/transport: postgres-r2
     spec:
+      hostAliases:
+      - ip: ${CLUSTER_ARCHIVE_SERVICE_IP}
+        hostnames:
+        - ${R2_ENDPOINT_HOST}
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -41,48 +48,6 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       automountServiceAccountToken: false
-      initContainers:
-      - name: init-bucket
-        image: docker.io/rclone/rclone@sha256:075cf0e4e0f623996646cfb8a434c71cb4fcfe75bbbe27ccbb296ca04a7cd260
-        command:
-        - /bin/sh
-        - -ec
-        - rclone lsf c:archive/.bucket-initialized | grep -q . || rclone touch c:archive/.bucket-initialized
-        env:
-        - name: RCLONE_CONFIG_B_ACCESS_KEY_ID
-          valueFrom:
-            secretKeyRef:
-              name: netbird-r2-backup
-              key: ACCESS_KEY_ID
-        - name: RCLONE_CONFIG_B_SECRET_ACCESS_KEY
-          valueFrom:
-            secretKeyRef:
-              name: netbird-r2-backup
-              key: ACCESS_SECRET_KEY
-        - name: RCLONE_CONFIG
-          value: /dev/null
-        - name: HOME
-          value: /tmp
-        envFrom:
-        - configMapRef:
-            name: netbird-archive-backend
-        - secretRef:
-            name: netbird-archive-crypto-v1
-        securityContext:
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop:
-            - ALL
-        resources:
-          requests:
-            cpu: 10m
-            memory: 32Mi
-          limits:
-            memory: 128Mi
-        volumeMounts:
-        - name: scratch
-          mountPath: /tmp
       containers:
       - name: crypt
         image: docker.io/rclone/rclone@sha256:075cf0e4e0f623996646cfb8a434c71cb4fcfe75bbbe27ccbb296ca04a7cd260

@@ -9,57 +9,31 @@ spec:
       app.kubernetes.io/name: netbird-archive-writer
   policyTypes:
   - Ingress
-  - Egress
   ingress:
   - from:
     - podSelector:
         matchLabels:
           cnpg.io/cluster: netbird-postgres
-    - podSelector:
-        matchLabels:
-          backup.homelab.internal/archive: netbird-restore
     ports:
     - protocol: TCP
       port: 8443
+---
+# Preserve the pre-upgrade path only for old writer pods during the surge.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: netbird-archive-direct
+  namespace: netbird
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: netbird-archive-writer
+    matchExpressions:
+    - key: backup.homelab.internal/transport
+      operator: DoesNotExist
+  policyTypes:
+  - Egress
   egress:
   - ports:
     - protocol: TCP
       port: 443
----
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: netbird-archive-writer
-  namespace: netbird
-spec:
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: netbird-archive-writer
-  ingress:
-  - fromEndpoints:
-    - matchLabels:
-        cnpg.io/cluster: netbird-postgres
-    - matchLabels:
-        backup.homelab.internal/archive: netbird-restore
-    toPorts:
-    - ports:
-      - port: '8443'
-        protocol: TCP
-  egress:
-  - toEndpoints:
-    - matchLabels:
-        k8s:io.kubernetes.pod.namespace: kube-system
-        k8s:k8s-app: kube-dns
-    toPorts:
-    - ports:
-      - port: '53'
-        protocol: ANY
-      rules:
-        dns:
-        - matchPattern: '*'
-  - toFQDNs:
-    - matchName: ${R2_ENDPOINT_HOST}
-    toPorts:
-    - ports:
-      - port: '443'
-        protocol: TCP

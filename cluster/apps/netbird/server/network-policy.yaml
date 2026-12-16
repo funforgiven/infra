@@ -15,7 +15,12 @@ metadata:
   name: dns
   namespace: netbird
 spec:
-  podSelector: {}
+  podSelector:
+    matchExpressions:
+    - key: backup.homelab.internal/transport
+      operator: NotIn
+      values:
+      - postgres-r2
   policyTypes:
   - Egress
   egress:
