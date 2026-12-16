@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: unifi-cloud-init
+  namespace: unifi
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+type: Opaque
+stringData:
+  userdata: |
+    #cloud-config
+    hostname: unifi
+    manage_etc_hosts: true
+    ssh_pwauth: false
+    ssh_deletekeys: false
+    disable_root: true
+    users:
+    - name: ubuntu
+      groups:
+      - sudo
+      - adm
+      shell: /bin/bash
+      lock_passwd: true
+      sudo:
+      - ALL=(ALL) NOPASSWD:ALL
+    write_files:
+    - path: /usr/local/lib/unifi/admin-ssh.pub
+      permissions: '0644'
+      content: ''
+    - path: /usr/local/lib/unifi/build-admin-ssh-native.sh
+      permissions: '0755'
+      content: ''
+    - path: /usr/local/lib/unifi/install-admin-ssh.sh
+      permissions: '0755'
+      content: ''
+    - path: /usr/local/lib/unifi/bootstrap-admin-ssh.sh
+      permissions: '0755'
+      content: ''
+    - path: /usr/local/lib/unifi/bootstrap.sh
+      permissions: '0755'
+      content: ''
+    - path: /usr/local/lib/unifi/backup.sh
+      permissions: '0755'
+      content: ''
+    - path: /usr/local/lib/unifi/health.sh
+      permissions: '0755'
+      content: ''
+    - path: /usr/local/lib/unifi/inputs.json
+      permissions: '0644'
+      content: ''
+    - path: /etc/nftables.conf
+      permissions: '0600'
+      content: ''
+    runcmd:
+    - - /usr/local/lib/unifi/bootstrap-admin-ssh.sh
+    - - /usr/local/lib/unifi/bootstrap.sh
+    - - systemctl
+      - enable
+      - --now
+      - nftables
+    package_update: true
+    packages:
+    - nftables
+    - build-essential
+    - ca-certificates
+    - curl
+    - gnupg
+    - libpam0g-dev
+    - libselinux1-dev
+    - libssl-dev
+    - openssh-server
+    - qemu-guest-agent
+    - zlib1g-dev
+  networkdata: ''

@@ -1,0 +1,72 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- cloud-init.yaml
+# Inputs are used only at build time. The guest receives one cloud-init Secret.
+configMapGenerator:
+- name: unifi-files
+  options:
+    annotations:
+      config.kubernetes.io/local-config: 'true'
+  files:
+  - build-admin-ssh-native.sh
+  - install-admin-ssh.sh
+  - bootstrap-admin-ssh.sh
+  - bootstrap.sh
+  - backup.sh
+  - health.sh
+  - inputs.json
+  - admin-ssh.pub
+  - nftables.conf
+  - network-config.yaml
+replacements:
+- source: {kind: ConfigMap, name: unifi-files, fieldPath: 'data.[admin-ssh.pub]'}
+  targets:
+  - select: &guest {kind: Secret, name: unifi-cloud-init}
+    fieldPaths:
+    - stringData.userdata.write_files.[path=/usr/local/lib/unifi/admin-ssh.pub].content
+- source: {kind: ConfigMap, name: unifi-files, fieldPath: 'data.[build-admin-ssh-native.sh]'}
+  targets:
+  - select: *guest
+    fieldPaths:
+    - stringData.userdata.write_files.[path=/usr/local/lib/unifi/build-admin-ssh-native.sh].content
+- source: {kind: ConfigMap, name: unifi-files, fieldPath: 'data.[install-admin-ssh.sh]'}
+  targets:
+  - select: *guest
+    fieldPaths:
+    - stringData.userdata.write_files.[path=/usr/local/lib/unifi/install-admin-ssh.sh].content
+- source: {kind: ConfigMap, name: unifi-files, fieldPath: 'data.[bootstrap-admin-ssh.sh]'}
+  targets:
+  - select: *guest
+    fieldPaths:
+    - stringData.userdata.write_files.[path=/usr/local/lib/unifi/bootstrap-admin-ssh.sh].content
+- source: {kind: ConfigMap, name: unifi-files, fieldPath: 'data.[bootstrap.sh]'}
+  targets:
+  - select: *guest
+    fieldPaths:
+    - stringData.userdata.write_files.[path=/usr/local/lib/unifi/bootstrap.sh].content
+- source: {kind: ConfigMap, name: unifi-files, fieldPath: 'data.[backup.sh]'}
+  targets:
+  - select: *guest
+    fieldPaths:
+    - stringData.userdata.write_files.[path=/usr/local/lib/unifi/backup.sh].content
+- source: {kind: ConfigMap, name: unifi-files, fieldPath: 'data.[health.sh]'}
+  targets:
+  - select: *guest
+    fieldPaths:
+    - stringData.userdata.write_files.[path=/usr/local/lib/unifi/health.sh].content
+- source: {kind: ConfigMap, name: unifi-files, fieldPath: 'data.[inputs.json]'}
+  targets:
+  - select: *guest
+    fieldPaths:
+    - stringData.userdata.write_files.[path=/usr/local/lib/unifi/inputs.json].content
+- source: {kind: ConfigMap, name: unifi-files, fieldPath: 'data.[nftables.conf]'}
+  targets:
+  - select: *guest
+    fieldPaths:
+    - stringData.userdata.write_files.[path=/etc/nftables.conf].content
+- source: {kind: ConfigMap, name: unifi-files, fieldPath: 'data.[network-config.yaml]'}
+  targets:
+  - select: *guest
+    fieldPaths:
+    - stringData.networkdata

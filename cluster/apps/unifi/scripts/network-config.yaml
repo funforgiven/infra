@@ -1,0 +1,23 @@
+version: 2
+ethernets:
+  pod:
+    match:
+      macaddress: 02:00:00:00:01:28
+    set-name: pod0
+    dhcp4: true
+    dhcp4-overrides:
+      route-metric: 1000
+  services:
+    match:
+      macaddress: 02:00:00:00:01:27
+    set-name: services0
+    dhcp4: false
+    addresses:
+    - 10.0.40.127/24
+    routes:
+    - to: default
+      via: 10.0.40.1
+      metric: 50
+    nameservers:
+      addresses:
+      - 10.0.40.1

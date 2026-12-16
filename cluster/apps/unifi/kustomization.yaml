@@ -3,4 +3,4 @@ kind: Kustomization
 resources:
 - base
 - secrets-example.yaml
-- cloud-init.yaml
+- scripts
