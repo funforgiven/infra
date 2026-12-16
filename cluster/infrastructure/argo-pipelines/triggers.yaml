@@ -46,6 +46,8 @@ spec:
     name: flux-system
   - kind: GitRepository
     name: sroster
+  - kind: GitRepository
+    name: navidrome-plugins
   inclusionList:
   - '^stored artifact for commit '
 ---
@@ -82,3 +84,23 @@ spec:
       - name: revision
         valueFrom:
           event: payload.metadata.revision
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowEventBinding
+metadata:
+  name: flux-navidrome-plugins
+  namespace: argo
+spec:
+  event:
+    selector: >-
+      discriminator == "flux-git" && payload.involvedObject.kind == "GitRepository"
+      && payload.involvedObject.name == "navidrome-plugins" && payload.reason == "NewArtifact"
+      && payload.metadata.revision matches "^main@sha1:[a-f0-9]{40}$"
+  submit:
+    workflowTemplateRef:
+      name: navidrome-plugins-build
+    arguments:
+      parameters:
+      - name: sha
+        valueFrom:
+          event: 'split(payload.metadata.revision, ":")[1]'

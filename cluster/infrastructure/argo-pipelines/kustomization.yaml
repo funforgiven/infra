@@ -7,4 +7,5 @@ resources:
 - workflow-infra-ci.yaml
 - workflow-sroster-build.yaml
 - workflow-home-assistant-build.yaml
+- workflow-navidrome-plugins.yaml
 - triggers.yaml

@@ -22,3 +22,24 @@ spec:
     branch: main
   secretRef:
     name: flux-image-automation-auth
+---
+# Only changes to the package recipe should emit a new build artifact.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: navidrome-plugins
+  namespace: flux-system
+spec:
+  interval: 10m
+  url: https://github.com/${GITHUB_OWNER}/infra.git
+  ref:
+    branch: main
+  ignore: |
+    /*
+    !/cluster/
+    /cluster/*
+    !/cluster/apps/
+    /cluster/apps/*
+    !/cluster/apps/media/
+    /cluster/apps/media/*
+    !/cluster/apps/media/plugins/

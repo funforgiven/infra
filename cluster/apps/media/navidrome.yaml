@@ -281,3 +281,27 @@ spec:
           defaultMode: 365
       - name: tmp
         emptyDir: {}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: navidrome-registry
+  namespace: media
+spec:
+  refreshInterval: 15m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: tofu-outputs
+  target:
+    name: navidrome-registry
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: '{{ .dockerconfigjson }}'
+  data:
+  - secretKey: dockerconfigjson
+    remoteRef:
+      key: tofu-harbor-outputs
+      property: homelab_pull_dockerconfigjson
