@@ -48,6 +48,21 @@ spec:
       annotations:
         summary: UniFi AP controller is unavailable
         description: Check the unifi VM and uosserver service. APs retain their last configuration.
+    - alert: UniFiBackupRunFailed
+      expr: |-
+        max by (namespace) (
+          node_systemd_unit_state{namespace="unifi",name="unifi-backup.service",state="failed"} == 1
+          or (node_systemd_timer_last_trigger_seconds{namespace="unifi",name="unifi-backup.timer"}
+            > ignoring (name) unifi_backup_last_success_timestamp_seconds)
+          or ((up{namespace="unifi",endpoint="node-metrics"} == 1) unless on (instance)
+            (node_systemd_unit_state{namespace="unifi",name="unifi-backup.timer",state="active"} == 1))
+        )
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: The UniFi backup timer is inactive or the latest backup has not completed.
+        description: Check unifi-backup.timer, unifi-backup.service and the latest Restic success marker.
     - alert: UniFiBackupStale
       expr: time() - unifi_backup_last_success_timestamp_seconds > 129600 or absent(unifi_backup_last_success_timestamp_seconds)
       for: 15m

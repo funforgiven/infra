@@ -20,15 +20,45 @@ def scenario(series, *checks):
 
 
 class StorageAlerts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.groups = [g for path in ("infrastructure/observability", "infrastructure/velero/schedules", "apps/unifi/base")
+                      for obj in render("kustomize", ROOT / "cluster" / path)
+                      if obj["kind"] == "PrometheusRule" for g in obj["spec"]["groups"]]
+
+    def test_local_capture_and_upload_are_independent(self):
+        stale = "HomelabEtcdSnapshotStale"
+        failed = "UniFiBackupRunFailed"
+        timer = 'namespace="unifi",name="unifi-backup.timer"'
+        check_rules(self.groups, [
+            # A restart clears the counter until the first save. Fresh exports alone
+            # must not hide a later missed snapshot or a never-run second voter.
+            scenario({
+                'kube_node_role{role="etcd",node="a"}': "1x570",
+                'kube_node_status_condition{node="a",condition="Ready",status="true"}': "1x570",
+                'kube_node_role{role="etcd",node="b"}': "1x570",
+                'kube_node_status_condition{node="b",condition="Ready",status="true"}': "0x510 1x59",
+                'up{node="a",job="kubelet",metrics_path="/metrics"}': "1x570",
+                'k3s_etcd_snapshot_save_local_duration_seconds_count{node="a",job="kubelet",status="success"}':
+                    "3x2 4x6 stale _x9 1x519 2x30",
+                'homelab_etcd_backup_last_success_timestamp_seconds': "0+60x570",
+            }, (stale, "495m", 0), (stale, "520m", 1), (stale, "535m", 2), (stale, "545m", 1)),
+            scenario({
+                'up{namespace="unifi",endpoint="node-metrics"}': "1x108",
+                f'node_systemd_unit_state{{{timer},state="active"}}': "1x79 0x19 1x10",
+                f'node_systemd_timer_last_trigger_seconds{{{timer}}}': "0x4 300x29 2100x75",
+                'unifi_backup_last_success_timestamp_seconds{namespace="unifi"}': "0x8 540x45 3300x54",
+                'node_systemd_unit_state{namespace="unifi",name="unifi-backup.service",state="failed"}': "0x9 1x19 0x80",
+            }, (failed, "9m", 0), (failed, "26m", 1), (failed, "31m", 0),
+                (failed, "51m", 1), (failed, "57m", 0), (failed, "97m", 1), (failed, "103m", 0)),
+        ])
+
     def test_retained_failed_restore_after_successful_retry(self):
-        groups = [g for path in ("observability", "velero/schedules")
-                  for obj in render("kustomize", ROOT / "cluster/infrastructure" / path)
-                  if obj["kind"] == "PrometheusRule" for g in obj["spec"]["groups"]]
         ns = 'namespace="backup-qualification"'
         job = ns + ',job_name="home-automation-restore-1"'
         cron = ns + ',cronjob="home-automation-restore"'
         failure = "HomeAutomationRestoreFailed"
-        check_rules(groups, [scenario({
+        check_rules(self.groups, [scenario({
             f'kube_job_status_start_time{{{job}}}': "60x30",
             f'kube_job_owner{{{job},owner_kind="CronJob",owner_name="home-automation-restore"}}': "1x30",
             f'kube_job_failed{{{job},condition="true"}}': "0x1 1x28",
@@ -39,8 +69,6 @@ class StorageAlerts(unittest.TestCase):
         }, (failure, "16m", 0), (failure, "19m", 1), ("KubeJobFailed", "19m", 0), (failure, "23m", 0))])
 
     def test_failures_and_recovery(self):
-        groups = [group for resource in render("kustomize", ROOT / "cluster/infrastructure/observability")
-                  if resource["kind"] == "PrometheusRule" for group in resource["spec"]["groups"]]
         primary = '{namespace="identity",pod="pocket-id-postgres-1"}'
         volume = '{namespace="identity",persistentvolumeclaim="pocket-id-postgres-1"}'
         archiver = "cnpg_pg_stat_archiver_last_archived_time" + primary
@@ -131,4 +159,4 @@ class StorageAlerts(unittest.TestCase):
                       "kube_pod_container_state_started" + history[:-1] + ',container="loki"}': "-5000x50 3060x45"},
                      (wal, "49m", 0), (wal, "52m", 1), (wal, "85m", 0)),
         ]
-        check_rules(groups, tests)
+        check_rules(self.groups, tests)
