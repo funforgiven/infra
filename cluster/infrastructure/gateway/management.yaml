@@ -108,6 +108,8 @@ spec:
   - attic.ops.${CLUSTER_DOMAIN}
   - argo.ops.${CLUSTER_DOMAIN}
   - zigbee.ops.${CLUSTER_DOMAIN}
+  - shoko.ops.${CLUSTER_DOMAIN}
+  - infinidysk.ops.${CLUSTER_DOMAIN}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -186,6 +188,8 @@ spec:
   - attic.ops.${CLUSTER_DOMAIN}
   - argo.ops.${CLUSTER_DOMAIN}
   - zigbee.ops.${CLUSTER_DOMAIN}
+  - shoko.ops.${CLUSTER_DOMAIN}
+  - infinidysk.ops.${CLUSTER_DOMAIN}
   - id.${CLUSTER_DOMAIN}
   rules:
   - filters:

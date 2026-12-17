@@ -100,9 +100,10 @@ case "$PGDATABASE" in
     check netbird 'SELECT EXISTS (SELECT FROM accounts) AND EXISTS (SELECT FROM groups) AND EXISTS (SELECT FROM zones) AND EXISTS (SELECT FROM records)'
     check netbird_auth 'SELECT EXISTS (SELECT FROM connector) AND EXISTS (SELECT FROM keys)'
     check netbird_events "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public')" ;;
-  aiostreams)
-    check aiostreams "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'users')"
-    check aiometadata "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'user_configs')" ;;
+  streaming)
+    check reconciler "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'tracked_anime')"
+    check reconciler "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'tracked_releases')"
+    check infinidysk "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public')" ;;
   *) exit 1 ;;
 esac
 stage "Checking indexes"

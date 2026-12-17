@@ -6,8 +6,10 @@ metadata:
     kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
     gateway.homelab.internal/services: allowed
-    gateway.homelab.internal/streaming: allowed
-    pod-security.kubernetes.io/enforce: restricted
+    gateway.homelab.internal/management: allowed
+    # Scoped exception for the read-only rclone-vfs FUSE sidecar (/dev/fuse + CAP_SYS_ADMIN).
+    # All application containers enforce runAsNonRoot, allowPrivilegeEscalation: false, drop: [ALL].
+    pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/enforce-version: v1.35
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/audit-version: v1.35

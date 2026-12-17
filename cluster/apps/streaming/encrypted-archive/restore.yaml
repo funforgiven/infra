@@ -24,4 +24,4 @@ spec:
           - name: verify
             env:
             - name: PGDATABASE
-              value: aiostreams
+              value: streaming

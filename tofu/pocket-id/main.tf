@@ -228,14 +228,38 @@ locals {
       dark_logo_url        = null
       allowed_groups       = ["infra_admin", "sroster_players"]
     }
-    aiostreams = {
-      name                 = "AIOStreams"
-      client_id            = "aiostreams"
+    jellyfin = {
+      name                 = "Jellyfin"
+      client_id            = "jellyfin"
       is_public            = false
       pkce_enabled         = true
-      callback_urls        = ["https://watch.${var.domain}/api/v1/auth/oidc/callback"]
+      callback_urls        = ["https://watch.${var.domain}/sso/OIDC/Callback/pocket-id"]
       logout_callback_urls = ["https://watch.${var.domain}/"]
-      launch_url           = "https://watch.${var.domain}/dashboard"
+      launch_url           = "https://watch.${var.domain}"
+      logo_url             = "${local.icon_base}/svg/jellyfin.svg"
+      dark_logo_url        = "${local.icon_base}/svg/jellyfin-light.svg"
+      allowed_groups       = ["infra_admin"]
+    }
+    shoko = {
+      name                 = "Shoko Server"
+      client_id            = "shoko"
+      is_public            = false
+      pkce_enabled         = true
+      callback_urls        = ["https://shoko.ops.${var.domain}/oauth2/callback"]
+      logout_callback_urls = ["https://shoko.ops.${var.domain}/"]
+      launch_url           = "https://shoko.ops.${var.domain}"
+      logo_url             = "${local.icon_base}/svg/shoko.svg"
+      dark_logo_url        = null
+      allowed_groups       = ["infra_admin"]
+    }
+    infinidysk = {
+      name                 = "InfiniDysk"
+      client_id            = "infinidysk"
+      is_public            = false
+      pkce_enabled         = true
+      callback_urls        = ["https://infinidysk.ops.${var.domain}/oauth2/callback"]
+      logout_callback_urls = ["https://infinidysk.ops.${var.domain}/"]
+      launch_url           = "https://infinidysk.ops.${var.domain}"
       logo_url             = null
       dark_logo_url        = null
       allowed_groups       = ["infra_admin"]
@@ -398,12 +422,32 @@ output "sroster_development_client_secret" {
   sensitive = true
 }
 
-output "aiostreams_client_id" {
-  value     = pocketid_client.app["aiostreams"].id
+output "jellyfin_client_id" {
+  value     = pocketid_client.app["jellyfin"].id
   sensitive = true
 }
 
-output "aiostreams_client_secret" {
-  value     = pocketid_client.app["aiostreams"].client_secret
+output "jellyfin_client_secret" {
+  value     = pocketid_client.app["jellyfin"].client_secret
+  sensitive = true
+}
+
+output "shoko_client_id" {
+  value     = pocketid_client.app["shoko"].id
+  sensitive = true
+}
+
+output "shoko_client_secret" {
+  value     = pocketid_client.app["shoko"].client_secret
+  sensitive = true
+}
+
+output "infinidysk_client_id" {
+  value     = pocketid_client.app["infinidysk"].id
+  sensitive = true
+}
+
+output "infinidysk_client_secret" {
+  value     = pocketid_client.app["infinidysk"].client_secret
   sensitive = true
 }

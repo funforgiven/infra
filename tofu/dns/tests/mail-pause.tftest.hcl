@@ -33,10 +33,10 @@ run "paused_declines_mail_without_advertising_released_ip" {
     condition = (
       toset([for record in cloudflare_dns_record.public_identity : record.name]) == toset(["id.example.invalid"]) &&
       alltrue([for record in concat(values(cloudflare_dns_record.public_identity), [
-        cloudflare_dns_record.netbird, cloudflare_dns_record.netbird_stun, one(cloudflare_dns_record.sroster_public), one(cloudflare_dns_record.streaming_public)
+        cloudflare_dns_record.netbird, cloudflare_dns_record.netbird_stun, one(cloudflare_dns_record.sroster_public)
       ]) : record.type == "A" && record.content == var.homelab_wan_ipv4_address && !record.proxied])
     )
-    error_message = "Pausing mail must preserve the sole public issuer, NetBird, STUN, Sroster and streaming on the WAN gateway."
+    error_message = "Pausing mail must preserve the sole public issuer, NetBird, STUN and Sroster on the WAN gateway."
   }
 
   assert {

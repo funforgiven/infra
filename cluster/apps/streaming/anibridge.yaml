@@ -1,0 +1,200 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: anibridge
+  namespace: streaming
+  labels:
+    app.kubernetes.io/name: anibridge
+    app.kubernetes.io/part-of: streaming
+spec:
+  selector:
+    app.kubernetes.io/name: anibridge
+  ports:
+  - name: http
+    port: 4848
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: anibridge
+  namespace: streaming
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: anibridge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: anibridge
+        app.kubernetes.io/part-of: streaming
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: render-config
+        image: docker.io/python:3.14.6-alpine3.23@sha256:b165067c5afc37fa5608a3c05609cc3d51aafd808a30fbfd822ee594fef55ad4
+        command:
+        - python3
+        - -c
+        - |
+          import json, os, pathlib
+
+          jf_key = os.environ.get("JELLYFIN_API_KEY", "").strip()
+          jf_user = os.environ.get("JELLYFIN_USER", "").strip() or os.environ.get("ANILIST_USERNAME", "").strip()
+          al_token = os.environ.get("ANILIST_TOKEN", "").strip()
+
+          cfg = {
+              "log_level": "INFO",
+              "web": {
+                  "enabled": True,
+                  "host": "0.0.0.0",
+                  "port": 4848,
+                  "allow_config_without_auth": True,
+              },
+              "global_config": {
+                  "library_provider": "jellyfin",
+                  "list_provider": "anilist",
+                  "scan_modes": ["webhook", "poll"],
+                  "poll_interval": 60,
+                  "full_scan": False,
+                  "destructive_sync": False,
+                  "sync_rules": {
+                      "templates": [
+                          "disable_dropped_and_paused",
+                          "disable_user_rating_and_review",
+                          "prevent_regressions",
+                      ]
+                  },
+              },
+              "profiles": {},
+          }
+          if jf_key and al_token and jf_user:
+              cfg["profiles"]["owner"] = {
+                  "library_provider": "jellyfin",
+                  "list_provider": "anilist",
+                  "library_provider_config": {
+                      "jellyfin": {
+                          "url": "http://jellyfin.streaming.svc.cluster.local:8096",
+                          "token": jf_key,
+                          "user": jf_user,
+                          "strict": True,
+                      }
+                  },
+                  "list_provider_config": {
+                      "anilist": {
+                          "token": al_token,
+                      }
+                  },
+              }
+
+          target = pathlib.Path("/config/config.yaml")
+          target.parent.mkdir(parents=True, exist_ok=True)
+          # JSON is valid YAML 1.2 and avoids extra dependencies in the init image.
+          target.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+          os.chmod(target, 0o600)
+        env:
+        - name: ANILIST_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: streaming-runtime
+              key: ANILIST_TOKEN
+        - name: ANILIST_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: streaming-runtime
+              key: ANILIST_USERNAME
+        - name: JELLYFIN_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: streaming-runtime
+              key: JELLYFIN_API_KEY
+              optional: true
+        - name: JELLYFIN_USER
+          valueFrom:
+            secretKeyRef:
+              name: streaming-runtime
+              key: JELLYFIN_USER
+              optional: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+          runAsGroup: 1000
+          runAsNonRoot: true
+          runAsUser: 1000
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        volumeMounts:
+        - name: data
+          mountPath: /config
+        - name: tmp
+          mountPath: /tmp
+      containers:
+      - name: anibridge
+        image: ghcr.io/anibridge/anibridge:v2.2.1@sha256:4ecd6788efcc3375678560a55ae2f38e94fb431a7a0c43e98a50a9c4fa485b46
+        command:
+        - python
+        - /app/main.py
+        env:
+        - name: TZ
+          value: Etc/UTC
+        - name: AB_DATA_PATH
+          value: /config
+        ports:
+        - name: http
+          containerPort: 4848
+        startupProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 5
+          failureThreshold: 24
+        readinessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 15
+        livenessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 30
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 1000
+          runAsNonRoot: true
+          runAsUser: 1000
+        volumeMounts:
+        - name: data
+          mountPath: /config
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: anibridge-data
+      - name: tmp
+        emptyDir: {}

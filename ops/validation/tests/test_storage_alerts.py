@@ -72,7 +72,6 @@ class StorageAlerts(unittest.TestCase):
         primary = '{namespace="identity",pod="pocket-id-postgres-1"}'
         volume = '{namespace="identity",persistentvolumeclaim="pocket-id-postgres-1"}'
         archiver = "cnpg_pg_stat_archiver_last_archived_time" + primary
-        cache = 'namespace="streaming",pod="cache-7"'
         stale = "PostgresWALArchiveStale"
         base = "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp"
         failed = "barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp"
@@ -121,15 +120,8 @@ class StorageAlerts(unittest.TestCase):
             scenario({'services_cronjob_unrecovered_failure{namespace="netbird",cronjob="postgres-restore"}': "60x8 stale"},
                      ("PostgresRestoreFailed", "4m", 0), ("PostgresRestoreFailed", "7m", 1),
                      ("PostgresRestoreFailed", "11m", 0)),
-            # The disposable cache starts unarchived. Adding a Barman sidecar
-            # must include it in freshness checks without a rule change.
-            scenario({archiver: "0x80 4860x30",
-                      f'cnpg_pg_stat_archiver_last_archived_time{{{cache}}}': "0x100 6060x10",
-                      f'kube_pod_info{{{cache},created_by_kind="Cluster",created_by_name="comet-postgres"}}': "1x110",
-                      f'kube_pod_init_container_info{{{cache},container="plugin-barman-cloud"}}': "_x82 1x28",
-                      f'cnpg_collector_pg_wal_archive_status{{{cache},value="ready"}}': "10x5 0x100"},
-                     (backlog, "4m", 1), (stale, "75m", 0), (stale, "77m", 1),
-                     (stale, "84m", 0), (stale, "98m", 1), (stale, "103m", 0)),
+            scenario({archiver: "0x80 4860x30"},
+                     (stale, "75m", 0), (stale, "77m", 1), (stale, "84m", 0)),
             scenario({ready: "0x3 9x3 10x4 0x10"},
                      (backlog, "9m", 0), (backlog, "11m", 1), (backlog, "13m", 0)),
             scenario({archiver: "100x9 700x10", "cnpg_pg_stat_archiver_last_failed_time" + primary: "0x2 180x18"},

@@ -8,12 +8,13 @@ spec:
   imageName: ghcr.io/cloudnative-pg/postgresql:18.4-standard-trixie@sha256:f0cc49632b5cc1e51f65ba03658c89bd31d64ea2672b14843a808a8d281417e1
   primaryUpdateStrategy: unsupervised
   bootstrap:
+    # Preserved from initial cluster bootstrap (immutable in CNPG); active DBs are managed below.
     initdb:
       database: aiostreams
       owner: aiostreams
   managed:
     roles:
-    - name: aiometadata
+    - name: infinidysk
       ensure: present
       login: true
       superuser: false
@@ -22,7 +23,17 @@ spec:
       inherit: true
       replication: false
       passwordSecret:
-        name: aiometadata-postgres-auth
+        name: infinidysk-postgres-auth
+    - name: reconciler
+      ensure: present
+      login: true
+      superuser: false
+      createdb: false
+      createrole: false
+      inherit: true
+      replication: false
+      passwordSecret:
+        name: reconciler-postgres-auth
   storage:
     storageClass: ceph-block
     # Keep room for unarchived WAL during an extended R2 outage.
@@ -68,11 +79,22 @@ spec:
 apiVersion: postgresql.cnpg.io/v1
 kind: Database
 metadata:
-  name: aiometadata
+  name: infinidysk
   namespace: streaming
 spec:
-  name: aiometadata
-  owner: aiometadata
+  name: infinidysk
+  owner: infinidysk
+  cluster:
+    name: streaming-postgres
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: reconciler
+  namespace: streaming
+spec:
+  name: reconciler
+  owner: reconciler
   cluster:
     name: streaming-postgres
 ---
@@ -96,38 +118,3 @@ spec:
     parameters:
       barmanObjectName: streaming-encrypted-writer
   target: prefer-standby
----
-# Separate unarchived PostgreSQL for Comet's re-scrapable torrent hash cache so
-# high-churn scrape writes never bloat R2 WAL archives.
-apiVersion: postgresql.cnpg.io/v1
-kind: Cluster
-metadata:
-  name: comet-postgres
-  namespace: streaming
-spec:
-  instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.4-standard-trixie@sha256:f0cc49632b5cc1e51f65ba03658c89bd31d64ea2672b14843a808a8d281417e1
-  primaryUpdateStrategy: unsupervised
-  bootstrap:
-    initdb:
-      database: comet
-      owner: comet
-  storage:
-    storageClass: ceph-block
-    size: 16Gi
-  resources:
-    requests:
-      cpu: 50m
-      memory: 128Mi
-    limits:
-      memory: 512Mi
-  postgresql:
-    pg_hba:
-    - hostnossl all all all reject
-    - hostnossl replication all all reject
-    parameters:
-      ssl_groups: X25519MLKEM768
-      ssl_tls13_ciphers: TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256
-      max_connections: '80'
-  monitoring:
-    enablePodMonitor: true

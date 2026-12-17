@@ -13,10 +13,6 @@ spec:
     kind: Gateway
     name: public
     sectionName: https-sroster
-  - group: gateway.networking.k8s.io
-    kind: Gateway
-    name: public
-    sectionName: https-streaming
   tls:
     minVersion: '1.3'
     ecdhCurves:
@@ -146,18 +142,3 @@ spec:
         selector:
           matchLabels:
             gateway.homelab.internal/sroster: allowed
-  - name: https-streaming
-    hostname: watch.${CLUSTER_DOMAIN}
-    protocol: HTTPS
-    port: 443
-    tls:
-      mode: Terminate
-      certificateRefs:
-      - kind: Secret
-        name: streaming-public-tls
-    allowedRoutes:
-      namespaces:
-        from: Selector
-        selector:
-          matchLabels:
-            gateway.homelab.internal/streaming: allowed

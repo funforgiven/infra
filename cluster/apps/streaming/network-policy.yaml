@@ -40,12 +40,12 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: aiostreams
+  name: infinidysk
   namespace: streaming
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: aiostreams
+      app.kubernetes.io/name: infinidysk
   policyTypes:
   - Ingress
   - Egress
@@ -57,6 +57,12 @@ spec:
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: services-observability
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: anime-core
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: anime-reconciler
     ports:
     - protocol: TCP
       port: 3000
@@ -68,29 +74,82 @@ spec:
     ports:
     - protocol: TCP
       port: 5432
+  # TorBox NNTP over TLS (563) and HTTPS only; block all private ranges and P2P.
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 0.0.0.0/8
+        - 10.0.0.0/8
+        - 100.64.0.0/10
+        - 127.0.0.0/8
+        - 169.254.0.0/16
+        - 172.16.0.0/12
+        - 192.0.0.0/24
+        - 192.0.2.0/24
+        - 192.168.0.0/16
+        - 198.18.0.0/15
+        - 198.51.100.0/24
+        - 203.0.113.0/24
+        - 224.0.0.0/4
+        - 240.0.0.0/4
+    ports:
+    - protocol: TCP
+      port: 563
+    - protocol: TCP
+      port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: anime-core
+  namespace: streaming
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: anime-core
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: envoy-gateway-system
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: services-observability
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: anime-reconciler
+    ports:
+    - protocol: TCP
+      port: 8096
+    - protocol: TCP
+      port: 8111
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: anibridge
+    ports:
+    - protocol: TCP
+      port: 8096
+  egress:
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: valkey
+          app.kubernetes.io/name: infinidysk
     ports:
     - protocol: TCP
-      port: 6379
+      port: 3000
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: comet
+          app.kubernetes.io/name: anibridge
     ports:
     - protocol: TCP
-      port: 8000
-  - to:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: aiometadata
-    ports:
-    - protocol: TCP
-      port: 3232
-  # Split-horizon OIDC backchannel to https://id.${CLUSTER_DOMAIN} resolves to
-  # the management Gateway VIP and translates via Cilium to port 10443.
+      port: 4848
+  # Split-horizon OIDC backchannel from Jellyfin to https://id.${CLUSTER_DOMAIN}.
   - to:
     - ipBlock:
         cidr: ${CLUSTER_MGMT_GW_VIP}/32
@@ -108,6 +167,7 @@ spec:
     ports:
     - protocol: TCP
       port: 10443
+  # AniDB UDP API (9000) plus public HTTPS/HTTP for AniDB, TMDB, and AniList metadata.
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
@@ -128,19 +188,21 @@ spec:
         - 240.0.0.0/4
     ports:
     - protocol: TCP
-      port: 80
-    - protocol: TCP
       port: 443
+    - protocol: TCP
+      port: 80
+    - protocol: UDP
+      port: 9000
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: comet
+  name: anibridge
   namespace: streaming
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: comet
+      app.kubernetes.io/name: anibridge
   policyTypes:
   - Ingress
   - Egress
@@ -148,22 +210,21 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: aiostreams
+          app.kubernetes.io/name: anime-core
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: services-observability
     ports:
     - protocol: TCP
-      port: 8000
+      port: 4848
   egress:
   - to:
     - podSelector:
         matchLabels:
-          cnpg.io/cluster: comet-postgres
+          app.kubernetes.io/name: anime-core
     ports:
     - protocol: TCP
-      port: 5432
-  # Strict HTTPS-only metadata scraping (no UDP/BitTorrent/P2P egress).
+      port: 8096
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
@@ -189,26 +250,23 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: aiometadata
+  name: anime-reconciler
   namespace: streaming
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: aiometadata
+      app.kubernetes.io/name: anime-reconciler
   policyTypes:
   - Ingress
   - Egress
   ingress:
   - from:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: aiostreams
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: services-observability
     ports:
     - protocol: TCP
-      port: 3232
+      port: 8080
   egress:
   - to:
     - podSelector:
@@ -220,10 +278,19 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: valkey
+          app.kubernetes.io/name: infinidysk
     ports:
     - protocol: TCP
-      port: 6379
+      port: 3000
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: anime-core
+    ports:
+    - protocol: TCP
+      port: 8096
+    - protocol: TCP
+      port: 8111
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
@@ -245,30 +312,6 @@ spec:
     ports:
     - protocol: TCP
       port: 443
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: valkey
-  namespace: streaming
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: valkey
-  policyTypes:
-  - Ingress
-  - Egress
-  ingress:
-  - from:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: aiostreams
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: aiometadata
-    ports:
-    - protocol: TCP
-      port: 6379
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -286,10 +329,10 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: aiostreams
+          app.kubernetes.io/name: infinidysk
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: aiometadata
+          app.kubernetes.io/name: anime-reconciler
     - podSelector:
         matchLabels:
           cnpg.io/cluster: streaming-postgres
@@ -327,52 +370,6 @@ spec:
     ports:
     - protocol: TCP
       port: 8443
-  - ports:
-    - protocol: TCP
-      port: 443
-    - protocol: TCP
-      port: 6443
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: comet-postgres
-  namespace: streaming
-spec:
-  podSelector:
-    matchLabels:
-      cnpg.io/cluster: comet-postgres
-  policyTypes:
-  - Ingress
-  - Egress
-  ingress:
-  - from:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: comet
-    - podSelector:
-        matchLabels:
-          cnpg.io/cluster: comet-postgres
-    ports:
-    - protocol: TCP
-      port: 5432
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: cnpg-system
-    ports:
-    - protocol: TCP
-      port: 8000
-    - protocol: TCP
-      port: 5432
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: services-observability
-    ports:
-    - protocol: TCP
-      port: 9187
-  egress:
   - ports:
     - protocol: TCP
       port: 443
