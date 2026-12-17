@@ -71,6 +71,7 @@ class StorageAlerts(unittest.TestCase):
     def test_failures_and_recovery(self):
         primary = '{namespace="identity",pod="pocket-id-postgres-1"}'
         volume = '{namespace="identity",persistentvolumeclaim="pocket-id-postgres-1"}'
+        stream = '{namespace="streaming",persistentvolumeclaim="streaming-postgres-2"}'
         archiver = "cnpg_pg_stat_archiver_last_archived_time" + primary
         stale = "PostgresWALArchiveStale"
         base = "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp"
@@ -139,6 +140,10 @@ class StorageAlerts(unittest.TestCase):
             scenario({"kubelet_volume_stats_capacity_bytes" + volume: "1000x60",
                       "kubelet_volume_stats_available_bytes" + volume: "950-2x60"},
                      (full, "45m", 1), (low, "45m", 0)),
+            scenario({"kubelet_volume_stats_capacity_bytes" + stream: "1000x95",
+                      "kubelet_volume_stats_available_bytes" + stream: "950-2x30 990x20 140x15 990x25",
+                      'kubelet_volume_stats_available_bytes{namespace="streaming",persistentvolumeclaim="jellyfin-config"}': "950-2x95"},
+                     (full, "9m", 0), (full, "27m", 1), (full, "50m", 0), (full, "65m", 1), (full, "91m", 0)),
             scenario({"etcd_request_duration_seconds_count" + leases: "0+30x9",
                       bucket: "0+30x3 114+30x5"},
                      (lease, "4m", 0), (lease, "6m", 1), (lease, "9m", 0)),
