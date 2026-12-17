@@ -254,9 +254,17 @@ class ShokoClient:
         if not isinstance(items, list):
             return False
         for item in items:
-            hashes = item.get("Hashes") or {}
-            if hashes.get("ED2K"):
+            hashes = item.get("Hashes")
+            if isinstance(hashes, dict) and hashes.get("ED2K"):
                 return True
+            if isinstance(hashes, list):
+                for entry in hashes:
+                    if (
+                        isinstance(entry, dict)
+                        and str(entry.get("Type") or "").upper() == "ED2K"
+                        and entry.get("Value")
+                    ):
+                        return True
         return False
 
     def trigger_import_scan(self) -> None:
