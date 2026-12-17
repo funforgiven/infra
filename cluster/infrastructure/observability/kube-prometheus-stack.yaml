@@ -61,6 +61,14 @@ spec:
         KubeJobFailed: true
         KubeStatefulSetUpdateNotRolledOut: true
         KubePodNotReady: true
+        # Stable collector-independent identities in persistent-targets.yaml.
+        KubeDeploymentReplicasMismatch: true
+        KubeDeploymentRolloutStuck: true
+        KubeDaemonSetRolloutStuck: true
+        KubeDaemonSetMisScheduled: true
+        KubePdbNotEnoughHealthyPods: true
+        KubeNodeNotReady: true
+        KubeNodeUnreachable: true
     prometheus-node-exporter:
       image:
         digest: sha256:8c9bac11973b94b59be88d6e11fee4429aa743c8846cdc75d65b18db33f6a106
