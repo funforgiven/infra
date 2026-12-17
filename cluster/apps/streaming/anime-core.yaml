@@ -284,16 +284,6 @@ spec:
           value: /config/log
         - name: JELLYFIN_CACHE_DIR
           value: /cache
-        - name: JELLYFIN_OIDC_CLIENT_ID
-          valueFrom:
-            secretKeyRef:
-              name: jellyfin-oidc
-              key: client-id
-        - name: JELLYFIN_OIDC_CLIENT_SECRET
-          valueFrom:
-            secretKeyRef:
-              name: jellyfin-oidc
-              key: client-secret
         ports:
         - name: jellyfin
           containerPort: 8096
@@ -337,9 +327,16 @@ spec:
           mountPath: /mnt/usenet
           mountPropagation: HostToContainer
           readOnly: true
+        - name: jellyfin-oidc
+          mountPath: /run/secrets/oidc
+          readOnly: true
         - name: tmp
           mountPath: /tmp
       volumes:
+      - name: jellyfin-oidc
+        secret:
+          secretName: jellyfin-oidc
+          defaultMode: 256
       - name: plugins
         image:
           reference: harbor.ops.${CLUSTER_DOMAIN}/homelab/streaming-plugins:placeholder
