@@ -192,12 +192,8 @@ spec:
             cpu: '2'
             memory: 16Gi
         securityContext:
-          allowPrivilegeEscalation: false
-          capabilities:
-            drop:
-            - ALL
-            add:
-            - SYS_ADMIN
+          # Kubernetes requires privileged: true for Bidirectional FUSE mount propagation.
+          privileged: true
           readOnlyRootFilesystem: true
           runAsGroup: 0
           runAsUser: 0
