@@ -88,7 +88,6 @@ locals {
       name                 = "Kubernetes Homelab"
       client_id            = "kubernetes-homelab"
       is_public            = true
-      pkce_enabled         = true
       callback_urls        = ["http://localhost:8000", "http://localhost:18000"]
       logout_callback_urls = null
       launch_url           = null
@@ -99,8 +98,6 @@ locals {
     grafana = {
       name                 = "Grafana"
       client_id            = "grafana"
-      is_public            = false
-      pkce_enabled         = true
       callback_urls        = ["https://grafana.ops.${var.domain}/login/generic_oauth"]
       logout_callback_urls = ["https://grafana.ops.${var.domain}/"]
       launch_url           = "https://grafana.ops.${var.domain}"
@@ -111,8 +108,7 @@ locals {
     argo = {
       name                 = "Argo Workflows"
       client_id            = "argo-workflows"
-      is_public            = false
-      pkce_enabled         = false
+      pkce_enabled         = false # Argo Workflows 4.1.7 sends no verifier.
       callback_urls        = ["https://argo.ops.${var.domain}/oauth2/callback"]
       logout_callback_urls = ["https://argo.ops.${var.domain}/"]
       launch_url           = "https://argo.ops.${var.domain}"
@@ -123,8 +119,6 @@ locals {
     harbor = {
       name                 = "Harbor"
       client_id            = "harbor"
-      is_public            = false
-      pkce_enabled         = true
       callback_urls        = ["https://harbor.ops.${var.domain}/c/oidc/callback"]
       logout_callback_urls = ["https://harbor.ops.${var.domain}/"]
       launch_url           = "https://harbor.ops.${var.domain}"
@@ -135,8 +129,6 @@ locals {
     home_assistant = {
       name                 = "Home Assistant"
       client_id            = "home-assistant"
-      is_public            = false
-      pkce_enabled         = true
       callback_urls        = ["https://home.${var.domain}/auth/oidc/callback"]
       logout_callback_urls = ["https://home.${var.domain}/"]
       launch_url           = "https://home.${var.domain}"
@@ -147,8 +139,6 @@ locals {
     zigbee = {
       name                 = "Zigbee2MQTT"
       client_id            = "zigbee2mqtt"
-      is_public            = false
-      pkce_enabled         = true
       callback_urls        = ["https://zigbee.ops.${var.domain}/oauth2/callback"]
       logout_callback_urls = ["https://zigbee.ops.${var.domain}/"]
       launch_url           = "https://zigbee.ops.${var.domain}"
@@ -159,8 +149,6 @@ locals {
     navidrome = {
       name                 = "Navidrome"
       client_id            = "navidrome"
-      is_public            = false
-      pkce_enabled         = true
       callback_urls        = ["https://music.${var.domain}/oauth2/callback"]
       logout_callback_urls = ["https://music.${var.domain}/"]
       launch_url           = "https://music.${var.domain}"
@@ -171,8 +159,6 @@ locals {
     audiomuse = {
       name                 = "AudioMuse"
       client_id            = "audiomuse"
-      is_public            = false
-      pkce_enabled         = true
       callback_urls        = ["https://audiomuse.${var.domain}/oauth2/callback"]
       logout_callback_urls = ["https://audiomuse.${var.domain}/"]
       launch_url           = "https://audiomuse.${var.domain}"
@@ -183,8 +169,7 @@ locals {
     sftpgo = {
       name                 = "SFTPGo Music Upload"
       client_id            = "sftpgo"
-      is_public            = false
-      pkce_enabled         = false
+      pkce_enabled         = false # SFTPGo 2.7.5 sends no verifier.
       callback_urls        = ["https://upload.${var.domain}/web/oidc/redirect"]
       logout_callback_urls = ["https://upload.${var.domain}/web/client/logout"]
       launch_url           = "https://upload.${var.domain}"
@@ -195,8 +180,6 @@ locals {
     netbird = {
       name                 = "NetBird"
       client_id            = "netbird"
-      is_public            = false
-      pkce_enabled         = false
       callback_urls        = ["https://netbird.${var.domain}/oauth2/callback"]
       logout_callback_urls = null
       launch_url           = null
@@ -207,8 +190,6 @@ locals {
     sroster_production = {
       name                 = "Sroster"
       client_id            = "sroster-production"
-      is_public            = false
-      pkce_enabled         = true
       callback_urls        = ["https://sroster.${var.domain}/auth/callback"]
       logout_callback_urls = ["https://sroster.${var.domain}/"]
       launch_url           = "https://sroster.${var.domain}"
@@ -219,8 +200,6 @@ locals {
     sroster_development = {
       name                 = "Sroster Local Development"
       client_id            = "sroster-development"
-      is_public            = false
-      pkce_enabled         = true
       callback_urls        = ["http://localhost:8000/auth/callback"]
       logout_callback_urls = ["http://localhost:8000/"]
       launch_url           = null
@@ -231,8 +210,6 @@ locals {
     jellyfin = {
       name                 = "Jellyfin"
       client_id            = "jellyfin"
-      is_public            = false
-      pkce_enabled         = true
       callback_urls        = ["https://watch.${var.domain}/sso/OIDC/Callback/pocket-id"]
       logout_callback_urls = ["https://watch.${var.domain}/"]
       launch_url           = "https://watch.${var.domain}"
@@ -243,8 +220,6 @@ locals {
     shoko = {
       name                 = "Shoko Server"
       client_id            = "shoko"
-      is_public            = false
-      pkce_enabled         = true
       callback_urls        = ["https://shoko.ops.${var.domain}/oauth2/callback"]
       logout_callback_urls = ["https://shoko.ops.${var.domain}/"]
       launch_url           = "https://shoko.ops.${var.domain}"
@@ -255,8 +230,6 @@ locals {
     infinidysk = {
       name                 = "InfiniDysk"
       client_id            = "infinidysk"
-      is_public            = false
-      pkce_enabled         = true
       callback_urls        = ["https://infinidysk.ops.${var.domain}/oauth2/callback"]
       logout_callback_urls = ["https://infinidysk.ops.${var.domain}/"]
       launch_url           = "https://infinidysk.ops.${var.domain}"
@@ -289,14 +262,21 @@ resource "pocketid_client" "app" {
 
   name                 = each.value.name
   client_id            = each.value.client_id
-  is_public            = each.value.is_public
-  pkce_enabled         = each.value.pkce_enabled
+  is_public            = lookup(each.value, "is_public", false)
+  pkce_enabled         = lookup(each.value, "pkce_enabled", true)
   callback_urls        = each.value.callback_urls
   logout_callback_urls = each.value.logout_callback_urls
   launch_url           = each.value.launch_url
   logo_url             = each.value.logo_url
   dark_logo_url        = each.value.dark_logo_url
   allowed_user_groups  = [for g in each.value.allowed_groups : pocketid_group.role[g].id]
+
+  lifecycle {
+    precondition {
+      condition     = length(each.value.allowed_groups) > 0
+      error_message = "Pocket ID grants access to every user when the group list is empty."
+    }
+  }
 }
 
 output "owner_user_id" {
