@@ -15,10 +15,11 @@ mock_provider "harbor" {
 }
 
 variables {
-  domain               = "example.invalid"
-  harbor_password      = "test"
-  harbor_client_id     = "test-harbor"
-  harbor_client_secret = "test"
+  domain                  = "example.invalid"
+  harbor_password         = "test"
+  harbor_client_id        = "test-harbor"
+  harbor_client_secret    = "test"
+  harbor_client_secret_id = "mock-rotation-id"
 }
 
 run "private_projects_and_oidc" {
@@ -33,6 +34,14 @@ run "private_projects_and_oidc" {
       harbor_config_auth.oidc.oidc_admin_group == "infra-admin"
     )
     error_message = "Harbor must use the verified Pocket ID issuer with the restricted admin group."
+  }
+
+  assert {
+    condition = (
+      harbor_config_auth.oidc.oidc_client_secret == null &&
+      harbor_config_auth.oidc.oidc_client_secret_wo_version == parseint(substr(sha256(var.harbor_client_secret_id), 0, 13), 16)
+    )
+    error_message = "Use a write-only secret and track rotation with the Pocket ID identifier."
   }
 
   assert {
@@ -65,4 +74,12 @@ run "private_projects_and_oidc" {
     ])
     error_message = "Both projects must retain the latest 15 pushes under the daily policy."
   }
+}
+
+run "reject_empty_rotation_identifier" {
+  command = plan
+  variables {
+    harbor_client_secret_id = " "
+  }
+  expect_failures = [var.harbor_client_secret_id]
 }

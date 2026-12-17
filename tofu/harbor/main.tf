@@ -38,12 +38,18 @@ variable "harbor_client_secret" {
   description = "Pocket ID OIDC client secret for Harbor SSO"
   type        = string
   sensitive   = true
+  ephemeral   = true
 }
 
 variable "harbor_client_secret_id" {
   description = "Pocket ID identifier of the current Harbor client secret"
   type        = string
-  default     = null
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.harbor_client_secret_id)) > 0
+    error_message = "The Pocket ID rotation identifier is required."
+  }
 }
 
 variable "oidc_name" {
@@ -64,19 +70,21 @@ resource "harbor_config_system" "main" {
 }
 
 resource "harbor_config_auth" "oidc" {
-  auth_mode          = "oidc_auth"
-  primary_auth_mode  = true
-  oidc_name          = var.oidc_name
-  oidc_endpoint      = "https://id.${var.domain}"
-  oidc_client_id     = var.harbor_client_id
-  oidc_client_secret = var.harbor_client_secret
-  oidc_scope         = "openid,profile,email,groups"
-  oidc_groups_claim  = "groups"
-  oidc_admin_group   = "infra-admin"
-  oidc_user_claim    = "preferred_username"
-  oidc_verify_cert   = true
-  oidc_auto_onboard  = true
-  oidc_logout        = true
+  auth_mode         = "oidc_auth"
+  primary_auth_mode = true
+  oidc_name         = var.oidc_name
+  oidc_endpoint     = "https://id.${var.domain}"
+  oidc_client_id    = var.harbor_client_id
+  # Harbor requires a numeric rotation marker. Derive it from the ID only.
+  oidc_client_secret_wo         = var.harbor_client_secret
+  oidc_client_secret_wo_version = parseint(substr(sha256(var.harbor_client_secret_id), 0, 13), 16)
+  oidc_scope                    = "openid,profile,email,groups"
+  oidc_groups_claim             = "groups"
+  oidc_admin_group              = "infra-admin"
+  oidc_user_claim               = "preferred_username"
+  oidc_verify_cert              = true
+  oidc_auto_onboard             = true
+  oidc_logout                   = true
 }
 
 resource "harbor_project" "sroster" {
