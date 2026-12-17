@@ -6,77 +6,62 @@ import sys
 import tarfile
 import tempfile
 import unittest
-
-import jsonschema
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import helm_values_schema as schemas
+from manifests import decrypted_objects, release_values, unpack_chart
 
 
-class OfflineValuesSchemas(unittest.TestCase):
-    def fixture(self):
-        remote = {'$id': 'https://example.test/definitions.json', 'definitions': {
-            'Leaf': {'type': 'integer'},
-            'Object': {'type': 'object', 'properties': {'id': {'type': 'integer'}, '$ref': {'type': 'string'},
-                       'value': {'$ref': '#/definitions/Leaf'}}, 'required': ['value']},
-        }}
-        payload = json.dumps(remote).encode()
-        url = 'https://example.test/definitions.json'
-        pins = {url: {'url': 'https://example.test/immutable.json',
-                      'sha256': hashlib.sha256(payload).hexdigest()}}
-        root = {'type': 'object', 'properties': {'native': {'$ref': url + '#/definitions/Object'},
-                'local': {'$ref': '#/definitions/Local'}}, 'definitions': {'Local': {'type': 'string'}}}
-        return root, payload, pins
-
-    def test_remote_and_local_reference_scopes_preserved(self):
-        root, payload, pins = self.fixture()
-        original = json.dumps(root)
-        derived, sources = schemas.inline(root, lambda url: payload, pins)
-        validator = jsonschema.Draft7Validator(derived)
-        self.assertEqual(list(validator.iter_errors({'native': {'id': 1, '$ref': 'literal-property', 'value': 2}, 'local': 'ok'})), [])
-        self.assertTrue(list(validator.iter_errors({'native': {'value': 'wrong'}, 'local': 'ok'})))
-        self.assertTrue(list(validator.iter_errors({'native': {'id': 'wrong', 'value': 2}, 'local': 'ok'})))
-        self.assertTrue(list(validator.iter_errors({'native': {'value': 2}, 'local': 42})))
-        self.assertEqual(json.dumps(root), original)
-        self.assertEqual(sources[0]['url'], pins[next(iter(pins))]['url'])
-        self.assertNotIn('"$id"', json.dumps(derived))
-
-    def test_unknown_external_reference_never_fetched(self):
-        root, payload, pins = self.fixture()
-        root['properties']['native']['$ref'] = 'https://unapproved.test/schema.json'
-        def fetch(url):
-            self.fail('unapproved source was fetched')
-        with self.assertRaises(ValueError):
-            schemas.inline(root, fetch, pins)
-
-    def test_external_payload_digest_must_match(self):
-        root, payload, pins = self.fixture()
-        with self.assertRaises(ValueError):
-            schemas.inline(root, lambda url: payload + b' ', pins)
-
-    def test_validation_copy_expands_dependency_without_changing_archive(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            original = directory / 'original'
-            dependencies = original / 'charts'
-            dependencies.mkdir(parents=True)
-            (original / 'Chart.yaml').write_text('apiVersion: v2\nname: fixture\nversion: 1.0.0\n')
-            archive_path = dependencies / 'dependency.tgz'
-            with tarfile.open(archive_path, 'w:gz') as archive:
-                for name, content in [('dependency/Chart.yaml', b'apiVersion: v2\nname: dependency\nversion: 1.0.0\n'),
-                                      ('dependency/values.schema.json', b'{"type":"object"}')]:
-                    member = tarfile.TarInfo(name)
-                    member.size = len(content)
-                    archive.addfile(member, io.BytesIO(content))
-            before = archive_path.read_bytes()
-            cache = directory / 'cache'
-            cache.mkdir()
-            derived, changes = schemas.derived_chart(original, cache, lambda url: self.fail('unexpected fetch'))
-            self.assertEqual(archive_path.read_bytes(), before)
-            self.assertFalse((derived / 'charts/dependency.tgz').exists())
-            self.assertTrue((derived / 'charts/dependency/values.schema.json').is_file())
-            self.assertEqual(changes, [])
+def archive(files=None):
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w:gz") as package:
+        for name, content in {"Chart.yaml": b"name: test", **(files or {})}.items():
+            entry = tarfile.TarInfo("test/" + name)
+            entry.size = len(content)
+            package.addfile(entry, io.BytesIO(content))
+    return data.getvalue()
 
 
-if __name__ == '__main__':
-    unittest.main()
+class OfflineCharts(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def pin(self, payload):
+        digest = hashlib.sha256(payload).hexdigest()
+        (self.root / (digest + ".tgz")).write_bytes(payload)
+        return {"archiveSHA256": digest}
+
+    def test_nested_schema_resolution_stays_local(self):
+        def nested(ref):
+            values = json.dumps({"$defs": {"port": {"type": "integer"}}, "$ref": ref}).encode()
+            dep = archive({"values.schema.json": values})
+            return self.pin(archive({"charts/test.tgz": dep}))
+
+        unpack_chart(self.root, nested("#/$defs/port"), self.root / "ok")
+        for scheme in ("file:///tmp/other", "https://example.invalid/schema"):
+            with self.assertRaisesRegex(ValueError, "External"):
+                unpack_chart(self.root, nested(scheme), self.root / scheme.split(":")[0])
+
+    def test_changed_dependency_cannot_be_rendered(self):
+        source = self.pin(archive())
+        dependency = self.pin(archive({"values.yaml": b"key: value"}))
+        source["dependencies"] = [dependency]
+        (self.root / (dependency["archiveSHA256"] + ".tgz")).write_bytes(archive())
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            unpack_chart(self.root, source, self.root / "out")
+
+    def test_schema_refresh_needs_no_credentials_but_full_render_does(self):
+        release = {"kind": "HelmRelease", "metadata": {"namespace": "app", "name": "example"},
+                   "spec": {"valuesFrom": [{"kind": "Secret", "name": "values"}]}}
+        self.assertEqual(release_values(release, {}, schema_only=True), {})
+        with self.assertRaisesRegex(ValueError, "Missing valuesFrom"):
+            release_values(release, {})
+        cluster = self.root / "cluster"
+        cluster.mkdir()
+        for name in ("values", "unrelated"):
+            (cluster / (name + ".sops.yaml")).write_text(f"kind: Secret\nmetadata: {{name: {name}, namespace: app}}")
+        with patch("manifests._decrypt_sops", return_value=[]) as decrypt:
+            decrypted_objects(self.root, [release])
+            decrypt.assert_called_once_with(cluster / "values.sops.yaml")

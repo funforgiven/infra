@@ -19,6 +19,7 @@ _: {
             config.files.writer.drv
             config.treefmt.build.wrapper
             pkgs.age
+            pkgs.fluxcd
             pkgs.gitMinimal
             pkgs.gitleaks
             pkgs.kubeconform

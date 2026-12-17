@@ -19,7 +19,6 @@
         ps.ansible
         ps.ansible-core
         ps.jsonpatch
-        ps.jsonschema
         ps.pyyaml
         ps.requests
       ]);

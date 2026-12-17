@@ -1,185 +1,150 @@
 #!/usr/bin/env python3
-"""Fetch only public pinned upstream sources; decrypted Helm values stay in memory."""
+"""Refresh the public offline schema bundle and cache of verified chart archives."""
+import argparse
+import concurrent.futures
+import gzip
+import hashlib
+import json
 from pathlib import Path
-import argparse, concurrent.futures, gzip, hashlib, io, json, re, subprocess, tarfile
-import requests, yaml
-from helm_values_schema import derived_chart
-from manifests import KUBE_VERSION, chart_owner, decrypted_objects, entrypoints as rendered_entrypoints, helm_template, key, release_values, render, verify_vendors
+import subprocess
+import tempfile
+from urllib.parse import urljoin
+
+import requests
+import yaml
+
+from manifests import (KUBE_VERSION, chart_source, entrypoints, flux_builder, helm_template,
+                       key, release_values, unpack_chart, verify_vendors)
+
+
+def download(url):
+    if not url.startswith("https://"):
+        raise ValueError("Expected an HTTPS source")
+    response = requests.get(url, timeout=120)
+    response.raise_for_status()
+    return response.content
+
+
+def fetch_chart(helm, cache, pin, previous=None):
+    source = dict(pin)
+    if previous and pin.items() <= previous.items():
+        source.update(previous)
+    elif "repository" in pin:
+        index = yaml.safe_load(download(pin["repository"].rstrip("/") + "/index.yaml"))
+        entry = next(item for item in index["entries"][pin["chart"]] if item["version"] == pin["ref"])
+        source.update(url=urljoin(pin["repository"].rstrip("/") + "/", entry["urls"][0]), archiveSHA256=entry["digest"])
+
+    digest = source.get("archiveSHA256")
+    if not digest or not (cache / (digest + ".tgz")).exists():
+        if source["url"].startswith("oci://"):
+            with tempfile.TemporaryDirectory() as temp:
+                url = source["url"] if "repository" in source else source["url"] + "@" + source["ref"]
+                subprocess.run([helm, "pull", url, "--destination", temp],
+                               capture_output=True, check=True, timeout=120)
+                archive, = Path(temp).glob("*.tgz")
+                data = archive.read_bytes()
+        else:
+            data = download(source["url"])
+        actual = hashlib.sha256(data).hexdigest()
+        if digest and actual != digest:
+            raise ValueError("Upstream chart checksum mismatch")
+        (cache / (actual + ".tgz")).write_bytes(data)
+        source["archiveSHA256"] = actual
+    return source
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Refresh pinned schemas and a local Helm chart cache; no cluster calls.")
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repository-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--cache", type=Path, required=True)
-    parser.add_argument("--kustomize", default="kustomize")
+    parser.add_argument("--flux", default="flux")
     parser.add_argument("--helm", default="helm")
     args = parser.parse_args()
-    root=args.repository_root.resolve()
-    cache=args.cache.resolve()
+    root = args.repository_root.resolve()
+    cache = args.cache.resolve()
     cache.mkdir(parents=True, exist_ok=True)
-    kustomize=args.kustomize
-    helm=args.helm
+    output = root / "ops/validation"
+    previous = json.loads((output / "sources.json").read_text())
+    vendors, vendor_digest = verify_vendors(root)
+    native = [d for _, docs in entrypoints(root, flux_builder(root, args.flux)) for d in docs]
+    objects = {key(d): d for d in native}
+    releases = [d for d in objects.values() if d["kind"] == "HelmRelease"]
+    sources = dict(chart_source(release, objects) for release in releases)
 
-    def fetch(url):
-        digest=hashlib.sha256(url.encode()).hexdigest()
-        target=cache/(digest+'.download')
-        if not target.exists():
-            response=requests.get(url,timeout=120);response.raise_for_status()
-            target.write_bytes(response.content)
-        return target.read_bytes()
+    def fetch(item):
+        name, pin = item
+        source = fetch_chart(args.helm, cache, pin, previous["charts"].get(name))
+        prior = source.pop("dependencies", [])
+        if "path" in pin:
+            with tempfile.TemporaryDirectory() as temp:
+                lock = unpack_chart(cache, source, Path(temp)) / "Chart.lock"
+                if lock.is_file():
+                    for dep in yaml.safe_load(lock.read_bytes())["dependencies"]:
+                        spec = dict(repository=dep["repository"], chart=dep["name"], ref=dep["version"])
+                        known = next((p for p in prior if p.get("chart") == dep["name"]), None)
+                        source.setdefault("dependencies", []).append(fetch_chart(args.helm, cache, spec, known))
+        return name, source
 
-    def unpack(payload,target):
-        if not target.exists():
-            target.mkdir()
-            with tarfile.open(fileobj=io.BytesIO(payload)) as archive: archive.extractall(target,filter='data')
-        return next(p for p in target.iterdir() if p.is_dir())
-
-    def oci(source):
-        location=source['spec']['url'].removeprefix('oci://')
-        registry,repository=location.split('/',1)
-        if registry=='docker.io': registry='registry-1.docker.io'
-        digest=source['spec']['ref']['digest']
-        session=requests.Session()
-        def get(path):
-            response=session.get('https://'+registry+'/v2/'+repository+'/'+path,headers={'Accept':'application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'},timeout=120)
-            if response.status_code==401:
-                params=dict(re.findall(r'(\w+)="([^"]+)"',response.headers['WWW-Authenticate']))
-                token=requests.get(params.pop('realm'),params=params,timeout=60);token.raise_for_status()
-                session.headers['Authorization']='Bearer '+token.json()['token']
-                response=session.get(response.url,headers={'Accept':'application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'},timeout=120)
-            response.raise_for_status();return response.content
-        manifest_path=cache/(digest.removeprefix('sha256:')+'.manifest.json')
-        if manifest_path.exists(): manifest_bytes=manifest_path.read_bytes()
-        else: manifest_bytes=get('manifests/'+digest);manifest_path.write_bytes(manifest_bytes)
-        assert 'sha256:'+hashlib.sha256(manifest_bytes).hexdigest()==digest
-        manifest=json.loads(manifest_bytes)
-        layer=next(l for l in manifest['layers'] if l['mediaType']=='application/vnd.cncf.helm.chart.content.v1.tar+gzip')
-        layer_path=cache/(layer['digest'].removeprefix('sha256:')+'.tgz')
-        if layer_path.exists(): payload=layer_path.read_bytes()
-        else: payload=get('blobs/'+layer['digest']);layer_path.write_bytes(payload)
-        assert 'sha256:'+hashlib.sha256(payload).hexdigest()==layer['digest']
-        return unpack(payload,cache/(layer['digest'].removeprefix('sha256:')+'.chart')), {'url':source['spec']['url'],'ref':digest,'archiveSHA256':hashlib.sha256(payload).hexdigest()}
-
-    vendors=verify_vendors(root)
-
-    native=[]
-    entrypoints=[]
-    for path,documents in rendered_entrypoints(root,lambda path:render(kustomize,path)):
-        entrypoints.append({'path':path,'resources':len(documents)})
-        native.extend(documents)
-    objects={key(d):d for d in native}
-    releases=[d for d in objects.values() if d['kind']=='HelmRelease']
-    decrypted=decrypted_objects(root)
-
-    def chart(release):
-        spec=release['spec'];namespace=release['metadata']['namespace']
-        if 'chartRef' in spec: reference=spec['chartRef'];chart_spec=None
-        else: chart_spec=spec['chart']['spec'];reference=chart_spec['sourceRef']
-        source=objects[(reference['kind'],reference.get('namespace',namespace),reference['name'])]
-        if source['kind']=='OCIRepository': path,provenance=oci(source)
-        elif source['kind']=='GitRepository':
-            repo=source['spec']['url'].removeprefix('https://github.com/').removesuffix('.git');commit=source['spec']['ref']['commit']
-            url='https://codeload.github.com/'+repo+'/tar.gz/'+commit
-            payload=fetch(url);path=unpack(payload,cache/commit)/chart_spec['chart']
-            provenance={'url':url,'ref':commit,'archiveSHA256':hashlib.sha256(payload).hexdigest()}
-        else:
-            index=yaml.safe_load(fetch(source['spec']['url']+'/index.yaml'))
-            entry=next(e for e in index['entries'][chart_spec['chart']] if e['version']==chart_spec['version'])
-            url=entry['urls'][0]
-            if not url.startswith('https://'): url=source['spec']['url']+'/'+url
-            payload=fetch(url);assert hashlib.sha256(payload).hexdigest()==entry['digest']
-            path=unpack(payload,cache/entry['digest']);provenance={'url':url,'ref':entry['version'],'archiveSHA256':entry['digest']}
-        config=yaml.safe_load((path/'Chart.yaml').read_text())
-        if source['kind']=='GitRepository' and config.get('dependencies'):
-            dependencies=yaml.safe_load((path/'Chart.lock').read_text())['dependencies']
-            (path/'charts').mkdir(exist_ok=True)
-            for dependency in dependencies:
-                index=yaml.safe_load(fetch(dependency['repository']+'/index.yaml'))
-                item=next(e for e in index['entries'][dependency['name']] if e['version']==dependency['version'])
-                url=item['urls'][0]
-                target=path/'charts'/(dependency['name']+'-'+dependency['version']+'.tgz')
-                if url.startswith('oci://'):
-                    if not target.exists():
-                        location=url.rsplit(':',1)[0]
-                        pulled=subprocess.run([helm,'pull',location,'--version',dependency['version'],
-                                               '--destination',str(path/'charts')],capture_output=True)
-                        if pulled.returncode:raise ValueError('Pinned public OCI dependency download failed')
-                    archive=target.read_bytes()
-                else:
-                    if not url.startswith('https://'):url=dependency['repository'].rstrip('/')+'/'+url
-                    archive=target.read_bytes() if target.exists() else fetch(url)
-                assert hashlib.sha256(archive).hexdigest()==item['digest']
-                if not target.exists():target.write_bytes(archive)
-                provenance.setdefault('dependencies',[]).append({'url':url,'version':dependency['version'],'archiveSHA256':item['digest']})
-        return release,path,provenance
-
-    owners = {key(release): chart_owner(release, objects) for release in releases}
-    unique = {key(owner): owner for owner in owners.values()}
-    charts = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
-        for release,path,provenance in executor.map(chart,unique.values()):
-            charts[key(release)] = (path, provenance)
-            print('Fetched pinned chart '+release['metadata']['name'],flush=True)
-
-    rendered=[]
-    chart_map={}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        charts = dict(pool.map(fetch, sources.items()))
+    rendered = []
     for release in releases:
-        path, provenance = charts[key(owners[key(release)])]
-        path, schema_changes = derived_chart(path, cache, fetch)
-        if schema_changes:
-            provenance["offlineValuesSchemas"] = schema_changes
-        documents=helm_template(helm,release,path,release_values(release,objects,decrypted))
-        rendered.extend(documents)
-        chart_map[release['metadata']['namespace']+'/'+release['metadata']['name']]={'path':str(path),'source':provenance,'renderedResources':len(documents)}
-        print('Rendered '+release['metadata']['name']+': '+str(len(documents))+' resources',flush=True)
+        name, _ = chart_source(release, objects)
+        print(f"Checking {name}", flush=True)
+        with tempfile.TemporaryDirectory() as temp:
+            path = unpack_chart(cache, charts[name], Path(temp))
+            values = release_values(release, objects, schema_only=True)
+            rendered.extend(helm_template(args.helm, release, path, values))
 
-    # KubeVirt's operator creates its workload CRDs at runtime; collect the pinned
-    # upstream CRDs rather than accepting unvalidated virtual-machine manifests.
-    payload=fetch('https://codeload.github.com/kubevirt/kubevirt/tar.gz/refs/tags/v1.9.0')
-    kv=unpack(payload,cache/'kubevirt-1.9.0')
-    # Use KubeVirt's versioned API Swagger. Test fixtures with stale/minimal CRDs
-    # are excluded so they cannot override the actual API schema.
-    kv_swagger_path=kv/'api/openapi-spec/swagger.json'
-    kv_swagger=json.loads(kv_swagger_path.read_text())
+    def swagger(url, prior):
+        pinned = prior.get("sha256") if prior["url"] == url else None
+        cached = cache / (hashlib.sha256(url.encode()).hexdigest() + ".json")
+        data = cached.read_bytes() if pinned and cached.is_file() else download(url)
+        digest = hashlib.sha256(data).hexdigest()
+        if pinned and digest != pinned:
+            raise ValueError("OpenAPI checksum mismatch")
+        if not cached.is_file() or not pinned:
+            cached.write_bytes(data)
+        return json.loads(data), {"url": url, "sha256": digest}
 
-    swagger_url='https://raw.githubusercontent.com/kubernetes/kubernetes/v'+KUBE_VERSION+'/api/openapi-spec/swagger.json'
-    swagger=json.loads(fetch(swagger_url))
-    schemas={}
-    for name,definition in swagger['definitions'].items():
-        for gvk in definition.get('x-kubernetes-group-version-kind',[]):
-            version=(gvk['group']+'/' if gvk['group'] else '')+gvk['version']
-            schemas[version+':'+gvk['kind']]={'$ref':'#/definitions/'+name}
-    swagger['definitions'].update(kv_swagger['definitions'])
-    for kind in ['KubeVirt', 'VirtualMachine', 'VirtualMachineInstance', 'VirtualMachineInstanceMigration']:
-        definition='v1.'+kind
-        if definition not in kv_swagger['definitions']:
-            raise ValueError('Missing versioned KubeVirt definition: '+definition)
-        schemas['kubevirt.io/v1:'+kind]={'$ref':'#/definitions/'+definition}
-    for document in native+rendered:
-        if document['kind']!='CustomResourceDefinition':continue
-        for version in document['spec']['versions']:
-            schema=version.get('schema',{}).get('openAPIV3Schema')
-            if schema:schemas[document['spec']['group']+'/'+version['name']+':'+document['spec']['names']['kind']]=schema
+    base = "https://raw.githubusercontent.com/"
+    kubernetes, k8s = swagger(base + f"kubernetes/kubernetes/v{KUBE_VERSION}/api/openapi-spec/swagger.json", previous["kubernetes"])
+    operator, = (v for v in vendors["files"] if v["file"].endswith("kubevirt/vendor/operator.yaml"))
+    tag = operator["url"].split("/")[-2]
+    kubevirt, kv = swagger(base + f"kubevirt/kubevirt/{tag}/api/openapi-spec/swagger.json", previous["kubevirt"])
+    definitions = kubernetes["definitions"]
+    schemas = {}
+    for name, definition in definitions.items():
+        for gvk in definition.get("x-kubernetes-group-version-kind", []):
+            version = (gvk["group"] + "/" if gvk["group"] else "") + gvk["version"]
+            schemas[version + ":" + gvk["kind"]] = {"$ref": "#/definitions/" + name}
+    definitions.update(kubevirt["definitions"])
+    for kind in ["KubeVirt", "VirtualMachine", "VirtualMachineInstance", "VirtualMachineInstanceMigration"]:
+        if "v1." + kind not in kubevirt["definitions"]:
+            raise ValueError("Missing KubeVirt definition for " + kind)
+        schemas["kubevirt.io/v1:" + kind] = {"$ref": "#/definitions/v1." + kind}
+    for doc in native + rendered:
+        if doc["kind"] != "CustomResourceDefinition":
+            continue
+        spec = doc["spec"]
+        for version in spec["versions"]:
+            schema = version.get("schema", {}).get("openAPIV3Schema")
+            if schema:
+                schemas[spec["group"] + "/" + version["name"] + ":" + spec["names"]["kind"]] = schema
 
-    output=root/'ops/validation'
-    output.mkdir(exist_ok=True)
-    bundle={'definitions':swagger['definitions'],'schemas':schemas}
-    (output/'schemas.json.gz').write_bytes(gzip.compress(json.dumps(bundle,separators=(',',':')).encode(),mtime=0))
-    provenance={'kubernetes':{'url':swagger_url,'sha256':hashlib.sha256(fetch(swagger_url)).hexdigest()},'kubevirt':{'version':'v1.9.0','archiveSHA256':hashlib.sha256(payload).hexdigest(),'swaggerSHA256':hashlib.sha256(kv_swagger_path.read_bytes()).hexdigest()},'charts':{k:v['source'] for k,v in chart_map.items()},'vendors':vendors,'entrypoints':entrypoints,'schemaCount':len(schemas)}
-    (output/'sources.json').write_text(json.dumps(provenance,indent=2)+'\n')
-    (cache/'charts.json').write_text(json.dumps(chart_map,indent=2)+'\n')
-    print('Wrote pinned validation schema bundle with '+str(len(schemas))+' GVKs; '+str(len(rendered))+' Helm resources rendered. Plaintext values remained in memory.',flush=True)
+    bundle = json.dumps({"definitions": definitions, "schemas": schemas}, separators=(",", ":")).encode()
+    (output / "schemas.json.gz").write_bytes(gzip.compress(bundle, mtime=0))
+    provenance = {"kubernetes": k8s, "kubevirt": kv, "charts": charts,
+                  "vendorsSHA256": vendor_digest, "bundleSHA256": hashlib.sha256(bundle).hexdigest()}
+    (output / "sources.json").write_text(json.dumps(provenance, indent=2) + "\n")
+    print(f"Verified {len(charts)} charts and bundled {len(schemas)} schemas.")
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     try:
         main()
     except Exception as error:
         import traceback
-        frames=traceback.extract_tb(error.__traceback__)
-        print('Refresh call locations: '+', '.join(Path(frame.filename).name+':'+str(frame.lineno)+' '+frame.name for frame in frames))
-        if isinstance(error, requests.HTTPError) and error.response is not None:
-            from urllib.parse import urlsplit
-            parsed=urlsplit(error.response.url)
-            print('Public upstream HTTP status '+str(error.response.status_code)+' for '+str(parsed.hostname)+parsed.path)
-        site=frames[-1]
-        raise SystemExit('Schema refresh failed ('+type(error).__name__+') at '+Path(site.filename).name+':'+str(site.lineno)+'; value-bearing diagnostics suppressed.') from None
+        site = traceback.extract_tb(error.__traceback__)[-1]
+        where = f"{Path(site.filename).name}:{site.lineno} ({site.name})"
+        raise SystemExit(f"Public schema refresh failed at {where} ({type(error).__name__})") from None

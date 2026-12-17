@@ -7,6 +7,7 @@ chart cache. Secret values and schema failure instances are never printed.
 import argparse
 from graphlib import TopologicalSorter
 import gzip
+import hashlib
 from ipaddress import IPv4Address
 import json
 import re
@@ -18,13 +19,14 @@ import yaml
 
 from manifests import (
     RECOVERY_HOLD,
-    chart_owner,
+    chart_source,
     decrypted_objects,
     entrypoints as rendered_entrypoints,
     flux_builder,
     helm_template,
     key,
     release_values,
+    unpack_chart,
     verify_vendors,
 )
 
@@ -240,8 +242,12 @@ def collect_documents(document, source, batches):
 
 
 def validate(root, flux, helm_cache=None, decrypt=False, helm="helm", private_overlay=False, kubeconform="kubeconform"):
-    bundle = json.loads(gzip.decompress((root / "ops/validation/schemas.json.gz").read_bytes()))
-    verify_vendors(root)
+    _, vendor_digest = verify_vendors(root)
+    provenance = json.loads((root / "ops/validation/sources.json").read_text())
+    raw = gzip.decompress((root / "ops/validation/schemas.json.gz").read_bytes())
+    if vendor_digest != provenance["vendorsSHA256"] or hashlib.sha256(raw).hexdigest() != provenance["bundleSHA256"]:
+        raise ValueError("Offline schema bundle or vendored inputs differ from the recorded hashes")
+    bundle = json.loads(raw)
     all_objects = {}
     entrypoints = dict(rendered_entrypoints(root, flux_builder(root, flux), private_overlay=private_overlay))
     batches = {}
@@ -251,16 +257,20 @@ def validate(root, flux, helm_cache=None, decrypt=False, helm="helm", private_ov
             all_objects[key(document)] = document
 
     helm_count = 0
-    if helm_cache:
-        charts = json.loads((helm_cache / "charts.json").read_text())
-        secrets = decrypted_objects(root) if decrypt else None
-        for release in [d for d in all_objects.values() if d["kind"] == "HelmRelease"]:
-            name = release["metadata"]["name"]
-            owner = chart_owner(release, all_objects)["metadata"]
-            chart = charts[owner["namespace"] + "/" + owner["name"]]
-            for document in helm_template(helm, release, chart["path"], release_values(release, all_objects, secrets)):
-                collect_documents(document, "Helm " + name, batches)
-                helm_count += 1
+    releases = [d for d in all_objects.values() if d["kind"] == "HelmRelease"]
+    secrets = decrypted_objects(root, releases) if helm_cache and decrypt else None
+    for release in releases:
+        name, pin = chart_source(release, all_objects)
+        source = provenance["charts"].get(name, {})
+        if not pin.items() <= source.items():
+            raise ValueError("Stale chart provenance for " + name)
+        if helm_cache:
+            with tempfile.TemporaryDirectory() as temp:
+                path = unpack_chart(helm_cache, source, Path(temp))
+                values = release_values(release, all_objects, secrets)
+                for document in helm_template(helm, release, path, values):
+                    collect_documents(document, "Helm " + name, batches)
+                    helm_count += 1
 
     with tempfile.TemporaryDirectory() as schema_tmp:
         schema_dir = Path(schema_tmp)

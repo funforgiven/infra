@@ -4,9 +4,12 @@ Nothing here prints values: failures name only the resource that failed.
 """
 import base64
 import hashlib
+import io
 import json
+import re
 import shutil
 import subprocess
+import tarfile
 
 import yaml
 yaml.SafeLoader.add_constructor("tag:yaml.org,2002:value", lambda loader, node: loader.construct_scalar(node))
@@ -16,11 +19,6 @@ def _decrypt_sops(path):
     result = subprocess.run(["sops", "decrypt", str(path)], capture_output=True, check=True)
     return [doc for doc in yaml.safe_load_all(result.stdout) if doc]
 
-
-def _secret_values(document):
-    return document.get("stringData") or {
-        k: base64.b64decode(v).decode() for k, v in (document.get("data") or {}).items()
-    }
 
 KUBE_VERSION = "1.36.4"
 API_VERSIONS = ("monitoring.coreos.com/v1", "monitoring.coreos.com/v1/ServiceMonitor", "monitoring.coreos.com/v1/PodMonitor")
@@ -73,7 +71,7 @@ def verify_vendors(root):
             target = root / entry["file"]
         if hashlib.sha256(target.read_bytes()).hexdigest() != entry["localSHA256"]:
             raise ValueError("vendored manifest checksum mismatch: " + entry["file"])
-    return vendors
+    return vendors, hashlib.sha256(json.dumps(vendors, sort_keys=True).encode()).hexdigest()
 
 
 def render(kustomize, path):
@@ -102,13 +100,18 @@ def entrypoints(root, build, private_overlay=False):
             yield str(path.relative_to(root)), build(path)
 
 
-def decrypted_objects(root):
-    """Decrypt cluster SOPS Secrets and ConfigMaps into memory only."""
+def decrypted_objects(root, releases):
+    """Only open SOPS files providing valuesFrom inputs requested by Helm."""
+    needed = {(ref["kind"], key(doc)[1], ref["name"])
+              for doc in releases for ref in doc["spec"].get("valuesFrom", [])}
     objects = {}
     for path in (root / "cluster").rglob("*.sops.yaml"):
-        for document in _decrypt_sops(path):
-            if document.get("kind") in ["Secret", "ConfigMap"]:
-                objects[key(document)] = document
+        metadata = [key(d) for d in yaml.safe_load_all(path.read_bytes())
+                    if d and d.get("kind") in ("Secret", "ConfigMap")]
+        if needed.intersection(metadata):
+            for doc in _decrypt_sops(path):
+                if key(doc) in needed:
+                    objects[key(doc)] = doc
     return objects
 
 
@@ -129,12 +132,85 @@ def chart_owner(release, objects):
     raise ValueError("Shared HelmChart has no declared source release: " + reference["name"])
 
 
-def release_values(release, objects, decrypted=None):
-    """Resolve a HelmRelease's valuesFrom and inline values like Flux does."""
+def chart_source(release, objects):
+    owner = chart_owner(release, objects)
+    _, namespace, name = key(owner)
+    chart = owner["spec"].get("chart", {}).get("spec", {})
+    ref = owner["spec"].get("chartRef") or chart["sourceRef"]
+    source = objects[(ref["kind"], ref.get("namespace", namespace), ref["name"])]["spec"]
+    url = source["url"]
+    if ref["kind"] == "OCIRepository":
+        pin = {"url": url, "ref": source["ref"]["digest"]}
+        if not url.startswith("oci://") or not re.fullmatch(r"sha256:[0-9a-f]{64}", pin["ref"]):
+            raise ValueError("Chart must have an OCI digest")
+    elif ref["kind"] == "GitRepository":
+        repo = url.removeprefix("https://github.com/").removesuffix(".git")
+        commit = source["ref"]["commit"]
+        if not url.startswith("https://github.com/") or not re.fullmatch(r"[0-9a-f]{40}", commit):
+            raise ValueError("Git chart must have a GitHub commit")
+        pin = {"url": f"https://codeload.github.com/{repo}/tar.gz/{commit}", "ref": commit, "path": chart["chart"]}
+    elif ref["kind"] == "HelmRepository":
+        pin = {"repository": url, "chart": chart["chart"], "ref": chart["version"]}
+    else:
+        raise ValueError("Unsupported chart source")
+    return namespace + "/" + name, pin
+
+
+def _local_refs(node):
+    # Helm's schema compiler can load network and file URLs. Allow fragments only.
+    for field in ("$ref", "$dynamicRef", "$recursiveRef"):
+        if field in node and not node[field].startswith("#"):
+            raise ValueError("External Helm schema reference")
+    if "$schema" in node and not re.fullmatch(
+        r"https?://json-schema\.org/(?:draft-0[467]/|draft/2019-09/|draft/2020-12/)?schema#?", node["$schema"]
+    ):
+        raise ValueError("Unsupported Helm schema dialect")
+    return node
+
+
+def unpack_chart(cache, source, target):
+    """Always render fresh copies from the recorded archives, including subcharts."""
+    def unpack(archive, dest):
+        digest = archive["archiveSHA256"]
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("Invalid chart checksum")
+        payload = (cache / (digest + ".tgz")).read_bytes()
+        if hashlib.sha256(payload).hexdigest() != digest:
+            raise ValueError("Chart checksum mismatch")
+        with tarfile.open(fileobj=io.BytesIO(payload)) as package:
+            package.extractall(dest, filter="data")
+
+    unpack(source, target)
+    root, = target.iterdir()
+    chart = (root / source.get("path", "")).resolve()
+    if not chart.is_relative_to(root.resolve()) or not (chart / "Chart.yaml").is_file():
+        raise ValueError("Invalid chart path")
+    for dependency in source.get("dependencies", []):
+        unpack(dependency, chart / "charts")
+
+    def inspect(path):
+        for archive in (path / "charts").glob("*.tgz"):
+            with tarfile.open(archive) as package:
+                package.extractall(archive.parent, filter="data")
+            archive.unlink()
+        for subchart in (path / "charts").glob("*/Chart.yaml"):
+            inspect(subchart.parent)
+        schema = path / "values.schema.json"
+        if schema.is_file():
+            json.loads(schema.read_bytes(), object_hook=_local_refs)
+
+    inspect(chart)
+    return chart
+
+
+def release_values(release, objects, decrypted=None, *, schema_only=False):
+    """Only the public CRD export may omit credential-bearing values."""
     namespace = release["metadata"]["namespace"]
     name = release["metadata"]["name"]
     config = {}
     for reference in release["spec"].get("valuesFrom", []):
+        if schema_only and reference["kind"] == "Secret":
+            continue
         source = (reference["kind"], namespace, reference["name"])
         document = (decrypted or {}).get(source, objects.get(source))
         if document is None and reference.get("optional"):
@@ -147,7 +223,9 @@ def release_values(release, objects, decrypted=None):
             raise ValueError("Use --decrypt to validate encrypted Helm values")
         values_key = reference.get("valuesKey", "values.yaml")
         if document["kind"] == "Secret":
-            payload = _secret_values(document)[values_key]
+            payload = document.get("stringData", {}).get(values_key)
+            if payload is None:
+                payload = base64.b64decode(document["data"][values_key])
         else:
             payload = document["data"][values_key]
         merge(config, yaml.safe_load(payload) or {})
