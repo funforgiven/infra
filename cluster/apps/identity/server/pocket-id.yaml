@@ -144,12 +144,6 @@ spec:
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: envoy-gateway-system
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: tofu-system
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: tf-runner
     ports:
     - port: 1411
       protocol: TCP
