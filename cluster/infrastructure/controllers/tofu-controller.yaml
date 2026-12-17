@@ -31,12 +31,22 @@ spec:
     crds: CreateReplace
     remediation:
       retries: 3
+  # Scope the chart's controller grants just like its runner grants.
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          group: rbac.authorization.k8s.io
+          kind: ClusterRoleBinding
+        patch: |
+          - {op: replace, path: /kind, value: RoleBinding}
+          - {op: add, path: /metadata/namespace, value: tofu-system}
   values:
     allowCrossNamespaceRefs: false
     watchAllNamespaces: false
     awsPackage:
       install: false
-    replicaCount: 1
+    replicaCount: 2
     affinity:
       podAntiAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
@@ -112,3 +122,15 @@ spec:
     ports:
     - protocol: TCP
       port: 9090
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: tofu-controller
+  namespace: tofu-system
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tofu-controller
+      app.kubernetes.io/instance: tofu-controller
