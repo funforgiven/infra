@@ -44,6 +44,32 @@ class StorageAlerts(unittest.TestCase):
                      (alert, "4m", 0), (alert, "5m", 1), (alert, "6m", 0)),
         ])
 
+    def test_exporter_rollout_preserves_workload_alerts(self):
+        series = {}
+        for metric, labels, failed, healthy in (
+            ("node_status_condition", 'condition="Ready",status="true"', 0, 1),
+            ("node_spec_unschedulable", 'service="state"', 0, 0),
+            ("node_spec_taint", 'key="node.kubernetes.io/unreachable",effect="NoSchedule"', 1, 0),
+            ("deployment_spec_replicas", 'deployment="app"', 2, 2),
+            ("deployment_status_replicas_available", 'deployment="app"', 1, 2),
+            ("deployment_status_replicas_updated", 'deployment="app"', 2, 2),
+            ("deployment_status_condition", 'deployment="app",condition="Progressing",status="false"', 1, 0),
+            ("daemonset_status_number_misscheduled", 'daemonset="agent"', 1, 0),
+            ("daemonset_status_updated_number_scheduled", 'daemonset="agent"', 2, 2),
+            ("poddisruptionbudget_status_desired_healthy", 'poddisruptionbudget="app"', 2, 2),
+            ("poddisruptionbudget_status_current_healthy", 'poddisruptionbudget="app"', 1, 2),
+        ):
+            # Two nodes or namespaces, overlapping exporters, independent recoveries.
+            identity = "node" if metric.startswith("node_") else "namespace"
+            for ns, end in (("first", 20), ("second", 24)):
+                base = f'kube_{metric}{{job="kube-state-metrics",cluster="lab",{identity}="{ns}",{labels}'
+                series[base + ',instance="a",pod="old"}'] = f"{failed}x17 stale"
+                series[base + ',instance="b",pod="new"}'] = f"_x10 {failed}x{end - 11} {healthy}x10"
+        alerts = ("KubeNodeNotReady", "KubeNodeUnreachable", "KubeDeploymentReplicasMismatch", "KubeDeploymentRolloutStuck",
+                  "KubeDaemonSetRolloutStuck", "KubeDaemonSetMisScheduled", "KubePdbNotEnoughHealthyPods")
+        checks = [(a, f"{m}m", n) for a in alerts for m, n in ((14, 0), (16, 2), (19, 2), (21, 1), (25, 0))]
+        check_rules(self.groups, [scenario(series, *checks)])
+
     def test_local_capture_and_upload_are_independent(self):
         stale = "HomelabEtcdSnapshotStale"
         failed = "UniFiBackupRunFailed"

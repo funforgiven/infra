@@ -105,6 +105,100 @@ spec:
         description: StatefulSet {{ $labels.namespace }}/{{ $labels.statefulset }} update has not been
           rolled out.
         runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubestatefulsetupdatenotrolledout
+  # The collector's address and pod change on a kube-state-metrics rollout.
+  # Keep the chart predicates and timers. Compare each scrape before grouping.
+  - name: workload-availability
+    rules:
+    - alert: KubeDeploymentReplicasMismatch
+      expr: |-
+        max without (instance, pod) (
+          (kube_deployment_spec_replicas{job="kube-state-metrics"}
+            > kube_deployment_status_replicas_available{job="kube-state-metrics"})
+          and (changes(kube_deployment_status_replicas_updated{job="kube-state-metrics"}[10m]) == 0)
+        )
+      for: 15m
+      labels: {severity: warning}
+      annotations:
+        summary: Deployment has not matched the expected number of replicas.
+        description: Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has lacked available replicas for 15 minutes.
+        runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubedeploymentreplicasmismatch
+    - alert: KubeDeploymentRolloutStuck
+      expr: |-
+        max without (instance, pod) (
+          kube_deployment_status_condition{condition="Progressing",status="false",job="kube-state-metrics"} != 0
+        )
+      for: 15m
+      labels: {severity: warning}
+      annotations:
+        summary: Deployment rollout is not progressing.
+        description: Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has stopped progressing for 15 minutes.
+        runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubedeploymentrolloutstuck
+    - alert: KubeDaemonSetRolloutStuck
+      expr: |-
+        max without (instance, pod) (
+          (
+            (kube_daemonset_status_current_number_scheduled{job="kube-state-metrics"}
+              != kube_daemonset_status_desired_number_scheduled{job="kube-state-metrics"})
+            or (kube_daemonset_status_number_misscheduled{job="kube-state-metrics"} != 0)
+            or (kube_daemonset_status_updated_number_scheduled{job="kube-state-metrics"}
+              != kube_daemonset_status_desired_number_scheduled{job="kube-state-metrics"})
+            or (kube_daemonset_status_number_available{job="kube-state-metrics"}
+              != kube_daemonset_status_desired_number_scheduled{job="kube-state-metrics"})
+          ) and (changes(kube_daemonset_status_updated_number_scheduled{job="kube-state-metrics"}[5m]) == 0)
+        )
+      for: 15m
+      labels: {severity: warning}
+      annotations:
+        summary: DaemonSet rollout is stuck.
+        description: DaemonSet {{ $labels.namespace }}/{{ $labels.daemonset }} has stopped progressing for 15 minutes.
+        runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubedaemonsetrolloutstuck
+    - alert: KubeDaemonSetMisScheduled
+      expr: max without (instance, pod) (kube_daemonset_status_number_misscheduled{job="kube-state-metrics"} > 0)
+      for: 15m
+      labels: {severity: warning}
+      annotations:
+        summary: DaemonSet pods are misscheduled.
+        description: DaemonSet {{ $labels.namespace }}/{{ $labels.daemonset }} has {{ $value }} pods running on ineligible nodes.
+        runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubedaemonsetmisscheduled
+    - alert: KubePdbNotEnoughHealthyPods
+      expr: |-
+        max without (instance, pod) (
+          (kube_poddisruptionbudget_status_desired_healthy{job="kube-state-metrics"}
+            - kube_poddisruptionbudget_status_current_healthy{job="kube-state-metrics"}) > 0
+        )
+      for: 15m
+      labels: {severity: warning}
+      annotations:
+        summary: PDB does not have enough healthy pods.
+        description: PodDisruptionBudget {{ $labels.namespace }}/{{ $labels.poddisruptionbudget }} needs {{ $value }} more healthy pods.
+        runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubepdbnotenoughhealthypods
+    - alert: KubeNodeNotReady
+      expr: |-
+        max without (instance, pod) (
+          kube_node_status_condition{job="kube-state-metrics",condition="Ready",status="true"} == 0
+          and on (cluster, node)
+          kube_node_spec_unschedulable{job="kube-state-metrics"} == 0
+        )
+      for: 15m
+      labels: {severity: warning}
+      annotations:
+        summary: Node is not ready.
+        description: Node {{ $labels.node }} has been unready for 15 minutes.
+        runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubenodenotready
+    - alert: KubeNodeUnreachable
+      expr: |-
+        max without (instance, pod) (
+          (kube_node_spec_taint{job="kube-state-metrics",key="node.kubernetes.io/unreachable",effect="NoSchedule"}
+            unless ignoring (key, value)
+            kube_node_spec_taint{job="kube-state-metrics",key=~"ToBeDeletedByClusterAutoscaler|cloud.google.com/impending-node-termination|aws-node-termination-handler/spot-itn"})
+          == 1
+        )
+      for: 15m
+      labels: {severity: warning}
+      annotations:
+        summary: Node is unreachable.
+        description: Node {{ $labels.node }} has been unreachable for 15 minutes. Check the node and its network.
+        runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubenodeunreachable
   - name: history-write-ahead-logs
     rules:
     # Loki creates its corruption counter on the first error. Startup repair
