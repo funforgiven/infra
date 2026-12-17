@@ -7,7 +7,7 @@ ARG OIDC_URL=https://github.com/aussierk/jellyfin-plugin-oidc/releases/download/
 ARG OIDC_SHA256=d0afd34ba2ab3da6484278a20ece2b1dab47e5394b2fb4b5d99f73a1e01c9b2d
 
 ARG SHOKO_ANILIST_URL=https://github.com/ShokoAnime/Shoko.Plugin.Anilist/releases/download/v1.5.3/AniList-v1.5.3-any.zip
-ARG SHOKO_ANILIST_SHA256=13e0fb7529cfb247f13f01b655625ae85640c43840c6a72630b2d2781cb3e6e6d
+ARG SHOKO_ANILIST_SHA256=13e0fb7529cfb247f13f01b655625ae8564043840c6a72630b2d2781cb3e6e6d
 
 RUN python3 - <<'PY'
 import hashlib, os, pathlib, urllib.request, zipfile
