@@ -336,7 +336,7 @@ spec:
       - name: jellyfin-oidc
         secret:
           secretName: jellyfin-oidc
-          defaultMode: 256
+          defaultMode: 288
       - name: plugins
         image:
           reference: harbor.ops.${CLUSTER_DOMAIN}/homelab/streaming-plugins:placeholder
