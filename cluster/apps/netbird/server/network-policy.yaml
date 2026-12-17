@@ -66,6 +66,7 @@ spec:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: tf-runner
+          access.homelab.internal/netbird-api: client
     ports:
     - protocol: TCP
       port: 8080
