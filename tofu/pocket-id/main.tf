@@ -313,6 +313,11 @@ output "harbor_client_secret" {
   sensitive = true
 }
 
+output "harbor_client_secret_id" {
+  value     = pocketid_client.app["harbor"].client_secret_id
+  sensitive = true
+}
+
 output "home_assistant_client_id" {
   value     = pocketid_client.app["home_assistant"].id
   sensitive = true

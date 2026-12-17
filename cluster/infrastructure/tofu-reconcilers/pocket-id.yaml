@@ -32,6 +32,7 @@ spec:
     - argo_client_secret
     - harbor_client_id
     - harbor_client_secret
+    - harbor_client_secret_id
     - home_assistant_client_id
     - home_assistant_client_secret
     - zigbee_client_id

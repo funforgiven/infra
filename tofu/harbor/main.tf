@@ -40,6 +40,12 @@ variable "harbor_client_secret" {
   sensitive   = true
 }
 
+variable "harbor_client_secret_id" {
+  description = "Pocket ID identifier of the current Harbor client secret"
+  type        = string
+  default     = null
+}
+
 variable "oidc_name" {
   description = "Display name of the OIDC provider in Harbor"
   type        = string
