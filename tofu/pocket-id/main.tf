@@ -248,7 +248,7 @@ locals {
       callback_urls        = ["https://shoko.ops.${var.domain}/oauth2/callback"]
       logout_callback_urls = ["https://shoko.ops.${var.domain}/"]
       launch_url           = "https://shoko.ops.${var.domain}"
-      logo_url             = "${local.icon_base}/svg/shoko.svg"
+      logo_url             = null
       dark_logo_url        = null
       allowed_groups       = ["infra_admin"]
     }
