@@ -61,3 +61,15 @@ spec:
       labelSelector:
         matchLabels:
           app.kubernetes.io/name: plugin-barman-cloud
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: barman-cloud-plugin-barman-cloud
+  namespace: cnpg-system
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: plugin-barman-cloud
+      app.kubernetes.io/instance: barman-cloud

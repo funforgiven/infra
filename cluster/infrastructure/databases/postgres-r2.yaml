@@ -146,3 +146,14 @@ spec:
       - name: config
         configMap:
           name: postgres-r2
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: postgres-r2
+  namespace: cnpg-system
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres-r2
