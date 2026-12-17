@@ -26,6 +26,8 @@ spec:
       app.kubernetes.io/name: navidrome
   template:
     metadata:
+      annotations:
+        backup.velero.io/backup-volumes-excludes: plugins
       labels:
         app.kubernetes.io/name: navidrome
         app.kubernetes.io/part-of: media
