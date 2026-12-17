@@ -61,7 +61,7 @@ spec:
         - name: INFINIDYSK__MOUNT__FUSE
           value: 'false'
         - name: INFINIDYSK__MOUNT__DIR
-          value: /mnt/usenet
+          value: /mnt/usenet/media
         - name: INFINIDYSK__SAB__CATEGORIES
           value: '["anime"]'
         - name: INFINIDYSK__QUEUE__CONCURRENCY

@@ -120,13 +120,15 @@ spec:
         - -ceu
         args:
         - |
+          mkdir -p /mnt/usenet/media
+          fusermount3 -uz /mnt/usenet/media 2>/dev/null || umount -l /mnt/usenet/media 2>/dev/null || true
           export RCLONE_CONFIG_INFINIDYSK_TYPE=webdav
           export RCLONE_CONFIG_INFINIDYSK_URL=http://infinidysk.streaming.svc.cluster.local:3000/
           export RCLONE_CONFIG_INFINIDYSK_VENDOR=other
           export RCLONE_CONFIG_INFINIDYSK_USER="$INFINIDYSK__WEBDAV__USER"
           export RCLONE_CONFIG_INFINIDYSK_PASS="$(printf '%s' "$INFINIDYSK__WEBDAV__PASSWORD" | rclone obscure -)"
           unset INFINIDYSK__WEBDAV__PASSWORD
-          exec rclone mount infinidysk: /mnt/usenet \
+          exec rclone mount infinidysk: /mnt/usenet/media \
             --read-only \
             --links \
             --allow-other \
@@ -161,13 +163,13 @@ spec:
               command:
               - /bin/sh
               - -c
-              - fusermount3 -uz /mnt/usenet || umount -l /mnt/usenet || true
+              - fusermount3 -uz /mnt/usenet/media || umount -l /mnt/usenet/media || true
         startupProbe:
           exec:
             command:
             - test
             - -d
-            - /mnt/usenet/content
+            - /mnt/usenet/media/content
           periodSeconds: 3
           failureThreshold: 40
         readinessProbe:
@@ -175,14 +177,14 @@ spec:
             command:
             - test
             - -d
-            - /mnt/usenet/content
+            - /mnt/usenet/media/content
           periodSeconds: 10
         livenessProbe:
           exec:
             command:
             - test
             - -d
-            - /mnt/usenet/content
+            - /mnt/usenet/media/content
           periodSeconds: 30
         resources:
           requests:
