@@ -83,6 +83,13 @@ def main(suite):
         media()
     elif suite == 'home':
         home()
+    elif suite == 'streaming':
+        regular(Path('/jellyfin/config/system.xml'))
+        for pattern in ('jellyfin/data/jellyfin.db', 'shoko/**/*.db3', 'anibridge/anibridge.db', 'infinidysk/*.sqlite'):
+            catalogs = list(Path('/').glob(pattern))
+            check(catalogs)
+            for path in catalogs:
+                database(path)
     elif suite == 'sroster':
         database(Path('/data/sroster.sqlite3'))
     elif suite == 'grafana':

@@ -6,85 +6,38 @@ metadata:
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: v1.35
 ---
+# Keep every scratch namespace protected, even when a drill is removed.
 apiVersion: v1
-kind: Namespace
-metadata:
-  name: backup-qualification-restore
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-  labels:
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: v1.35
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: games-restore
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-  labels:
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: v1.35
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: media-restore
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-  labels:
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: v1.35
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: drill-media
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-  labels:
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: v1.35
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: drill-home
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-  labels:
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: v1.35
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: drill-sroster
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-  labels:
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: v1.35
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: drill-history
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-  labels:
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: v1.35
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: drill-harbor
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-  labels:
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: v1.35
+kind: List
+items:
+- &scratch
+  apiVersion: v1
+  kind: Namespace
+  metadata: &protected
+    name: backup-qualification-restore
+    annotations:
+      kustomize.toolkit.fluxcd.io/prune: disabled
+    labels:
+      pod-security.kubernetes.io/enforce: restricted
+      pod-security.kubernetes.io/enforce-version: v1.35
+- <<: *scratch
+  metadata: {<<: *protected, name: games-restore}
+- <<: *scratch
+  metadata: {<<: *protected, name: media-restore}
+- <<: *scratch
+  metadata: {<<: *protected, name: home-automation-restore}
+- <<: *scratch
+  metadata: {<<: *protected, name: drill-media}
+- <<: *scratch
+  metadata: {<<: *protected, name: drill-home}
+- <<: *scratch
+  metadata: {<<: *protected, name: drill-sroster}
+- <<: *scratch
+  metadata: {<<: *protected, name: drill-streaming}
+- <<: *scratch
+  metadata: {<<: *protected, name: drill-history}
+- <<: *scratch
+  metadata: {<<: *protected, name: drill-harbor}
 ---
 apiVersion: v1
 kind: Namespace
@@ -145,14 +98,6 @@ metadata:
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/warn: restricted
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: home-automation-restore
-  labels:
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: v1.35
 ---
 apiVersion: v1
 kind: Namespace

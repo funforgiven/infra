@@ -97,6 +97,37 @@ template:
 apiVersion: v1
 kind: PodTemplate
 metadata:
+  name: read-streaming
+  namespace: drill-streaming
+template:
+  spec:
+    containers:
+    - name: verify
+      command: [python, -I, /checks/offline_catalog.py, streaming]
+      securityContext: {runAsUser: 1000, runAsGroup: 1000}
+      resources:
+        requests: {memory: 1Gi}
+        limits: {memory: 1Gi}
+      volumeMounts:
+      - {name: jellyfin, mountPath: /jellyfin, readOnly: true}
+      - {name: shoko, mountPath: /shoko, readOnly: true}
+      - {name: anibridge, mountPath: /anibridge, readOnly: true}
+      - {name: infinidysk, mountPath: /infinidysk, readOnly: true}
+    volumes:
+    - name: jellyfin
+      persistentVolumeClaim: {claimName: jellyfin-config, readOnly: true}
+    - name: shoko
+      persistentVolumeClaim: {claimName: shoko-data, readOnly: true}
+    - name: anibridge
+      persistentVolumeClaim: {claimName: anibridge-data, readOnly: true}
+    - name: infinidysk
+      persistentVolumeClaim: {claimName: infinidysk-config, readOnly: true}
+    - name: scratch
+      emptyDir: {medium: Memory, sizeLimit: 768Mi}
+---
+apiVersion: v1
+kind: PodTemplate
+metadata:
   name: read-harbor
   namespace: drill-harbor
 template:
