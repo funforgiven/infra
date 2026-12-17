@@ -8,12 +8,6 @@ terraform {
   }
 }
 
-variable "base_url" {
-  description = "Pocket ID base URL reachable from the OpenTofu runner"
-  type        = string
-  default     = "http://pocket-id.identity.svc.cluster.local:1411"
-}
-
 variable "api_token" {
   description = "Static or scoped API key for Pocket ID administration"
   type        = string
@@ -47,7 +41,7 @@ variable "owner_last_name" {
 }
 
 provider "pocketid" {
-  base_url  = var.base_url
+  base_url  = "https://id.${var.domain}"
   api_token = var.api_token
 }
 
