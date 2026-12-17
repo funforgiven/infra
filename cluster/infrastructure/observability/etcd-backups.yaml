@@ -42,6 +42,21 @@ spec:
       annotations:
         summary: No successful off-server etcd backup has been recorded on {{ $labels.instance
           }}
+    # Every K3s server is an etcd voter. Two votes plus the server being
+    # rebooted need three healthy servers. Kured considers firing alerts
+    # only, so protect the first evaluation after a Prometheus restart.
+    - alert: etcdRebootQuorumRisk
+      expr: |-
+        (count(group by (instance) (up{job="apiserver",service="kubernetes"} == 1)) or vector(0)) < 3
+        or (count(group by (node) (
+          kube_node_role{role="etcd"} == 1
+          and on (node) kube_node_status_condition{condition="Ready",status="true"} == 1
+        )) or vector(0)) < 3
+      labels:
+        severity: warning
+      annotations:
+        summary: Cannot confirm a spare K3s voter for reboot.
+        description: Check API targets, node readiness and etcd member health before rebooting any server.
     # K3s exposes etcd client metrics via the API server. Count slow
     # lease operations over a window so a short outage survives a scrape gap.
     - alert: etcdSlowLeaseOperations

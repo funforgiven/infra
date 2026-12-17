@@ -26,6 +26,24 @@ class StorageAlerts(unittest.TestCase):
                       for obj in render("kustomize", ROOT / "cluster" / path)
                       if obj["kind"] == "PrometheusRule" for g in obj["spec"]["groups"]]
 
+    def test_reboot_requires_a_spare_voter_on_first_evaluation(self):
+        alert = "etcdRebootQuorumRisk"
+        series = {}
+        for member in "abc":
+            series[f'up{{job="apiserver",service="kubernetes",instance="{member}"}}'] = (
+                "1x7" if member != "c" else "1x2 0 1x3")
+            series[f'kube_node_role{{role="etcd",node="{member}"}}'] = "1x7"
+            series[f'kube_node_status_condition{{condition="Ready",status="true",node="{member}"}}'] = (
+                "1x7" if member != "c" else "0 1x3 stale 1x1")
+        # A second scrape of one healthy member is not a spare voter.
+        series['up{job="apiserver",service="kubernetes",instance="a",endpoint="second"}'] = "1x7"
+        series['kube_node_role{role="etcd",node="b",pod="second"}'] = "1x7"
+        check_rules(self.groups, [
+            scenario({}, (alert, "0m", 1)),
+            scenario(series, (alert, "0m", 1), (alert, "1m", 0), (alert, "3m", 1),
+                     (alert, "4m", 0), (alert, "5m", 1), (alert, "6m", 0)),
+        ])
+
     def test_local_capture_and_upload_are_independent(self):
         stale = "HomelabEtcdSnapshotStale"
         failed = "UniFiBackupRunFailed"
