@@ -134,3 +134,24 @@ spec:
     matchLabels:
       app.kubernetes.io/name: tofu-controller
       app.kubernetes.io/instance: tofu-controller
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tofu-runner
+  namespace: tofu-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: tf-runner
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: tofu-controller
+          app.kubernetes.io/instance: tofu-controller
+    ports:
+    - port: grpc
+      protocol: TCP
