@@ -13,7 +13,7 @@ from urllib.parse import urljoin
 import requests
 import yaml
 
-from manifests import (KUBE_VERSION, chart_source, entrypoints, flux_builder, helm_template,
+from manifests import (KUBE_VERSION, chart_source, entrypoints, failure_location, flux_builder, helm_template,
                        key, release_values, unpack_chart, verify_vendors)
 
 
@@ -144,7 +144,4 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as error:
-        import traceback
-        site = traceback.extract_tb(error.__traceback__)[-1]
-        where = f"{Path(site.filename).name}:{site.lineno} ({site.name})"
-        raise SystemExit(f"Public schema refresh failed at {where} ({type(error).__name__})") from None
+        raise SystemExit("Public schema refresh failed at " + failure_location(error)) from None

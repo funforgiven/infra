@@ -22,6 +22,7 @@ from manifests import (
     chart_source,
     decrypted_objects,
     entrypoints as rendered_entrypoints,
+    failure_location,
     flux_builder,
     helm_template,
     key,
@@ -342,4 +343,4 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as error:
-        raise SystemExit("Validation could not complete (" + type(error).__name__ + "); value-bearing diagnostics suppressed.") from None
+        raise SystemExit("Validation failed at " + failure_location(error)) from None

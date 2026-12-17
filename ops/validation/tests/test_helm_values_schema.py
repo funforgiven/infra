@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from manifests import decrypted_objects, release_values, unpack_chart
+from manifests import decrypted_objects, post_render, release_values, unpack_chart
 
 
 def archive(files=None):
@@ -32,6 +32,17 @@ class OfflineCharts(unittest.TestCase):
         digest = hashlib.sha256(payload).hexdigest()
         (self.root / (digest + ".tgz")).write_bytes(payload)
         return {"archiveSHA256": digest}
+
+    def test_flux_post_renderers_run_in_order_and_stay_local(self):
+        pod = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "demo"},
+               "spec": {"containers": [{"name": "service", "image": "example:v1"}]}}
+        steps = [{"kustomize": {"images": [{"name": "example", "newTag": tag}]}} for tag in ("v2", "v3")]
+        release = {"spec": {"postRenderers": steps}}
+        patched, = post_render(release, [pod])
+        self.assertEqual(patched["spec"]["containers"][0]["image"], "example:v3")
+        for config in ({"resources": ["https://example.invalid"]}, {"patches": [{"path": "../other.yaml"}]}):
+            with self.assertRaises(ValueError):
+                post_render({"spec": {"postRenderers": [{"kustomize": config}]}}, [pod])
 
     def test_nested_schema_resolution_stays_local(self):
         def nested(ref):

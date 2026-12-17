@@ -10,9 +10,18 @@ import re
 import shutil
 import subprocess
 import tarfile
+import tempfile
+import traceback
+from pathlib import Path
 
 import yaml
 yaml.SafeLoader.add_constructor("tag:yaml.org,2002:value", lambda loader, node: loader.construct_scalar(node))
+
+
+def failure_location(error):
+    """Report the failing step without echoing value-bearing diagnostics."""
+    site = traceback.extract_tb(error.__traceback__)[-1]
+    return f"{Path(site.filename).name}:{site.lineno} ({site.name}, {type(error).__name__})"
 
 
 def _decrypt_sops(path):
@@ -233,6 +242,24 @@ def release_values(release, objects, decrypted=None, *, schema_only=False):
     return config
 
 
+def post_render(release, documents):
+    """Apply Flux's combined Helm 4 patches to the rendered resources."""
+    spec = release["spec"]
+    for renderer in spec.get("postRenderers", []):
+        config = renderer.get("kustomize", {})
+        if (spec.get("postRenderStrategy", "combined") != "combined"
+                or renderer.keys() != {"kustomize"} or config.keys() - {"patches", "images"}
+                or any("patch" not in patch or "path" in patch for patch in config.get("patches", []))):
+            raise ValueError("Expected inline Flux post-render patches")
+        # Private chart output can contain credentials. Keep it in a private RAM directory.
+        with tempfile.TemporaryDirectory(dir="/dev/shm") as work:
+            root = Path(work)
+            (root / "chart.yaml").write_text(yaml.safe_dump_all(documents))
+            (root / "kustomization.yaml").write_text(json.dumps({"resources": ["chart.yaml"], **config}))
+            documents = render("kustomize", root)
+    return documents
+
+
 def helm_template(helm, release, chart, config):
     name = release["metadata"]["name"]
     command = [helm, "template", release["spec"].get("releaseName", name), str(chart),
@@ -242,5 +269,5 @@ def helm_template(helm, release, chart, config):
         command += ["--api-versions", version]
     result = subprocess.run(command, input=yaml.safe_dump(config).encode(), capture_output=True)
     if result.returncode:
-        raise ValueError("Helm render failed for " + name + "; diagnostics suppressed")
-    return [document for document in yaml.safe_load_all(result.stdout) if document]
+        raise ValueError("Helm render failed for " + name)
+    return post_render(release, [doc for doc in yaml.safe_load_all(result.stdout) if doc])
