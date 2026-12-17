@@ -133,19 +133,29 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: rook-ceph
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
-    pod-security.kubernetes.io/enforce: privileged
     gateway.homelab.internal/private: allowed
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: privileged
 ---
 apiVersion: v1
 kind: Namespace
 metadata:
   name: identity
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
-    pod-security.kubernetes.io/enforce: baseline
-    gateway.homelab.internal/private: allowed
     gateway.homelab.internal/management: allowed
     gateway.homelab.internal/public: allowed
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: v1.35
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.35
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.35
 ---
 apiVersion: v1
 kind: Namespace
@@ -159,17 +169,20 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: cnpg-system
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
     pod-security.kubernetes.io/enforce: baseline
-    gateway.homelab.internal/private: allowed
 ---
 apiVersion: v1
 kind: Namespace
 metadata:
   name: kubevirt
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
+    kubevirt.io: ""
     pod-security.kubernetes.io/enforce: privileged
-    gateway.homelab.internal/private: allowed
 ---
 apiVersion: v1
 kind: Namespace
