@@ -167,7 +167,7 @@ spec:
     ports:
     - protocol: TCP
       port: 10443
-  # AniDB UDP API (9000) plus public HTTPS/HTTP for AniDB, TMDB, and AniList metadata.
+  # AniDB UDP API (9000), AniDB HTTP API (9001), plus public HTTPS/HTTP for AniDB, TMDB, and AniList metadata.
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
@@ -191,6 +191,8 @@ spec:
       port: 443
     - protocol: TCP
       port: 80
+    - protocol: TCP
+      port: 9001
     - protocol: UDP
       port: 9000
 ---
