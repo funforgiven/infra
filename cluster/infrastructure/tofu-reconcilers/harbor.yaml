@@ -28,6 +28,7 @@ spec:
     varsKeys:
     - harbor_client_id
     - harbor_client_secret
+    - harbor_client_secret_id
   writeOutputsToSecret:
     name: tofu-harbor-outputs
     outputs:
