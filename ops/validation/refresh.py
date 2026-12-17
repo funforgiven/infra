@@ -13,7 +13,7 @@ from urllib.parse import urljoin
 import requests
 import yaml
 
-from manifests import (KUBE_VERSION, chart_source, entrypoints, failure_location, flux_builder, helm_template,
+from manifests import (KUBE_VERSION, chart_source, entrypoints, failure_location, helm_template,
                        key, release_values, unpack_chart, verify_vendors)
 
 
@@ -66,8 +66,10 @@ def main():
     output = root / "ops/validation"
     previous = json.loads((output / "sources.json").read_text())
     vendors, vendor_digest = verify_vendors(root)
-    native = [d for _, docs in entrypoints(root, flux_builder(root, args.flux)) for d in docs]
-    objects = {key(d): d for d in native}
+    native = [d for _, docs in entrypoints(root, args.flux) for d in docs]
+    objects = {}
+    for doc in native:
+        objects.setdefault(key(doc), doc)
     releases = [d for d in objects.values() if d["kind"] == "HelmRelease"]
     sources = dict(chart_source(release, objects) for release in releases)
 
