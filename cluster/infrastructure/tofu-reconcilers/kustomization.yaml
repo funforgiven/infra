@@ -10,3 +10,13 @@ patches:
   target:
     group: infra.contrib.fluxcd.io
     kind: Terraform
+- target:
+    group: infra.contrib.fluxcd.io
+    kind: Terraform
+    name: netbird
+  patch: |
+    - op: add
+      path: /spec/runnerPodTemplate/metadata
+      value:
+        labels:
+          access.homelab.internal/netbird-api: client

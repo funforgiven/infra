@@ -41,6 +41,32 @@ spec:
         patch: |
           - {op: replace, path: /kind, value: RoleBinding}
           - {op: add, path: /metadata/namespace, value: tofu-system}
+      # ConfigMaps supply inputs only. State, outputs and chunked plans
+      # use Secrets. Only the backend leases may be updated.
+      - target:
+          group: rbac.authorization.k8s.io
+          kind: ClusterRole
+          name: tf-runner-role
+        patch: |
+          - op: replace
+            path: /rules
+            value:
+            - apiGroups: [""]
+              resources: [configmaps]
+              verbs: [get]
+            - apiGroups: [""]
+              resources: [secrets]
+              verbs: [get, list, create, update, delete]
+            - apiGroups: [coordination.k8s.io]
+              resources: [leases]
+              verbs: [create]
+            - apiGroups: [coordination.k8s.io]
+              resources: [leases]
+              resourceNames:
+              - lock-tfstate-default-harbor
+              - lock-tfstate-default-netbird-policy
+              - lock-tfstate-default-pocket-id
+              verbs: [get, update]
   values:
     allowCrossNamespaceRefs: false
     watchAllNamespaces: false
