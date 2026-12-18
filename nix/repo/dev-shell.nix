@@ -29,8 +29,6 @@ _: {
             pkgs.nixd
             pkgs.opentofu
             (pkgs.python3.withPackages (pythonPackages: [
-              pythonPackages.ansible
-              pythonPackages.ansible-core
               pythonPackages.pyyaml
               pythonPackages.requests
             ]))

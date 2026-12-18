@@ -16,8 +16,6 @@
         ];
       };
       python = pkgs.python3.withPackages (ps: [
-        ps.ansible
-        ps.ansible-core
         ps.jsonpatch
         ps.pyyaml
         ps.requests
@@ -26,8 +24,6 @@
         name: nativeBuildInputs: test:
         pkgs.runCommandLocal "homelab-${name}" { inherit nativeBuildInputs; } ''
           cd ${source}
-          export ANSIBLE_HOME="$TMPDIR/ansible-home"
-          export ANSIBLE_LOCAL_TEMP="$TMPDIR/ansible-local"
           export PYTHONPYCACHEPREFIX="$TMPDIR/pycache"
           ${test}
           touch "$out"
@@ -55,11 +51,6 @@
             done
           '';
       format = check "tofu-format" [ pkgs.opentofu ] "tofu fmt -check -recursive tofu";
-      ansible = check "routeros-syntax" [ python ] ''
-        cd network
-        ansible-inventory --graph >/dev/null
-        ansible-playbook --syntax-check reconcile-routeros.yaml
-      '';
       shell =
         check "shell"
           [
@@ -75,13 +66,11 @@
         homelab-manifests = manifests;
         homelab-python = tests;
         homelab-tofu-format = format;
-        homelab-routeros-syntax = ansible;
         homelab-shell = shell;
         homelab-configuration = pkgs.linkFarm "homelab-configuration" {
           inherit manifests shell;
           python = tests;
           tofu = format;
-          network = ansible;
         };
       };
     };

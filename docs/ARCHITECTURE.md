@@ -66,9 +66,10 @@ physical machines are NixOS.
 K3s `pkg/executor/embed/embed.go` sets embedded CNI paths only
 when flannel is enabled. With flannel disabled, Cilium, Multus and the pinned
 static secondary plugins use the standard containerd CNI paths `/opt/cni/bin`
-and `/etc/cni/net.d`. Recheck this when upgrading K3s. Router/switch VLAN
-tables live in `network/inventory`. NixOS hosts create VLANs 20, 30,
-40 and 50.
+and `/etc/cni/net.d`. Recheck this when upgrading K3s. Core RouterOS state
+lives in [`tofu/routeros`](../tofu/routeros/README.md) (applied manually from a
+workstation via `nix run .#routeros-tofu`), while Omada switch VLAN tables
+remain in `network/inventory`. NixOS hosts create VLANs 20, 30, 40 and 50.
 
 Home Assistant uses a dedicated HTTP-only Cilium LB-IPAM Service (`CLUSTER_HA_VIP`) on
 port 8123. The internal Service carries Zigbee UI and metrics ports for

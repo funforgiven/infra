@@ -1,6 +1,0 @@
----
-requires_ansible: ">=2.22.0,<2.23.0"
-plugin_routing:
-  cliconf:
-    routeros:
-      redirect: community.routeros.routeros
