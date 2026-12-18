@@ -127,6 +127,35 @@ _: {
                       echo "Health OK: CCR/CRS REST APIs, uncached CCR DNS, WAN HTTPS, and $bgp_up BGP session(s) established."
                     }
 
+                    reconcile_rps() {
+                      local mode="$1"
+                      local desired current
+                      desired=$(jq -c '.ccr.rps_interfaces // []' "$TFVARS")
+                      current=$(curl -fsS --max-time 10 --cacert "$CA_PEM" -K "$TD/ccr.curl" "$CCR_ENDPOINT/rest/system/resource/irq/rps" 2>/dev/null || echo '[]')
+                      [ "$current" = '[]' ] && return 0
+                      local changes
+                      changes=$(jq -r --argjson want "$desired" '
+                        .[] |
+                        ((.name as $n | $want | index($n) != null) | not | tostring) as $want_disabled |
+                        select(.disabled != $want_disabled) |
+                        "\(.[".id"])\t\(.name)\t\(.disabled)\t\($want_disabled)"
+                      ' <<<"$current")
+                      if [ -z "$changes" ]; then
+                        return 0
+                      fi
+                      while IFS=$'\t' read -r id iface cur_dis want_dis; do
+                        if [ "$mode" = "plan" ]; then
+                          echo "RPS drift on CCR $iface: disabled=$cur_dis -> $want_dis"
+                        else
+                          curl -fsS --max-time 10 --cacert "$CA_PEM" -K "$TD/ccr.curl" \
+                            -X PATCH -H 'Content-Type: application/json' \
+                            -d "{\"disabled\":\"$want_dis\"}" \
+                            "$CCR_ENDPOINT/rest/system/resource/irq/rps/$id" >/dev/null
+                          echo "Reconciled CCR RPS on $iface: disabled=$want_dis."
+                        fi
+                      done <<<"$changes"
+                    }
+
                     SUBCMD="''${1:-plan}"
                     if [ "$#" -gt 0 ]; then
                       shift
@@ -150,11 +179,12 @@ _: {
                     case "$SUBCMD" in
                       plan)
                         tofu plan -var-file="$TFVARS" "$@"
+                        reconcile_rps plan
                         ;;
                       apply)
                         arm_device "CCR" "$CCR_ENDPOINT" "$TD/ccr.curl" "''${ROUTEROS_ROLLBACK_MINUTES:-7}"
                         arm_device "CRS" "$CRS_ENDPOINT" "$TD/crs.curl" "''${ROUTEROS_ROLLBACK_MINUTES:-7}"
-                        if tofu apply -var-file="$TFVARS" "$@"; then
+                        if tofu apply -var-file="$TFVARS" "$@" && reconcile_rps apply; then
                           if verify_health; then
                             disarm_device "CCR" "$CCR_ENDPOINT" "$TD/ccr.curl"
                             disarm_device "CRS" "$CRS_ENDPOINT" "$TD/crs.curl"

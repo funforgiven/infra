@@ -641,5 +641,6 @@ variable "ccr" {
     mac_winbox_list          = string
     mac_ping_enabled         = bool
     show_note_at_login       = bool
+    rps_interfaces           = optional(list(string), [])
   })
 }
