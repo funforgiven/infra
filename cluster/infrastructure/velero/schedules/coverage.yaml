@@ -24,7 +24,7 @@ spec:
     - record: velero:policy_created_seconds
       labels: {schedule: volume-snapshots, customresource_kind: DataUpload}
       expr: |-
-        (kube_persistentvolumeclaim_created{namespace=~"home-automation|media|sroster|streaming"}
+        (kube_persistentvolumeclaim_created{namespace=~"home-automation|media|sroster"}
           and on (namespace, persistentvolumeclaim) kube_persistentvolumeclaim_labels{label_backup_homelab_internal_volume_snapshot="true"})
         or kube_persistentvolumeclaim_created{namespace="media",persistentvolumeclaim="koito-data"}
         or kube_persistentvolumeclaim_created{namespace="sroster",persistentvolumeclaim="sroster-data"}

@@ -40,32 +40,36 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: infinidysk
+  name: suyori-core
   namespace: streaming
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: infinidysk
+      app.kubernetes.io/name: suyori-core
   policyTypes:
   - Ingress
   - Egress
   ingress:
   - from:
-    - namespaceSelector:
+    - podSelector:
         matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
+          app.kubernetes.io/name: suyori-client-web
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: services-observability
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: anime-core
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: anime-reconciler
     ports:
     - protocol: TCP
-      port: 3000
+      port: 8080
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-ops-ui
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: services-observability
+    ports:
+    - protocol: TCP
+      port: 9090
   egress:
   - to:
     - podSelector:
@@ -74,82 +78,42 @@ spec:
     ports:
     - protocol: TCP
       port: 5432
-  # TorBox NNTP over TLS (563) and HTTPS only; block all private ranges and P2P.
   - to:
-    - ipBlock:
-        cidr: 0.0.0.0/0
-        except:
-        - 0.0.0.0/8
-        - 10.0.0.0/8
-        - 100.64.0.0/10
-        - 127.0.0.0/8
-        - 169.254.0.0/16
-        - 172.16.0.0/12
-        - 192.0.0.0/24
-        - 192.0.2.0/24
-        - 192.168.0.0/16
-        - 198.18.0.0/15
-        - 198.51.100.0/24
-        - 203.0.113.0/24
-        - 224.0.0.0/4
-        - 240.0.0.0/4
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-plugin-runner
     ports:
     - protocol: TCP
-      port: 563
-    - protocol: TCP
-      port: 443
+      port: 50051
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: anime-core
+  name: suyori-plugin-runner
   namespace: streaming
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: anime-core
+      app.kubernetes.io/name: suyori-plugin-runner
   policyTypes:
   - Ingress
   - Egress
   ingress:
   - from:
-    - namespaceSelector:
+    - podSelector:
         matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
+          app.kubernetes.io/name: suyori-core
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-client-web
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: services-observability
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: anime-reconciler
     ports:
     - protocol: TCP
-      port: 8096
-    - protocol: TCP
-      port: 8111
-  - from:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: anibridge
-    ports:
-    - protocol: TCP
-      port: 8096
+      port: 50051
   egress:
-  - to:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: infinidysk
-    ports:
-    - protocol: TCP
-      port: 3000
-  - to:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: anibridge
-    ports:
-    - protocol: TCP
-      port: 4848
-  # Split-horizon OIDC backchannel from Jellyfin to https://id.${CLUSTER_DOMAIN}.
+  # Split-horizon OIDC backchannel to https://id.${CLUSTER_DOMAIN}.
   - to:
     - ipBlock:
         cidr: ${CLUSTER_MGMT_GW_VIP}/32
@@ -167,7 +131,7 @@ spec:
     ports:
     - protocol: TCP
       port: 10443
-  # AniDB UDP API (9000), AniDB HTTP API (9001), plus public HTTPS/HTTP for AniDB, TMDB, and AniList metadata.
+  # Public metadata, tracker, and HTTP source endpoints (AniList HTTPS, AniDB HTTP API).
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
@@ -189,80 +153,26 @@ spec:
     ports:
     - protocol: TCP
       port: 443
-    - protocol: TCP
-      port: 80
     - protocol: TCP
       port: 9001
-    - protocol: UDP
-      port: 9000
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: anibridge
+  name: suyori-client-web
   namespace: streaming
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: anibridge
+      app.kubernetes.io/name: suyori-client-web
   policyTypes:
   - Ingress
   - Egress
   ingress:
   - from:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: anime-core
     - namespaceSelector:
         matchLabels:
-          kubernetes.io/metadata.name: services-observability
-    ports:
-    - protocol: TCP
-      port: 4848
-  egress:
-  - to:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: anime-core
-    ports:
-    - protocol: TCP
-      port: 8096
-  - to:
-    - ipBlock:
-        cidr: 0.0.0.0/0
-        except:
-        - 0.0.0.0/8
-        - 10.0.0.0/8
-        - 100.64.0.0/10
-        - 127.0.0.0/8
-        - 169.254.0.0/16
-        - 172.16.0.0/12
-        - 192.0.0.0/24
-        - 192.0.2.0/24
-        - 192.168.0.0/16
-        - 198.18.0.0/15
-        - 198.51.100.0/24
-        - 203.0.113.0/24
-        - 224.0.0.0/4
-        - 240.0.0.0/4
-    ports:
-    - protocol: TCP
-      port: 443
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: anime-reconciler
-  namespace: streaming
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: anime-reconciler
-  policyTypes:
-  - Ingress
-  - Egress
-  ingress:
-  - from:
+          kubernetes.io/metadata.name: envoy-gateway-system
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: services-observability
@@ -273,47 +183,49 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          cnpg.io/cluster: streaming-postgres
+          app.kubernetes.io/name: suyori-core
     ports:
     - protocol: TCP
-      port: 5432
+      port: 8080
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: infinidysk
+          app.kubernetes.io/name: suyori-plugin-runner
     ports:
     - protocol: TCP
-      port: 3000
+      port: 50051
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: suyori-ops-ui
+  namespace: streaming
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: suyori-ops-ui
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: envoy-gateway-system
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: services-observability
+    ports:
+    - protocol: TCP
+      port: 8090
+  egress:
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: anime-core
+          app.kubernetes.io/name: suyori-core
     ports:
     - protocol: TCP
-      port: 8096
-    - protocol: TCP
-      port: 8111
-  - to:
-    - ipBlock:
-        cidr: 0.0.0.0/0
-        except:
-        - 0.0.0.0/8
-        - 10.0.0.0/8
-        - 100.64.0.0/10
-        - 127.0.0.0/8
-        - 169.254.0.0/16
-        - 172.16.0.0/12
-        - 192.0.0.0/24
-        - 192.0.2.0/24
-        - 192.168.0.0/16
-        - 198.18.0.0/15
-        - 198.51.100.0/24
-        - 203.0.113.0/24
-        - 224.0.0.0/4
-        - 240.0.0.0/4
-    ports:
-    - protocol: TCP
-      port: 443
+      port: 9090
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -331,10 +243,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: infinidysk
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: anime-reconciler
+          app.kubernetes.io/name: suyori-core
     - podSelector:
         matchLabels:
           cnpg.io/cluster: streaming-postgres

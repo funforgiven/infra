@@ -1,8 +1,8 @@
-# Jellyfin over LAN and WireGuard VPN (native Pocket ID OIDC + Quick Connect).
+# Suyori web client over LAN and WireGuard VPN (native Pocket ID OIDC via suyori-core).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: jellyfin-services
+  name: suyori-services
   namespace: streaming
 spec:
   parentRefs:
@@ -22,19 +22,19 @@ spec:
       request: 0s
       backendRequest: 0s
     backendRefs:
-    - name: jellyfin
-      port: 8096
+    - name: suyori-client-web
+      port: 8080
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:
-  name: jellyfin-services-private
+  name: suyori-services-private
   namespace: streaming
 spec:
   targetRefs:
   - group: gateway.networking.k8s.io
     kind: HTTPRoute
-    name: jellyfin-services
+    name: suyori-services
   authorization:
     defaultAction: Deny
     rules:
@@ -46,11 +46,11 @@ spec:
         - ${CLUSTER_MGMT_CIDR}
         - ${CLUSTER_VPN_ADMIN_CIDR}
 ---
-# Jellyfin over NetBird private-services gateway.
+# Suyori web client over NetBird private-services gateway.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: netbird-jellyfin
+  name: netbird-suyori
   namespace: streaming
 spec:
   parentRefs:
@@ -70,14 +70,14 @@ spec:
       request: 0s
       backendRequest: 0s
     backendRefs:
-    - name: jellyfin
-      port: 8096
+    - name: suyori-client-web
+      port: 8080
 ---
-# Shoko Server operator UI behind management Gateway Pocket ID SSO.
+# Suyori read-only ops UI behind management Gateway Pocket ID SSO.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: shoko-ops
+  name: suyori-ops
   namespace: streaming
 spec:
   parentRefs:
@@ -85,7 +85,7 @@ spec:
     namespace: network-services
     sectionName: https-ops
   hostnames:
-  - shoko.ops.${CLUSTER_DOMAIN}
+  - suyori.ops.${CLUSTER_DOMAIN}
   rules:
   - filters:
     - type: ResponseHeaderModifier
@@ -97,19 +97,19 @@ spec:
       request: 0s
       backendRequest: 0s
     backendRefs:
-    - name: shoko
-      port: 8111
+    - name: suyori-ops-ui
+      port: 8090
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:
-  name: shoko-ops-sso
+  name: suyori-ops-sso
   namespace: streaming
 spec:
   targetRefs:
   - group: gateway.networking.k8s.io
     kind: HTTPRoute
-    name: shoko-ops
+    name: suyori-ops
   oidc:
     provider:
       issuer: https://id.${CLUSTER_DOMAIN}
@@ -121,10 +121,10 @@ spec:
         namespace: identity
         port: 1411
     clientIDRef:
-      name: shoko-oidc
+      name: suyori-ops-oidc
     clientSecret:
-      name: shoko-oidc
-    redirectURL: https://shoko.ops.${CLUSTER_DOMAIN}/oauth2/callback
+      name: suyori-ops-oidc
+    redirectURL: https://suyori.ops.${CLUSTER_DOMAIN}/oauth2/callback
     logoutPath: /oauth2/sign_out
     scopes:
     - openid
@@ -136,14 +136,14 @@ spec:
     cookieConfig:
       sameSite: Lax
     cookieNames:
-      accessToken: homelab-shoko-access-token
-      idToken: homelab-shoko-id-token
+      accessToken: homelab-suyori-ops-access-token
+      idToken: homelab-suyori-ops-id-token
   jwt:
     providers:
     - name: pocket-id
       issuer: https://id.${CLUSTER_DOMAIN}
       audiences:
-      - shoko
+      - suyori-ops
       remoteJWKS:
         uri: https://id.${CLUSTER_DOMAIN}/.well-known/jwks.json
         backendRefs:
@@ -152,105 +152,7 @@ spec:
           port: 1411
       extractFrom:
         cookies:
-        - homelab-shoko-id-token
-  authorization:
-    defaultAction: Deny
-    rules:
-    - name: operators
-      action: Allow
-      principal:
-        clientCIDRs:
-        - ${CLUSTER_LAN_CIDR}
-        - ${CLUSTER_MGMT_CIDR}
-        - ${CLUSTER_VPN_ADMIN_CIDR}
-        jwt:
-          provider: pocket-id
-          claims:
-          - name: groups
-            valueType: StringArray
-            values:
-            - infra-admin
----
-# InfiniDysk operator UI behind management Gateway Pocket ID SSO.
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: infinidysk-ops
-  namespace: streaming
-spec:
-  parentRefs:
-  - name: management
-    namespace: network-services
-    sectionName: https-ops
-  hostnames:
-  - infinidysk.ops.${CLUSTER_DOMAIN}
-  rules:
-  - filters:
-    - type: ResponseHeaderModifier
-      responseHeaderModifier:
-        set:
-        - name: Strict-Transport-Security
-          value: max-age=31536000
-    timeouts:
-      request: 0s
-      backendRequest: 0s
-    backendRefs:
-    - name: infinidysk
-      port: 3000
----
-apiVersion: gateway.envoyproxy.io/v1alpha1
-kind: SecurityPolicy
-metadata:
-  name: infinidysk-ops-sso
-  namespace: streaming
-spec:
-  targetRefs:
-  - group: gateway.networking.k8s.io
-    kind: HTTPRoute
-    name: infinidysk-ops
-  oidc:
-    provider:
-      issuer: https://id.${CLUSTER_DOMAIN}
-      authorizationEndpoint: https://id.${CLUSTER_DOMAIN}/authorize
-      tokenEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/token
-      endSessionEndpoint: https://id.${CLUSTER_DOMAIN}/api/oidc/end-session
-      backendRefs:
-      - name: pocket-id
-        namespace: identity
-        port: 1411
-    clientIDRef:
-      name: infinidysk-oidc
-    clientSecret:
-      name: infinidysk-oidc
-    redirectURL: https://infinidysk.ops.${CLUSTER_DOMAIN}/oauth2/callback
-    logoutPath: /oauth2/sign_out
-    scopes:
-    - openid
-    - profile
-    - email
-    - groups
-    - offline_access
-    refreshToken: true
-    cookieConfig:
-      sameSite: Lax
-    cookieNames:
-      accessToken: homelab-infinidysk-access-token
-      idToken: homelab-infinidysk-id-token
-  jwt:
-    providers:
-    - name: pocket-id
-      issuer: https://id.${CLUSTER_DOMAIN}
-      audiences:
-      - infinidysk
-      remoteJWKS:
-        uri: https://id.${CLUSTER_DOMAIN}/.well-known/jwks.json
-        backendRefs:
-        - name: pocket-id
-          namespace: identity
-          port: 1411
-      extractFrom:
-        cookies:
-        - homelab-infinidysk-id-token
+        - homelab-suyori-ops-id-token
   authorization:
     defaultAction: Deny
     rules:
@@ -278,16 +180,13 @@ spec:
   targetRefs:
   - group: gateway.networking.k8s.io
     kind: HTTPRoute
-    name: jellyfin-services
+    name: suyori-services
   - group: gateway.networking.k8s.io
     kind: HTTPRoute
-    name: netbird-jellyfin
+    name: netbird-suyori
   - group: gateway.networking.k8s.io
     kind: HTTPRoute
-    name: shoko-ops
-  - group: gateway.networking.k8s.io
-    kind: HTTPRoute
-    name: infinidysk-ops
+    name: suyori-ops
   timeout:
     http:
       connectionIdleTimeout: 3600s

@@ -38,7 +38,7 @@ data:
   ops.zone: |
     $TTL 60
     @ IN SOA ns1.ops.${CLUSTER_DOMAIN}. hostmaster.ops.${CLUSTER_DOMAIN}. (
-        2026121701 3600 600 86400 60
+        2026121801 3600 600 86400 60
     )
     @ IN NS ns1.ops.${CLUSTER_DOMAIN}.
     ns1 IN A ${CLUSTER_DNS_VIP}
@@ -47,8 +47,7 @@ data:
     attic IN A ${CLUSTER_MGMT_GW_VIP}
     argo IN A ${CLUSTER_MGMT_GW_VIP}
     zigbee IN A ${CLUSTER_MGMT_GW_VIP}
-    shoko IN A ${CLUSTER_MGMT_GW_VIP}
-    infinidysk IN A ${CLUSTER_MGMT_GW_VIP}
+    suyori IN A ${CLUSTER_MGMT_GW_VIP}
   id.zone: |
     $TTL 60
     @ IN SOA ns1.ops.${CLUSTER_DOMAIN}. hostmaster.ops.${CLUSTER_DOMAIN}. (

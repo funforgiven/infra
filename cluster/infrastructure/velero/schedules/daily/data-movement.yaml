@@ -37,7 +37,6 @@ spec:
     - home-automation
     - media
     - sroster
-    - streaming
     includedResources:
     - persistentvolumeclaims
     - persistentvolumes

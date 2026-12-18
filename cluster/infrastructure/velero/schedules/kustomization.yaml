@@ -24,7 +24,7 @@ patches:
     namespace: ^drill-.*
 - target:
     kind: PodTemplate
-    name: ^read-(media|home|sroster|streaming|grafana|alertmanager|loki|prometheus)$
+    name: ^read-(media|home|sroster|grafana|alertmanager|loki|prometheus)$
   patch: |-
     - op: add
       path: /template/spec/containers/0/image
@@ -63,8 +63,6 @@ configMapGenerator:
   - scripts/offline_catalog.py
 - <<: *catalog
   namespace: drill-sroster
-- <<: *catalog
-  namespace: drill-streaming
 - name: csi-checks
   namespace: drill-harbor
   options:

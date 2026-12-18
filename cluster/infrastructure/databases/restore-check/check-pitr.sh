@@ -101,9 +101,12 @@ case "$PGDATABASE" in
     check netbird_auth 'SELECT EXISTS (SELECT FROM connector) AND EXISTS (SELECT FROM keys)'
     check netbird_events "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public')" ;;
   streaming)
-    check reconciler "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'tracked_anime')"
-    check reconciler "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'tracked_releases')"
-    check infinidysk "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public')" ;;
+    check suyori "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'users')"
+    check suyori "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'profiles')"
+    check suyori "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'library_entries')"
+    check suyori "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'canonical_media')"
+    check suyori "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'user_sessions')"
+    check suyori "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'profile_tracker_links')" ;;
   *) exit 1 ;;
 esac
 stage "Checking indexes"

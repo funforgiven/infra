@@ -3,13 +3,9 @@ kind: Kustomization
 resources:
 - namespace.yaml
 - external-secrets.yaml
-- storage.yaml
 - encrypted-archive
 - postgres.yaml
-- infinidysk.yaml
-- anime-core.yaml
-- anibridge.yaml
-- reconciler.yaml
+- suyori.yaml
 - routes.yaml
 - network-policy.yaml
 - monitoring.yaml

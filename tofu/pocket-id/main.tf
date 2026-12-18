@@ -207,32 +207,22 @@ locals {
       dark_logo_url        = null
       allowed_groups       = ["infra_admin", "sroster_players"]
     }
-    jellyfin = {
-      name                 = "Jellyfin"
-      client_id            = "jellyfin"
-      callback_urls        = ["https://watch.${var.domain}/sso/OIDC/Callback/pocket-id"]
+    suyori = {
+      name                 = "Suyori"
+      client_id            = "suyori"
+      callback_urls        = ["https://watch.${var.domain}/"]
       logout_callback_urls = ["https://watch.${var.domain}/"]
       launch_url           = "https://watch.${var.domain}"
-      logo_url             = "${local.icon_base}/svg/jellyfin.svg"
-      dark_logo_url        = "${local.icon_base}/svg/jellyfin-light.svg"
-      allowed_groups       = ["infra_admin"]
-    }
-    shoko = {
-      name                 = "Shoko Server"
-      client_id            = "shoko"
-      callback_urls        = ["https://shoko.ops.${var.domain}/oauth2/callback"]
-      logout_callback_urls = ["https://shoko.ops.${var.domain}/"]
-      launch_url           = "https://shoko.ops.${var.domain}"
       logo_url             = null
       dark_logo_url        = null
-      allowed_groups       = ["infra_admin"]
+      allowed_groups       = ["infra_admin", "media_users"]
     }
-    infinidysk = {
-      name                 = "InfiniDysk"
-      client_id            = "infinidysk"
-      callback_urls        = ["https://infinidysk.ops.${var.domain}/oauth2/callback"]
-      logout_callback_urls = ["https://infinidysk.ops.${var.domain}/"]
-      launch_url           = "https://infinidysk.ops.${var.domain}"
+    suyori_ops = {
+      name                 = "Suyori Ops"
+      client_id            = "suyori-ops"
+      callback_urls        = ["https://suyori.ops.${var.domain}/oauth2/callback"]
+      logout_callback_urls = ["https://suyori.ops.${var.domain}/"]
+      launch_url           = "https://suyori.ops.${var.domain}"
       logo_url             = null
       dark_logo_url        = null
       allowed_groups       = ["infra_admin"]
@@ -402,32 +392,22 @@ output "sroster_development_client_secret" {
   sensitive = true
 }
 
-output "jellyfin_client_id" {
-  value     = pocketid_client.app["jellyfin"].id
+output "suyori_client_id" {
+  value     = pocketid_client.app["suyori"].id
   sensitive = true
 }
 
-output "jellyfin_client_secret" {
-  value     = pocketid_client.app["jellyfin"].client_secret
+output "suyori_client_secret" {
+  value     = pocketid_client.app["suyori"].client_secret
   sensitive = true
 }
 
-output "shoko_client_id" {
-  value     = pocketid_client.app["shoko"].id
+output "suyori_ops_client_id" {
+  value     = pocketid_client.app["suyori_ops"].id
   sensitive = true
 }
 
-output "shoko_client_secret" {
-  value     = pocketid_client.app["shoko"].client_secret
-  sensitive = true
-}
-
-output "infinidysk_client_id" {
-  value     = pocketid_client.app["infinidysk"].id
-  sensitive = true
-}
-
-output "infinidysk_client_secret" {
-  value     = pocketid_client.app["infinidysk"].client_secret
+output "suyori_ops_client_secret" {
+  value     = pocketid_client.app["suyori_ops"].client_secret
   sensitive = true
 }

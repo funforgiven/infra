@@ -50,7 +50,7 @@
           ]
           ''
             python -m compileall -q ops network cluster machines nix/hosts/mail-gcp
-            for folder in ops/validation nix/hosts/mail-gcp network cluster/apps/{valheim,home-automation,unifi,streaming/reconciler}; do
+            for folder in ops/validation nix/hosts/mail-gcp network cluster/apps/{valheim,home-automation,unifi}; do
               python -m unittest discover -s "$folder/tests"
             done
           '';

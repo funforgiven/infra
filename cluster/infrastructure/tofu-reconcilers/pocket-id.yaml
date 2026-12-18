@@ -49,9 +49,7 @@ spec:
     - sroster_production_client_secret
     - sroster_development_client_id
     - sroster_development_client_secret
-    - jellyfin_client_id
-    - jellyfin_client_secret
-    - shoko_client_id
-    - shoko_client_secret
-    - infinidysk_client_id
-    - infinidysk_client_secret
+    - suyori_client_id
+    - suyori_client_secret
+    - suyori_ops_client_id
+    - suyori_ops_client_secret

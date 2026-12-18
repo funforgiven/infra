@@ -14,7 +14,7 @@ spec:
       owner: aiostreams
   managed:
     roles:
-    - name: infinidysk
+    - name: suyori
       ensure: present
       login: true
       superuser: false
@@ -23,17 +23,7 @@ spec:
       inherit: true
       replication: false
       passwordSecret:
-        name: infinidysk-postgres-auth
-    - name: reconciler
-      ensure: present
-      login: true
-      superuser: false
-      createdb: false
-      createrole: false
-      inherit: true
-      replication: false
-      passwordSecret:
-        name: reconciler-postgres-auth
+        name: suyori-postgres-auth
   storage:
     storageClass: ceph-block
     # Keep room for unarchived WAL during an extended R2 outage.
@@ -79,22 +69,11 @@ spec:
 apiVersion: postgresql.cnpg.io/v1
 kind: Database
 metadata:
-  name: infinidysk
+  name: suyori
   namespace: streaming
 spec:
-  name: infinidysk
-  owner: infinidysk
-  cluster:
-    name: streaming-postgres
----
-apiVersion: postgresql.cnpg.io/v1
-kind: Database
-metadata:
-  name: reconciler
-  namespace: streaming
-spec:
-  name: reconciler
-  owner: reconciler
+  name: suyori
+  owner: suyori
   cluster:
     name: streaming-postgres
 ---

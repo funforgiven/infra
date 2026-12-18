@@ -94,7 +94,7 @@ data:
     resourceModifierRules:
     - conditions:
         groupResource: persistentvolumeclaims
-        namespaces: [media, home-automation, sroster, streaming, services-observability, harbor]
+        namespaces: [media, home-automation, sroster, services-observability, harbor]
       patches:
       - operation: add
         path: /spec/volumeName

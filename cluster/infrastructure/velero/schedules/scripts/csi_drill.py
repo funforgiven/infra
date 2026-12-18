@@ -9,7 +9,6 @@ SUITES = {
     'media': ('volume-snapshots', 'media', ['media', 'audio']),
     'home-automation': ('volume-snapshots', 'home', ['home']),
     'sroster': ('volume-snapshots', 'sroster', ['sroster']),
-    'streaming': ('volume-snapshots', 'streaming', ['streaming']),
     'harbor': ('harbor-state', 'harbor', ['harbor']),
     'services-observability': ('observability-history', 'history', ['grafana', 'alertmanager', 'loki', 'prometheus']),
 }

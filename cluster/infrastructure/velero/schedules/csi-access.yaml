@@ -63,8 +63,6 @@ items:
 - <<: *reader
   metadata: {name: csi-restore, namespace: drill-sroster}
 - <<: *reader
-  metadata: {name: csi-restore, namespace: drill-streaming}
-- <<: *reader
   metadata: {name: csi-restore, namespace: drill-home}
 - <<: *reader
   metadata: {name: csi-restore, namespace: drill-harbor}
@@ -92,7 +90,7 @@ spec:
   - name: targets
     expression: >-
       {'media': 'drill-media', 'home-automation': 'drill-home', 'sroster': 'drill-sroster',
-       'streaming': 'drill-streaming', 'harbor': 'drill-harbor', 'services-observability': 'drill-history'}
+       'harbor': 'drill-harbor', 'services-observability': 'drill-history'}
   - name: schedule
     expression: >-
       variables.source == 'harbor' ? 'harbor-state' :

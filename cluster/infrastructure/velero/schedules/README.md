@@ -35,7 +35,7 @@ ServiceAccount UID or service-account signing key requires a new token even if
 the old Secret can be read. See [recovering individual Kubernetes Secrets](../../../../nix/hosts/cluster/README.md#recovering-individual-kubernetes-secrets).
 
 The [monthly CSI drill](csi-restore.yaml) checks media, automation, Sroster,
-streaming, Harbor and history [one namespace at a time](scripts/csi_drill.py).
+Harbor and history [one namespace at a time](scripts/csi_drill.py).
 [Velero](../controller/controller-values.yaml) binds downloads without a consumer
 because RBD is accessible from every node. Revisit `ignoreDelayBinding` before
 adding topology constraints. Keep [isolation](csi-isolation.yaml) in force.
