@@ -78,6 +78,11 @@ data:
         categories: [mapping]
         timeout_ms: 5000
 
+      - id: enrichment_aniskip
+        endpoint: "http://suyori-plugin-runner.streaming.svc.cluster.local:50051/plugins/enrichment_aniskip"
+        categories: [playback_enrichment]
+        timeout_ms: 5000
+
       - id: intel_rules
         endpoint: "http://suyori-plugin-runner.streaming.svc.cluster.local:50051/plugins/intel_rules"
         categories: [release_intelligence]
@@ -203,6 +208,14 @@ data:
 
       - kind: mapping_ids
         id: mapping_ids
+        config:
+          dataset_urls:
+            - https://raw.githubusercontent.com/Fribb/anime-lists/e16607d1ebd757222d8368ff7b91bbfb4c03945a/anime-list-full.json
+          cache_dir: "/var/cache/suyori/mappings"
+          refresh_interval_secs: 86400
+
+      - kind: enrichment_aniskip
+        id: enrichment_aniskip
         config: {}
 
       - kind: intel_rules
@@ -382,6 +395,19 @@ data:
             empty_behavior: hide
 ---
 apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: suyori-mapping-cache
+  namespace: streaming
+spec:
+  accessModes:
+  - ReadWriteMany
+  storageClassName: ceph-filesystem
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
 kind: Service
 metadata:
   name: suyori-plugin-runner
@@ -430,7 +456,7 @@ spec:
                   app.kubernetes.io/name: suyori-plugin-runner
       containers:
       - name: plugin-runner
-        image: ghcr.io/suyori-project/plugin-runner:sha-18028b7@sha256:57b72e09fa40141eb4458ccad86a5fc738f177177f54d1aaf4409fdcfb15dc1d
+        image: ghcr.io/suyori-project/plugin-runner:sha-10030c4@sha256:7c02b5ba8b8fa7d40a5f0540629bc3bffcdbd7975ec72330a269b7411e5c4f78
         env:
         - name: SUYORI_RUNNER_CONFIG
           value: /etc/suyori/plugin-runner.yaml
@@ -475,6 +501,8 @@ spec:
             drop:
             - ALL
         volumeMounts:
+        - name: mapping-cache
+          mountPath: /var/cache/suyori
         - name: config
           mountPath: /etc/suyori
           readOnly: true
@@ -487,6 +515,9 @@ spec:
         - name: tmp
           mountPath: /tmp
       volumes:
+      - name: mapping-cache
+        persistentVolumeClaim:
+          claimName: suyori-mapping-cache
       - name: config
         configMap:
           name: suyori-config
@@ -553,7 +584,7 @@ spec:
                   app.kubernetes.io/name: suyori-core
       containers:
       - name: core
-        image: ghcr.io/suyori-project/core:sha-9e27c21@sha256:bb1fe8738b1b0c91a3423f44e7610f5c5d73d8e0f44571f6a8a375aa5b1fe1f4
+        image: ghcr.io/suyori-project/core:sha-97c19af@sha256:657062b692ddc7d6d038f8c612d88ad22709aa08b6c12fc327d89b62b81982c0
         args:
         - --config
         - /etc/suyori/server.yml
@@ -676,7 +707,7 @@ spec:
                   app.kubernetes.io/name: suyori-client-web
       containers:
       - name: client-web
-        image: ghcr.io/suyori-project/client-web:sha-62ff028@sha256:82bed4d505adcb8bacb83216d08d0ad192b2b824656b6af23393bfb5b4713b6e
+        image: ghcr.io/suyori-project/client-web:sha-171b574@sha256:6d2c0b0994bf5b2e892034d4e1eaa687d5376e9d3ab424f683e4fd6ba38485f5
         env:
         - name: SUYORI_CORE_UPSTREAM
           value: suyori-core.streaming.svc.cluster.local:8080
