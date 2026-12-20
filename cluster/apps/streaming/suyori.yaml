@@ -256,6 +256,16 @@ data:
         domain: anime
         source:
           type: local_canonical
+      - id: local_show_canonical
+        title: "Show Catalog"
+        domain: show
+        source:
+          type: local_canonical
+      - id: local_movie_canonical
+        title: "Movie Catalog"
+        domain: movie
+        source:
+          type: local_canonical
 
   smart-views.yaml: |
     apiVersion: suyori.io/v1
@@ -340,6 +350,32 @@ data:
             direction: desc
         limit: 100
 
+      - id: my_show_library
+        title: "My Shows"
+        domain: show
+        uses: [home, collection, discovery]
+        filter:
+          field: library.in_library
+          op: eq
+          value: true
+        sort:
+          - by: library.updated_at
+            direction: desc
+        limit: 100
+
+      - id: my_movie_library
+        title: "My Movies"
+        domain: movie
+        uses: [home, collection, discovery]
+        filter:
+          field: library.in_library
+          op: eq
+          value: true
+        sort:
+          - by: library.updated_at
+            direction: desc
+        limit: 100
+
   shelves.yaml: |
     apiVersion: suyori.io/v1
     kind: ShelfBundle
@@ -381,6 +417,18 @@ data:
               smart_view_ref: my_anime_library
             max_items: 30
             empty_behavior: show_empty
+          - id: home_show
+            title: "My Shows"
+            source:
+              smart_view_ref: my_show_library
+            max_items: 30
+            empty_behavior: hide
+          - id: home_movie
+            title: "My Movies"
+            source:
+              smart_view_ref: my_movie_library
+            max_items: 30
+            empty_behavior: hide
           - id: home_trending_anime
             title: "Trending Anime"
             source:
@@ -393,6 +441,68 @@ data:
               catalog_ref: anime_seasonal_popular
             max_items: 20
             empty_behavior: hide
+      - placement: anime_home
+        shelves:
+          - id: library_anime
+            title: "My Anime"
+            source:
+              smart_view_ref: my_anime_library
+            max_items: 30
+            empty_behavior: show_empty
+          - id: catalog_anime
+            title: "Trending Anime"
+            source:
+              catalog_ref: anime_trending
+            max_items: 30
+            empty_behavior: show_empty
+      - placement: shows_home
+        shelves:
+          - id: library_show
+            title: "My Shows"
+            source:
+              smart_view_ref: my_show_library
+            max_items: 30
+            empty_behavior: show_empty
+          - id: catalog_show
+            title: "Show Catalog"
+            source:
+              catalog_ref: local_show_canonical
+            max_items: 30
+            empty_behavior: show_empty
+      - placement: movies_home
+        shelves:
+          - id: library_movie
+            title: "My Movies"
+            source:
+              smart_view_ref: my_movie_library
+            max_items: 30
+            empty_behavior: show_empty
+          - id: catalog_movie
+            title: "Movie Catalog"
+            source:
+              catalog_ref: local_movie_canonical
+            max_items: 30
+            empty_behavior: show_empty
+      - placement: discover
+        shelves:
+          - id: discover_anime
+            title: "Trending Anime"
+            source:
+              catalog_ref: anime_trending
+            max_items: 30
+            empty_behavior: show_empty
+          - id: discover_show
+            title: "Show Catalog"
+            source:
+              catalog_ref: local_show_canonical
+            max_items: 30
+            empty_behavior: show_empty
+          - id: discover_movie
+            title: "Movie Catalog"
+            source:
+              catalog_ref: local_movie_canonical
+            max_items: 30
+            empty_behavior: show_empty
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -456,7 +566,7 @@ spec:
                   app.kubernetes.io/name: suyori-plugin-runner
       containers:
       - name: plugin-runner
-        image: ghcr.io/suyori-project/plugin-runner:sha-10030c4@sha256:7c02b5ba8b8fa7d40a5f0540629bc3bffcdbd7975ec72330a269b7411e5c4f78
+        image: ghcr.io/suyori-project/plugin-runner:sha-35cb176@sha256:5757bc46170c742b5abe3cf9cf50cc12ea094d759dd3e092fef09e59068b3f97
         env:
         - name: SUYORI_RUNNER_CONFIG
           value: /etc/suyori/plugin-runner.yaml
@@ -584,7 +694,7 @@ spec:
                   app.kubernetes.io/name: suyori-core
       containers:
       - name: core
-        image: ghcr.io/suyori-project/core:sha-11ba8ee@sha256:6396e0c85afd0e4c7ec9ba68125afef0ad2aa22db4400f266b967a868c61d017
+        image: ghcr.io/suyori-project/core:sha-13db7f1@sha256:4d0673dbef36e6e7923ab2901d71830969a50037450317ade29cc1ae22c9ee1e
         args:
         - --config
         - /etc/suyori/server.yml
@@ -707,7 +817,7 @@ spec:
                   app.kubernetes.io/name: suyori-client-web
       containers:
       - name: client-web
-        image: ghcr.io/suyori-project/client-web:sha-171b574@sha256:6d2c0b0994bf5b2e892034d4e1eaa687d5376e9d3ab424f683e4fd6ba38485f5
+        image: ghcr.io/suyori-project/client-web:sha-320b083@sha256:bdeb458318418078ffda9db79daa1f8b73c250f1493660afa20ad98f4e8976e0
         env:
         - name: SUYORI_CORE_UPSTREAM
           value: suyori-core.streaming.svc.cluster.local:8080
