@@ -566,7 +566,7 @@ spec:
                   app.kubernetes.io/name: suyori-plugin-runner
       containers:
       - name: plugin-runner
-        image: ghcr.io/suyori-project/plugin-runner:sha-35cb176@sha256:5757bc46170c742b5abe3cf9cf50cc12ea094d759dd3e092fef09e59068b3f97
+        image: ghcr.io/suyori-project/plugin-runner:sha-2da6d7a@sha256:d6e8a47c3f64cfa6db7baac49eed83cb227d7c6cb31a2dd09b3e09d67f4f1608
         env:
         - name: SUYORI_RUNNER_CONFIG
           value: /etc/suyori/plugin-runner.yaml
@@ -694,7 +694,7 @@ spec:
                   app.kubernetes.io/name: suyori-core
       containers:
       - name: core
-        image: ghcr.io/suyori-project/core:sha-13db7f1@sha256:4d0673dbef36e6e7923ab2901d71830969a50037450317ade29cc1ae22c9ee1e
+        image: ghcr.io/suyori-project/core:sha-376b2ee@sha256:5409ede3632945191d63319225d9c06c5ee8e32fa1f73f0603e5a33cbe54d4f7
         args:
         - --config
         - /etc/suyori/server.yml
@@ -817,7 +817,7 @@ spec:
                   app.kubernetes.io/name: suyori-client-web
       containers:
       - name: client-web
-        image: ghcr.io/suyori-project/client-web:sha-320b083@sha256:bdeb458318418078ffda9db79daa1f8b73c250f1493660afa20ad98f4e8976e0
+        image: ghcr.io/suyori-project/client-web:sha-35fe7ec@sha256:859847529263726d36ce6309c3025802cc1a11fb40db2bf3f9375fd748cf5710
         env:
         - name: SUYORI_CORE_UPSTREAM
           value: suyori-core.streaming.svc.cluster.local:8080
