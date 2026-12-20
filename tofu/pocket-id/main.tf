@@ -208,9 +208,13 @@ locals {
       allowed_groups       = ["infra_admin", "sroster_players"]
     }
     suyori = {
-      name                 = "Suyori"
-      client_id            = "suyori"
-      callback_urls        = ["https://watch.${var.domain}/"]
+      name      = "Suyori"
+      client_id = "suyori"
+      callback_urls = [
+        "https://watch.${var.domain}/",
+        "http://127.0.0.1:*/callback",
+        "suyori://callback",
+      ]
       logout_callback_urls = ["https://watch.${var.domain}/"]
       launch_url           = "https://watch.${var.domain}"
       logo_url             = null
