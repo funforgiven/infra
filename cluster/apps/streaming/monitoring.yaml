@@ -45,6 +45,29 @@ spec:
   groups:
   - name: streaming
     rules:
+    # Core replicas report the same durable queue.
+    - record: suyori_outbox_pending
+      expr: max by (namespace) (suyori_pending_outbox_items{namespace="streaming",service="suyori-core"})
+    - record: suyori_outbox_failed
+      expr: max by (namespace) (suyori_failed_outbox_items{namespace="streaming",service="suyori-core"})
+    - alert: SuyoriOutboxFailed
+      expr: suyori_outbox_failed{namespace="streaming"} > 0
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: Suyori tracker updates failed
+        description: Check tracker connections and provider health for undelivered changes.
+    - alert: SuyoriOutboxMetricsMissing
+      expr: |-
+        absent(suyori_outbox_pending{namespace="streaming"})
+        or absent(suyori_outbox_failed{namespace="streaming"})
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: Suyori tracker queue metrics are missing
+        description: Check the Core metrics endpoint and the streaming ServiceMonitor.
     - alert: SuyoriCoreUnavailable
       expr: >-
         kube_deployment_status_replicas_available{namespace="streaming",deployment="suyori-core"} < 1

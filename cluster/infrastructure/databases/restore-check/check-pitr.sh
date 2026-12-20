@@ -106,7 +106,19 @@ case "$PGDATABASE" in
     check suyori "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'library_entries')"
     check suyori "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'canonical_media')"
     check suyori "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'user_sessions')"
-    check suyori "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'profile_tracker_links')" ;;
+    check suyori "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'profile_tracker_links')"
+    check suyori "SELECT count(*) >= 22 FROM pg_tables WHERE schemaname = 'public'"
+    check suyori 'SELECT NOT EXISTS (
+      SELECT FROM library_entries l
+      LEFT JOIN profiles p ON p.profile_id = l.profile_id
+      LEFT JOIN canonical_media m ON m.canonical_id = l.canonical_media_id
+      WHERE p.profile_id IS NULL OR m.canonical_id IS NULL
+    )'
+    psql -XAtwq -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -d suyori -c "
+      SELECT format('Suyori restored %s tables, %s catalog rows, %s library rows',
+        (SELECT count(*) FROM pg_tables WHERE schemaname = 'public'),
+        (SELECT count(*) FROM canonical_media),
+        (SELECT count(*) FROM library_entries))" ;;
   *) exit 1 ;;
 esac
 stage "Checking indexes"
