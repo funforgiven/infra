@@ -10,8 +10,11 @@ spec:
   - name: valheim
     rules:
     - alert: ValheimUnavailable
-      expr: kube_statefulset_status_replicas_ready{namespace="games", statefulset="valheim"} != 1 or absent(kube_statefulset_status_replicas_ready{
-        namespace="games",statefulset="valheim"})
+      expr: >-
+        (kube_statefulset_replicas{namespace="games", statefulset="valheim"} > 0
+          and kube_statefulset_status_replicas_ready{namespace="games", statefulset="valheim"}
+            != kube_statefulset_replicas{namespace="games", statefulset="valheim"})
+        or absent(kube_statefulset_status_replicas_ready{namespace="games", statefulset="valheim"})
       for: 10m
       labels:
         severity: critical

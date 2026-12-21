@@ -10,8 +10,11 @@ spec:
   - name: factorio
     rules:
     - alert: FactorioUnavailable
-      expr: kube_statefulset_status_replicas_ready{namespace="games", statefulset="factorio"} != 1 or
-        absent(kube_statefulset_status_replicas_ready{ namespace="games",statefulset="factorio"})
+      expr: >-
+        (kube_statefulset_replicas{namespace="games", statefulset="factorio"} > 0
+          and kube_statefulset_status_replicas_ready{namespace="games", statefulset="factorio"}
+            != kube_statefulset_replicas{namespace="games", statefulset="factorio"})
+        or absent(kube_statefulset_status_replicas_ready{namespace="games", statefulset="factorio"})
       for: 10m
       labels:
         severity: critical

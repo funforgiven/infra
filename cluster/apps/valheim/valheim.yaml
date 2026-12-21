@@ -29,7 +29,7 @@ metadata:
   namespace: games
 spec:
   serviceName: valheim
-  replicas: 1
+  replicas: 0
   persistentVolumeClaimRetentionPolicy:
     whenDeleted: Retain
     whenScaled: Retain

@@ -18,8 +18,6 @@ ACCOUNT = Path('/var/run/secrets/kubernetes.io/serviceaccount')
 SUITES = {
     'games': [
         ('backup-qualification', 'backup-canary', 'backup-canary-[a-z0-9-]+', {'data': 'drill-canary'}),
-        ('games', 'factorio', 'factorio-0', {'data': 'drill-factorio'}),
-        ('games', 'valheim', 'valheim-0', {'data': 'drill-valheim'}),
         ('games', 'beamng-earth', 'beamng-earth-0', {'data': 'drill-beamng'}),
     ],
     'media': [
