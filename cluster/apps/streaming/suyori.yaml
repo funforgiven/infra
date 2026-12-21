@@ -93,6 +93,12 @@ data:
         categories: [source]
         timeout_ms: 8000
 
+      - id: worker_ffmpeg
+        endpoint: "http://suyori-worker-ffmpeg.streaming.svc.cluster.local:8081"
+        categories: [playback_transform]
+        timeout_ms: 120000
+        max_concurrency: 4
+
     identity:
       default_provider_plugin_id: identity_oidc
       self_service_tracker_oauth: true
@@ -141,16 +147,39 @@ data:
     ranking_profiles:
       default_direct:
         cached_only: true
+        discovery_cache_ttl_seconds: 180
+        max_episode_size_bytes: 6442450944
         allowed_protocols: [http_direct, storage_path]
         signal_weights:
           verified_hash: 5000
           dual_audio: 500
 
+      screen_safe:
+        cached_only: true
+        exclude_tags: [dv_only]
+        discovery_cache_ttl_seconds: 180
+        max_episode_size_bytes: 6442450944
+        allowed_protocols: [http_direct, storage_path]
+        signal_weights:
+          verified_hash: 5000
+          dual_audio: 500
+
+    client_variants:
+      - id: browser
+        match: { platform: web }
+        ranking_profile: screen_safe
+      - id: television
+        match: { platform: tv }
+        ranking_profile: screen_safe
+      - id: android_television
+        match: { platform: android_tv }
+        ranking_profile: screen_safe
+
     delivery_policies:
       direct_first:
         prefer_direct_redirect: true
-        allow_lossless_remux: false
-        allow_audio_transcode: false
+        allow_lossless_remux: true
+        allow_audio_transcode: true
         allow_video_transcode: false
         preserve_ass_subtitles: true
         preserve_embedded_fonts: true
@@ -282,6 +311,13 @@ data:
             direction: desc
         limit: 25
 
+      - id: aired_sequels
+        title: "Sequels You Missed"
+        domain: anime
+        uses: [home, discovery]
+        builtin: sequels_you_missed
+        limit: 25
+
       - id: watching_anime
         title: "Currently Watching"
         domain: anime
@@ -398,6 +434,12 @@ data:
             source:
               smart_view_ref: watching_anime
             max_items: 25
+            empty_behavior: hide
+          - id: home_aired_sequels
+            title: "Sequels You Missed"
+            source:
+              smart_view_ref: aired_sequels
+            max_items: 20
             empty_behavior: hide
           - id: home_paused_anime
             title: "On Hold"
@@ -566,7 +608,7 @@ spec:
                   app.kubernetes.io/name: suyori-plugin-runner
       containers:
       - name: plugin-runner
-        image: ghcr.io/suyori-project/plugin-runner:sha-9c95945@sha256:e4347718635842b7a0552da6c280134720deec12a303247fcd9d946d20d6d0c9
+        image: ghcr.io/suyori-project/plugin-runner:sha-54c4a45@sha256:5227c7a3f7ac9daa4941e4ec7429ec023430c81eb9a5a06828b331b673cf556b
         env:
         - name: SUYORI_RUNNER_CONFIG
           value: /etc/suyori/plugin-runner.yaml
@@ -694,7 +736,7 @@ spec:
                   app.kubernetes.io/name: suyori-core
       containers:
       - name: core
-        image: ghcr.io/suyori-project/core:sha-86d933d@sha256:3b3874b6bc90764a5cd66e9f5e20ad6457b0fd3c0cd683e53d1e09a0c6ab03e6
+        image: ghcr.io/suyori-project/core:sha-5c6c044@sha256:ae64a8067f898e8342f189e5a0971dc9006b778b1eec2a1ab9bcc1a4f8197f90
         args:
         - --config
         - /etc/suyori/server.yml
@@ -817,10 +859,12 @@ spec:
                   app.kubernetes.io/name: suyori-client-web
       containers:
       - name: client-web
-        image: ghcr.io/suyori-project/client-web:sha-d9cc282@sha256:00000f0a34ac0d0502ecbd0a5f83f17a8014fb12c66b23c858046c6f03ce1516
+        image: ghcr.io/suyori-project/client-web:sha-075a8bd@sha256:2d14c5e1c1b8bfd1ee21f12ebd67b919f52e44c55e0a625442f1ef269e588262
         env:
         - name: SUYORI_CORE_UPSTREAM
           value: suyori-core.streaming.svc.cluster.local:8080
+        - name: SUYORI_WORKER_UPSTREAM
+          value: suyori-worker-ffmpeg.streaming.svc.cluster.local:8081
         - name: SUYORI_PLUGIN_RUNNER_UPSTREAM
           value: suyori-plugin-runner.streaming.svc.cluster.local:50051
         ports:
@@ -916,7 +960,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: ops-ui
-        image: ghcr.io/suyori-project/ops-ui:sha-cdc9a18@sha256:e69d7f09ba7432084d5289de8ea8153790e93f5ee208927763aafd9c503fe558
+        image: ghcr.io/suyori-project/ops-ui:sha-fc70528@sha256:aa8607c79cb62c63be28fa6795f1e2d4bddab5a042c314db6f0043427de2c019
         env:
         - name: SUYORI_OPS_UPSTREAM
           value: suyori-core.streaming.svc.cluster.local:9090
