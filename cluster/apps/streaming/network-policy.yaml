@@ -85,6 +85,13 @@ spec:
     ports:
     - protocol: TCP
       port: 50051
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-worker-ffmpeg
+    ports:
+    - protocol: TCP
+      port: 8081
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -106,6 +113,9 @@ spec:
     - podSelector:
         matchLabels:
           app.kubernetes.io/name: suyori-client-web
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-worker-ffmpeg
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: services-observability
@@ -159,6 +169,69 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
+  name: suyori-worker-ffmpeg
+  namespace: streaming
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: suyori-worker-ffmpeg
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-core
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-client-web
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: services-observability
+      podSelector:
+        matchExpressions:
+        - key: app.kubernetes.io/name
+          operator: In
+          values: [prometheus, blackbox-exporter]
+    ports:
+    - protocol: TCP
+      port: 8081
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-plugin-runner
+    ports:
+    - protocol: TCP
+      port: 50051
+  # The worker checks exact media origins. Restrict external traffic to public HTTPS.
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 0.0.0.0/8
+        - 10.0.0.0/8
+        - 100.64.0.0/10
+        - 127.0.0.0/8
+        - 169.254.0.0/16
+        - 172.16.0.0/12
+        - 192.0.0.0/24
+        - 192.0.2.0/24
+        - 192.88.99.0/24
+        - 192.168.0.0/16
+        - 198.18.0.0/15
+        - 198.51.100.0/24
+        - 203.0.113.0/24
+        - 224.0.0.0/4
+        - 240.0.0.0/4
+    ports:
+    - protocol: TCP
+      port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
   name: suyori-client-web
   namespace: streaming
 spec:
@@ -194,6 +267,13 @@ spec:
     ports:
     - protocol: TCP
       port: 50051
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-worker-ffmpeg
+    ports:
+    - protocol: TCP
+      port: 8081
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

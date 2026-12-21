@@ -15,6 +15,22 @@ spec:
     interval: 30s
 ---
 apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: suyori-worker-ffmpeg
+  namespace: streaming
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: suyori-worker-ffmpeg
+  endpoints:
+  - port: http
+    path: /metrics
+    interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
 kind: Probe
 metadata:
   name: streaming-internal
@@ -30,6 +46,7 @@ spec:
     staticConfig:
       static:
       - http://suyori-core.streaming.svc:8080/readyz
+      - http://suyori-worker-ffmpeg.streaming.svc:8081/healthz
       - http://suyori-plugin-runner.streaming.svc:50051/healthz
       - http://suyori-client-web.streaming.svc:8080/healthz
       - http://suyori-ops-ui.streaming.svc:8090/healthz
@@ -68,6 +85,34 @@ spec:
       annotations:
         summary: Suyori tracker queue metrics are missing
         description: Check the Core metrics endpoint and the streaming ServiceMonitor.
+    - alert: SuyoriWorkerUnavailable
+      expr: >-
+        (max(up{namespace="streaming",service="suyori-worker-ffmpeg",endpoint="http"}) or vector(0)) < 1
+        or (count(count by (pool) (suyori_worker_slots{namespace="streaming",service="suyori-worker-ffmpeg",pool=~"playback|probe"})) or vector(0)) < 2
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: Suyori media worker or metrics unavailable
+        description: Check worker readiness and the service monitor for playback and probe capacity.
+    - alert: SuyoriWorkerFailures
+      expr: >-
+        sum by (operation) (increase(suyori_worker_operations_total{namespace="streaming",service="suyori-worker-ffmpeg",outcome="failure"}[15m])) >= 5
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: Repeated Suyori media worker failures
+        description: Check origin access, format support and scratch storage for {{ $labels.operation }} failures.
+    - alert: SuyoriWorkerCapacity
+      expr: >-
+        sum by (pool) (increase(suyori_worker_capacity_rejections_total{namespace="streaming",service="suyori-worker-ffmpeg"}[15m])) >= 3
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: Suyori media worker exhausted a slot pool
+        description: Repeated requests were refused by the {{ $labels.pool }} pool. Check active sessions and resource limits.
     - alert: SuyoriCoreUnavailable
       expr: >-
         kube_deployment_status_replicas_available{namespace="streaming",deployment="suyori-core"} < 1
