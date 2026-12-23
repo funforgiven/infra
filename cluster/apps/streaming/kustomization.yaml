@@ -6,6 +6,7 @@ resources:
 - encrypted-archive
 - postgres.yaml
 - suyori.yaml
+- media-relay.yaml
 - worker-ffmpeg.yaml
 - routes.yaml
 - network-policy.yaml

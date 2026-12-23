@@ -27,6 +27,19 @@ data:
       token_encryption_key_file: "file:///run/secrets/runtime/TOKEN_KEK"
       session_signing_key_file: "file:///run/secrets/runtime/SESSION_SIGNING_KEY"
 
+    media_relay:
+      public_base_url: "/media"
+      internal_base_url: "http://suyori-media-relay.streaming.svc.cluster.local:8082/media"
+      control_listen: "0.0.0.0:9091"
+      control_endpoint: "http://suyori-core.streaming.svc.cluster.local:9091"
+      ticket_signing_key_file: "file:///run/secrets/media-relay/ticket-signing-key"
+      control_auth_token_file: "file:///run/secrets/media-relay/control-auth-token"
+      revocation:
+        heartbeat_seconds: 15
+        staleness_window_seconds: 60
+        replay_buffer_size: 4096
+        fail_closed: true
+
     infrastructure:
       event_bus:
         backend: postgres
@@ -132,6 +145,7 @@ data:
           titles: [metadata_anilist, metadata_anidb]
           synopses: [metadata_anilist, metadata_anidb]
           episodes: [metadata_anilist, metadata_anidb]
+          numbering: [metadata_anilist, metadata_anidb]
           relations: [metadata_anilist, metadata_anidb]
           artwork: [metadata_anilist]
 
@@ -177,7 +191,6 @@ data:
 
     delivery_policies:
       direct_first:
-        prefer_direct_redirect: true
         allow_lossless_remux: true
         allow_audio_transcode: true
         allow_video_transcode: false
@@ -187,6 +200,8 @@ data:
         preserve_hdr_metadata: true
         preferred_hw_accel: [none]
         max_concurrent_transforms: 1
+        max_failover_attempts: 3
+        resolution_deadline_ms: 15000
 
     presentation:
       catalog_files: ["./catalogs.yaml"]
@@ -608,7 +623,7 @@ spec:
                   app.kubernetes.io/name: suyori-plugin-runner
       containers:
       - name: plugin-runner
-        image: ghcr.io/suyori-project/plugin-runner:sha-54c4a45@sha256:5227c7a3f7ac9daa4941e4ec7429ec023430c81eb9a5a06828b331b673cf556b
+        image: ghcr.io/suyori-project/plugin-runner:sha-79e28ef@sha256:2ffc5f9fda3c6455a8327068c2c193c8065c1e42292b76836794f2149ef0f91f
         env:
         - name: SUYORI_RUNNER_CONFIG
           value: /etc/suyori/plugin-runner.yaml
@@ -701,6 +716,9 @@ spec:
   - name: ops
     port: 9090
     targetPort: ops
+  - name: relay-control
+    port: 9091
+    targetPort: relay-control
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -736,7 +754,7 @@ spec:
                   app.kubernetes.io/name: suyori-core
       containers:
       - name: core
-        image: ghcr.io/suyori-project/core:sha-79226b4@sha256:66d3eb7fc7ccfe1763230462be29c7175001615ed1aadcef145a6beaeb489151
+        image: ghcr.io/suyori-project/core:sha-31c891b@sha256:df4ea5b259f7ea4ff1868d60ef0f8262efcc5f530fe889625c62640cb51c4f52
         args:
         - --config
         - /etc/suyori/server.yml
@@ -748,6 +766,8 @@ spec:
           containerPort: 8080
         - name: ops
           containerPort: 9090
+        - name: relay-control
+          containerPort: 9091
         startupProbe:
           httpGet:
             path: /readyz
@@ -790,6 +810,9 @@ spec:
         - name: runtime
           mountPath: /run/secrets/runtime
           readOnly: true
+        - name: media-relay
+          mountPath: /run/secrets/media-relay
+          readOnly: true
         - name: tmp
           mountPath: /tmp
       volumes:
@@ -805,6 +828,10 @@ spec:
       - name: runtime
         secret:
           secretName: suyori-runtime
+      - name: media-relay
+        secret:
+          secretName: suyori-media-relay
+          defaultMode: 256
       - name: tmp
         emptyDir:
           medium: Memory
@@ -859,14 +886,14 @@ spec:
                   app.kubernetes.io/name: suyori-client-web
       containers:
       - name: client-web
-        image: ghcr.io/suyori-project/client-web:sha-bd0b2c7@sha256:ad75dfa9137f3f45f3034046e6b46b7d62a75d8dff49f3fe1a182e19c6f756b1
+        image: ghcr.io/suyori-project/client-web:sha-139dec6@sha256:9caeb5107fb588b877c8b7da314f3e9cbbb2c2be2a341e83ee46001ee562accb
         env:
         - name: SUYORI_CORE_UPSTREAM
           value: suyori-core.streaming.svc.cluster.local:8080
+        - name: SUYORI_MEDIA_RELAY_UPSTREAM
+          value: suyori-media-relay.streaming.svc.cluster.local:8082
         - name: SUYORI_WORKER_UPSTREAM
           value: suyori-worker-ffmpeg.streaming.svc.cluster.local:8081
-        - name: SUYORI_PLUGIN_RUNNER_UPSTREAM
-          value: suyori-plugin-runner.streaming.svc.cluster.local:50051
         ports:
         - name: http
           containerPort: 8080
@@ -960,7 +987,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: ops-ui
-        image: ghcr.io/suyori-project/ops-ui:sha-fc70528@sha256:aa8607c79cb62c63be28fa6795f1e2d4bddab5a042c314db6f0043427de2c019
+        image: ghcr.io/suyori-project/ops-ui:sha-acd8be3@sha256:5fb8b6a56514c394a5abb8723d3dcf98c4dd9311a119215c429ee4243b0e94c0
         env:
         - name: SUYORI_OPS_UPSTREAM
           value: suyori-core.streaming.svc.cluster.local:9090

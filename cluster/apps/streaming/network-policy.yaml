@@ -70,6 +70,13 @@ spec:
     ports:
     - protocol: TCP
       port: 9090
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-media-relay
+    ports:
+    - protocol: TCP
+      port: 9091
   egress:
   - to:
     - podSelector:
@@ -96,6 +103,78 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
+  name: suyori-media-relay
+  namespace: streaming
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: suyori-media-relay
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-client-web
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-worker-ffmpeg
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: services-observability
+    ports:
+    - protocol: TCP
+      port: 8082
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-core
+    ports:
+    - protocol: TCP
+      port: 9091
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-plugin-runner
+    ports:
+    - protocol: TCP
+      port: 50051
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-worker-ffmpeg
+    ports:
+    - protocol: TCP
+      port: 8081
+  # Upstream media origins are validated per signed RelayGrant. Restrict external traffic to public HTTPS.
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 0.0.0.0/8
+        - 10.0.0.0/8
+        - 100.64.0.0/10
+        - 127.0.0.0/8
+        - 169.254.0.0/16
+        - 172.16.0.0/12
+        - 192.0.0.0/24
+        - 192.0.2.0/24
+        - 192.88.99.0/24
+        - 192.168.0.0/16
+        - 198.18.0.0/15
+        - 198.51.100.0/24
+        - 203.0.113.0/24
+        - 224.0.0.0/4
+        - 240.0.0.0/4
+    ports:
+    - protocol: TCP
+      port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
   name: suyori-plugin-runner
   namespace: streaming
 spec:
@@ -112,10 +191,7 @@ spec:
           app.kubernetes.io/name: suyori-core
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: suyori-client-web
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: suyori-worker-ffmpeg
+          app.kubernetes.io/name: suyori-media-relay
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: services-observability
@@ -186,6 +262,9 @@ spec:
     - podSelector:
         matchLabels:
           app.kubernetes.io/name: suyori-client-web
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: suyori-media-relay
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: services-observability
@@ -198,36 +277,14 @@ spec:
     - protocol: TCP
       port: 8081
   egress:
+  # Fetch source media strictly from internal suyori-media-relay; zero direct CDN egress.
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: suyori-plugin-runner
+          app.kubernetes.io/name: suyori-media-relay
     ports:
     - protocol: TCP
-      port: 50051
-  # The worker checks exact media origins. Restrict external traffic to public HTTPS.
-  - to:
-    - ipBlock:
-        cidr: 0.0.0.0/0
-        except:
-        - 0.0.0.0/8
-        - 10.0.0.0/8
-        - 100.64.0.0/10
-        - 127.0.0.0/8
-        - 169.254.0.0/16
-        - 172.16.0.0/12
-        - 192.0.0.0/24
-        - 192.0.2.0/24
-        - 192.88.99.0/24
-        - 192.168.0.0/16
-        - 198.18.0.0/15
-        - 198.51.100.0/24
-        - 203.0.113.0/24
-        - 224.0.0.0/4
-        - 240.0.0.0/4
-    ports:
-    - protocol: TCP
-      port: 443
+      port: 8082
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -263,10 +320,10 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: suyori-plugin-runner
+          app.kubernetes.io/name: suyori-media-relay
     ports:
     - protocol: TCP
-      port: 50051
+      port: 8082
   - to:
     - podSelector:
         matchLabels:

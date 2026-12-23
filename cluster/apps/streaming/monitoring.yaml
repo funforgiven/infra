@@ -17,6 +17,22 @@ spec:
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
+  name: suyori-media-relay
+  namespace: streaming
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: suyori-media-relay
+  endpoints:
+  - port: http
+    path: /metrics
+    interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
   name: suyori-worker-ffmpeg
   namespace: streaming
   labels:
@@ -46,6 +62,8 @@ spec:
     staticConfig:
       static:
       - http://suyori-core.streaming.svc:8080/readyz
+      - http://suyori-media-relay.streaming.svc:8082/healthz
+      - http://suyori-media-relay.streaming.svc:8082/readyz
       - http://suyori-worker-ffmpeg.streaming.svc:8081/healthz
       - http://suyori-plugin-runner.streaming.svc:50051/healthz
       - http://suyori-client-web.streaming.svc:8080/healthz
@@ -123,6 +141,25 @@ spec:
       annotations:
         summary: Suyori core API is unavailable
         description: Deployment suyori-core has had no available replica for ten minutes.
+    - alert: SuyoriMediaRelayUnavailable
+      expr: >-
+        kube_deployment_status_replicas_available{namespace="streaming",deployment="suyori-media-relay"} < 1
+        or absent(kube_deployment_status_replicas_available{namespace="streaming",deployment="suyori-media-relay"})
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: Suyori media relay is unavailable
+        description: Deployment suyori-media-relay has had no available replica for ten minutes.
+    - alert: SuyoriMediaRelayRevocationDisconnected
+      expr: >-
+        min(suyori_media_relay_revocation_stream_connected{namespace="streaming",service="suyori-media-relay"}) < 1
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: Suyori media relay lost Core revocation stream
+        description: One or more suyori-media-relay replicas lost the WatchRevocations stream to suyori-core.
     - alert: SuyoriPluginRunnerUnavailable
       expr: >-
         kube_deployment_status_replicas_available{namespace="streaming",deployment="suyori-plugin-runner"} < 1
