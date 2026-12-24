@@ -96,6 +96,7 @@ resource "netbird_account_settings" "homelab" {
   peer_login_expiration              = 2592000
   peer_inactivity_expiration_enabled = false
   peer_inactivity_expiration         = 604800
+  user_approval_required             = false
   regular_users_view_blocked         = true
   groups_propagation_enabled         = true
   peer_expose_enabled                = false
