@@ -34,6 +34,8 @@ data:
       control_endpoint: "http://suyori-core.streaming.svc.cluster.local:9091"
       ticket_signing_key_file: "file:///run/secrets/media-relay/ticket-signing-key"
       control_auth_token_file: "file:///run/secrets/media-relay/control-auth-token"
+      upstream_timeout_ms: 15000
+      transform_upstream_timeout_ms: 30000
       revocation:
         heartbeat_seconds: 15
         staleness_window_seconds: 60
@@ -754,7 +756,7 @@ spec:
                   app.kubernetes.io/name: suyori-core
       containers:
       - name: core
-        image: ghcr.io/suyori-project/core:sha-31c891b@sha256:df4ea5b259f7ea4ff1868d60ef0f8262efcc5f530fe889625c62640cb51c4f52
+        image: ghcr.io/suyori-project/core:sha-5e31480@sha256:5ef0ef95b53e2fb23de415e41232609a4e52923fc5bdefc5b2c7a6a6746616f7
         args:
         - --config
         - /etc/suyori/server.yml
@@ -886,7 +888,7 @@ spec:
                   app.kubernetes.io/name: suyori-client-web
       containers:
       - name: client-web
-        image: ghcr.io/suyori-project/client-web:sha-139dec6@sha256:9caeb5107fb588b877c8b7da314f3e9cbbb2c2be2a341e83ee46001ee562accb
+        image: ghcr.io/suyori-project/client-web:sha-b27cae3@sha256:acddc4267f4184c7a078c560c3c6b3efa3157aa18e5da2d4c7b1e18da441ba68
         env:
         - name: SUYORI_CORE_UPSTREAM
           value: suyori-core.streaming.svc.cluster.local:8080
