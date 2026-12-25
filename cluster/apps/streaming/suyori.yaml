@@ -888,7 +888,7 @@ spec:
                   app.kubernetes.io/name: suyori-client-web
       containers:
       - name: client-web
-        image: ghcr.io/suyori-project/client-web:sha-071d9df@sha256:2989ceb8d53ca31b5a055959f881007f25d7f885df89e03ad26de85084c4771f
+        image: ghcr.io/suyori-project/client-web:sha-5ab7eed@sha256:7e27387268d61dce55a6ce8609a306cd7cbf2f228af52fa826553a44e45520aa
         env:
         - name: SUYORI_CORE_UPSTREAM
           value: suyori-core.streaming.svc.cluster.local:8080
