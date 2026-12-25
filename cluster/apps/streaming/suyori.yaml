@@ -756,7 +756,7 @@ spec:
                   app.kubernetes.io/name: suyori-core
       containers:
       - name: core
-        image: ghcr.io/suyori-project/core:sha-d7a92d3@sha256:8ba4a2fcfd3738251a0415bfadf4efc7a3564780e62a21289bcd1d11bc5ed92d
+        image: ghcr.io/suyori-project/core:sha-876f132@sha256:8b86dcd77039a8d1ba40594cbb77ec70baac0d9cd0cf876db4fefca64ba1c74c
         args:
         - --config
         - /etc/suyori/server.yml
@@ -888,7 +888,7 @@ spec:
                   app.kubernetes.io/name: suyori-client-web
       containers:
       - name: client-web
-        image: ghcr.io/suyori-project/client-web:sha-7bb16d1@sha256:1b9acf64b49cbf4e5255ddd09cfd66d5da035c4af11a87811dba3a4d21ca99a6
+        image: ghcr.io/suyori-project/client-web:sha-071d9df@sha256:2989ceb8d53ca31b5a055959f881007f25d7f885df89e03ad26de85084c4771f
         env:
         - name: SUYORI_CORE_UPSTREAM
           value: suyori-core.streaming.svc.cluster.local:8080
