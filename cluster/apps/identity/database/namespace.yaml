@@ -4,6 +4,7 @@ metadata:
   name: identity
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
   labels:
     gateway.homelab.internal/management: allowed
     gateway.homelab.internal/public: allowed
