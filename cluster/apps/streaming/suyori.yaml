@@ -201,7 +201,7 @@ data:
         preserve_chapters: true
         preserve_hdr_metadata: true
         preferred_hw_accel: [none]
-        max_concurrent_transforms: 1
+        max_concurrent_transforms: 2
         max_failover_attempts: 3
         resolution_deadline_ms: 30000
 
@@ -756,7 +756,7 @@ spec:
                   app.kubernetes.io/name: suyori-core
       containers:
       - name: core
-        image: ghcr.io/suyori-project/core:sha-876f132@sha256:8b86dcd77039a8d1ba40594cbb77ec70baac0d9cd0cf876db4fefca64ba1c74c
+        image: ghcr.io/suyori-project/core:sha-0dbea99@sha256:6c98282b24f769dfa43490fc079660cd7740d0620073e20895a3f9da2f495cf0
         args:
         - --config
         - /etc/suyori/server.yml
@@ -888,7 +888,7 @@ spec:
                   app.kubernetes.io/name: suyori-client-web
       containers:
       - name: client-web
-        image: ghcr.io/suyori-project/client-web:sha-5ab7eed@sha256:7e27387268d61dce55a6ce8609a306cd7cbf2f228af52fa826553a44e45520aa
+        image: ghcr.io/suyori-project/client-web:sha-aa06104@sha256:eca9dda681b7dfa72691eb30cf823697cf69af142f7549b1cbde433ae046d650
         env:
         - name: SUYORI_CORE_UPSTREAM
           value: suyori-core.streaming.svc.cluster.local:8080
