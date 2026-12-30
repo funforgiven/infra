@@ -4,6 +4,7 @@ resources:
 - namespaces.yaml
 - cloudnative-pg.yaml
 - barman-cloud.yaml
+- reloader.yaml
 - postgres-r2.yaml
 configMapGenerator:
 - name: postgres-r2

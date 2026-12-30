@@ -70,6 +70,12 @@
       "path": "./charts/plugin-barman-cloud",
       "archiveSHA256": "4288c4fd3dab2776164591c2983424e9050373b37fb18ad97be83dd86a23852b"
     },
+    "cnpg-system/reloader": {
+      "url": "https://codeload.github.com/stakater/Reloader/tar.gz/4732df6b9f757c1b154e1cb97e36f2867353051d",
+      "ref": "4732df6b9f757c1b154e1cb97e36f2867353051d",
+      "path": "./deployments/kubernetes/chart/reloader",
+      "archiveSHA256": "fa0bbbe19f04ce1eb23f6b9018a8eae08f3abeb66443e348cad89f5ee063ba98"
+    },
     "harbor/harbor": {
       "repository": "https://helm.goharbor.io",
       "chart": "harbor",

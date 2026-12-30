@@ -28,6 +28,12 @@ spec:
         name: cloudnative-pg-charts
   driftDetection:
     mode: enabled
+    ignore:
+    - paths:
+      - /spec/template/metadata/annotations/reloader.stakater.com~1last-reloaded-from
+      target:
+        kind: Deployment
+        name: cloudnative-pg
   install:
     crds: Create
     remediation:
@@ -37,6 +43,10 @@ spec:
     remediation:
       retries: 3
   values:
+    # Work around upstream CNPG PluginReconciler ignoring ErrPluginAlreadyRegistered
+    # on secret rotation: roll the operator when barman-cloud mTLS secrets renew.
+    commonAnnotations:
+      secret.reloader.stakater.com/reload: barman-cloud-server-tls,barman-cloud-client-tls
     replicaCount: 2
     image:
       repository: ghcr.io/cloudnative-pg/cloudnative-pg

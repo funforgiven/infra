@@ -1,0 +1,90 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: reloader-charts
+  namespace: cnpg-system
+spec:
+  interval: 24h
+  url: https://github.com/stakater/Reloader.git
+  ref:
+    commit: 4732df6b9f757c1b154e1cb97e36f2867353051d
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: reloader
+  namespace: cnpg-system
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: reloader
+  chart:
+    spec:
+      chart: ./deployments/kubernetes/chart/reloader
+      interval: 24h
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: reloader-charts
+  driftDetection:
+    mode: enabled
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    fullnameOverride: cnpg-reloader
+    image:
+      repository: ghcr.io/stakater/reloader
+      tag: v1.4.25
+      digest: sha256:db8b1818f5da373ab85c05b30220fcae80a9ac0532052e6d68a6a5999111f18f
+    reloader:
+      watchGlobally: false
+      ignoreConfigMaps: true
+      ignoreJobs: true
+      ignoreCronJobs: true
+      reloadStrategy: annotations
+      readOnlyRootFileSystem: true
+      enableHA: true
+      deployment:
+        replicas: 2
+        gomaxprocsOverride: "1"
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65534
+          seccompProfile:
+            type: RuntimeDefault
+        containerSecurityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: cnpg-reloader
+              release: reloader
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: cnpg-reloader
+  namespace: cnpg-system
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: cnpg-reloader
+      release: reloader
