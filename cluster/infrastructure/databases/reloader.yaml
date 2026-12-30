@@ -70,12 +70,15 @@ spec:
             - ALL
         topologySpreadConstraints:
         - maxSkew: 1
+          nodeTaintsPolicy: Honor
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
           labelSelector:
             matchLabels:
               app: cnpg-reloader
               release: reloader
+          matchLabelKeys:
+          - pod-template-hash
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
