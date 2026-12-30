@@ -402,6 +402,7 @@ variable "ccr" {
         multihop                = optional(bool)
         routing_table           = optional(string, "main")
         local_address           = string
+        local_port              = optional(number, 179)
         local_role              = string
         remote_address          = string
         remote_as               = string

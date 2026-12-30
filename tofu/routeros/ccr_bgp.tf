@@ -78,6 +78,7 @@ resource "routeros_routing_bgp_connection" "ccr" {
 
   local {
     address = each.value.local_address
+    port    = each.value.local_port
     role    = each.value.local_role
   }
 
@@ -107,6 +108,6 @@ resource "routeros_routing_bgp_connection" "ccr" {
   ]
 
   lifecycle {
-    ignore_changes = [address_families, add_path_out, nexthop_choice, local[0].port]
+    ignore_changes = [address_families, add_path_out, nexthop_choice]
   }
 }
