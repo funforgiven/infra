@@ -79,15 +79,6 @@ data:
           failure_threshold: 3
           cooldown_seconds: 30
 
-      - id: metadata_anidb
-        endpoint: "http://suyori-plugin-runner.streaming.svc.cluster.local:50051/plugins/metadata_anidb"
-        categories: [metadata]
-        timeout_ms: 10000
-        max_concurrency: 2
-        circuit_breaker:
-          failure_threshold: 3
-          cooldown_seconds: 60
-
       - id: mapping_ids
         endpoint: "http://suyori-plugin-runner.streaming.svc.cluster.local:50051/plugins/mapping_ids"
         categories: [mapping]
@@ -144,11 +135,11 @@ data:
       stale_while_revalidate_seconds: 86400
       domain_precedence:
         anime:
-          titles: [metadata_anilist, metadata_anidb]
-          synopses: [metadata_anilist, metadata_anidb]
-          episodes: [metadata_anilist, metadata_anidb]
-          numbering: [metadata_anilist, metadata_anidb]
-          relations: [metadata_anilist, metadata_anidb]
+          titles: [metadata_anilist]
+          synopses: [metadata_anilist]
+          episodes: [metadata_anilist]
+          numbering: [metadata_anilist]
+          relations: [metadata_anilist]
           artwork: [metadata_anilist]
 
     library_sync:
@@ -240,17 +231,6 @@ data:
         id: metadata_anilist
         config:
           graphql_url: "https://graphql.anilist.co"
-
-      - kind: metadata_anidb
-        id: metadata_anidb
-        config:
-          base_url: "http://api.anidb.net:9001/httpapi"
-          client_name: "suyorimeta"
-          client_version: 1
-          min_interval_ms: 2500
-          cache_ttl_secs: 86400
-          cache_dir: "/tmp/anidb-cache"
-          ban_cooldown_secs: 3600
 
       - kind: mapping_ids
         id: mapping_ids
