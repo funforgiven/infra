@@ -42,6 +42,7 @@
     {
       config,
       lib,
+      osConfig ? null,
       pkgs,
       ...
     }:
@@ -83,6 +84,9 @@
         }
       );
       paletteOutput = "${config.xdg.cacheHome}/dms/lianli-palette.json";
+      hostSyncHash = lib.optionals (osConfig != null && osConfig.services ? lian-li-linux) [
+        (builtins.hashString "sha256" (builtins.toJSON osConfig.services.lian-li-linux.dmsSync))
+      ];
     in
     {
       home.packages = [ syncTool ];
@@ -95,5 +99,34 @@
         output_path = '${paletteOutput}'
         post_hook = 'sh -c "command -v lianli-daemon >/dev/null 2>&1 && ${lib.getExe syncTool} --palette ${paletteOutput} >/dev/null 2>&1 &"'
       '';
+
+      # Re-sync automatically on `nixos-rebuild switch` via sd-switch when
+      # lianli-dms-sync or host LCD settings change, without restarting DMS.
+      systemd.user.services.lianli-dms-sync = {
+        Unit = {
+          Description = "Sync DMS theme palette to lianli-daemon";
+          After = [ "graphical-session.target" ];
+          PartOf = [ "graphical-session.target" ];
+          ConditionPathExists = "/run/current-system/sw/bin/lianli-daemon";
+          StartLimitBurst = 3;
+          X-Restart-Triggers = [
+            "${syncTool}"
+            "${config.xdg.configFile."matugen/dms/configs/lianli.toml".source}"
+          ]
+          ++ hostSyncHash;
+        };
+
+        Service = {
+          Type = "simple";
+          RemainAfterExit = true;
+          ExecStart = "${lib.getExe syncTool} --palette ${paletteOutput}";
+          Restart = "on-failure";
+          RestartSec = 2;
+        };
+
+        Install = {
+          WantedBy = [ "graphical-session.target" ];
+        };
+      };
     };
 }

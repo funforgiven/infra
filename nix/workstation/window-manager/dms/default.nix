@@ -309,6 +309,16 @@ in
             "tray.target"
           ];
           Requisite = [ "graphical-session.target" ];
+          # Upstream DMS's Home Manager module does not wire restart triggers,
+          # so sd-switch skips restarting dms.service on config/plugin edits.
+          X-Restart-Triggers = [
+            "${config.xdg.configFile."dms/settings.json".source}"
+            "${config.xdg.configFile."dms/clsettings.json".source}"
+            "${config.xdg.configFile."dms/plugin_settings.json".source}"
+          ]
+          ++ lib.mapAttrsToList (name: _: "${config.xdg.configFile."dms/plugins/${name}".source}") (
+            lib.filterAttrs (_: plugin: plugin.enable) config.programs.dank-material-shell.plugins
+          );
         };
 
         Service = {

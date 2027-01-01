@@ -88,5 +88,34 @@ in
         output_path = '${paletteOutput}'
         post_hook = 'sh -c "command -v openrgb >/dev/null 2>&1 && ${lib.getExe syncTool} --palette ${paletteOutput} >/dev/null 2>&1 &"'
       '';
+
+      # Re-sync automatically on `nixos-rebuild switch` via sd-switch when
+      # OpenRGB or openrgb-dms-sync changes, without restarting DMS.
+      systemd.user.services.openrgb-dms-sync = {
+        Unit = {
+          Description = "Sync DMS theme palette to OpenRGB";
+          After = [ "graphical-session.target" ];
+          PartOf = [ "graphical-session.target" ];
+          ConditionPathExists = "/run/current-system/sw/bin/openrgb";
+          StartLimitBurst = 3;
+          X-Restart-Triggers = [
+            "${openrgbPackage}"
+            "${syncTool}"
+            "${config.xdg.configFile."matugen/dms/configs/openrgb.toml".source}"
+          ];
+        };
+
+        Service = {
+          Type = "simple";
+          RemainAfterExit = true;
+          ExecStart = "${lib.getExe syncTool} --palette ${paletteOutput}";
+          Restart = "on-failure";
+          RestartSec = 2;
+        };
+
+        Install = {
+          WantedBy = [ "graphical-session.target" ];
+        };
+      };
     };
 }
