@@ -1,8 +1,9 @@
-"""Sync DMS matugen palette to lianli-daemon (HydroShift LCD + RGB, cooling untouched)."""
+"""Sync DMS matugen palette to lianli-daemon (Material 3 LCD + steady static RGB)."""
 
 from __future__ import annotations
 
 import argparse
+import colorsys
 import json
 import os
 from pathlib import Path
@@ -15,25 +16,32 @@ from typing import Any
 TEMPLATE_ID = "dms-telemetry"
 TEMPLATE_NAME = "DMS Telemetry"
 SYSTEM_SOCKET = Path("/run/lianli/lianli-daemon.sock")
+HOST_CONFIG_PATH = Path("/etc/lianli-dms-sync.json")
 
 DEFAULT_PALETTE: dict[str, str] = {
-    "surface": "#18120c",
-    "surface_container": "#251d16",
-    "surface_container_high": "#36291b",
-    "primary": "#f9ba72",
-    "secondary": "#e0c1a3",
-    "tertiary": "#d8e9b7",
-    "on_surface": "#eee0d5",
-    "on_surface_variant": "#c7b8ab",
-    "outline": "#908174",
+    "source_color": "#c02030",
+    "surface": "#1a1111",
+    "surface_container": "#271d1d",
+    "surface_container_high": "#322827",
+    "surface_container_highest": "#3d3232",
+    "primary": "#ffb3b0",
+    "primary_container": "#733333",
+    "on_primary_container": "#ffdad8",
+    "secondary": "#e6bdbb",
+    "tertiary": "#e3c28c",
+    "tertiary_container": "#5a4319",
+    "on_tertiary_container": "#ffdeab",
+    "on_surface": "#f0dedd",
+    "on_surface_variant": "#d7c1c0",
+    "outline_variant": "#524342",
     "error": "#ffb4ab",
 }
 
-DEFAULT_RGB_SPEED = 1
 DEFAULT_RGB_BRIGHTNESS = 2
 DEFAULT_LCD_BRIGHTNESS = 75
 DEFAULT_LCD_ORIENTATION = 0.0
 DEFAULT_LCD_POLL_MS = 1000
+LED_GAMMA = 2.2
 
 
 def parse_hex_rgb(value: str, fallback: tuple[int, int, int]) -> list[int]:
@@ -50,17 +58,88 @@ def rgba(rgb: list[int], alpha: int = 255) -> list[int]:
     return [rgb[0], rgb[1], rgb[2], alpha]
 
 
+def blend_rgb(a: list[int], b: list[int], t: float) -> list[int]:
+    u = max(0.0, min(1.0, t))
+    return [int(round(a[i] * (1.0 - u) + b[i] * u)) for i in range(3)]
+
+
 def load_palette(path: Path) -> dict[str, list[int]]:
     data: dict[str, Any] = {}
     if path.exists():
         loaded = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(loaded, dict):
             data = loaded
+    # Merge missing Material 3 tokens from DMS's main cache if the matugen template predates them.
+    missing = [k for k in DEFAULT_PALETTE if k not in data]
+    if missing:
+        dms_colors = path.parent / "dms-colors.json"
+        if dms_colors.exists():
+            try:
+                cached = json.loads(dms_colors.read_text(encoding="utf-8"))
+                dark = (cached.get("colors") or {}).get("dark") or {}
+                if isinstance(dark, dict):
+                    for key in missing:
+                        if dark.get(key):
+                            data[key] = dark[key]
+            except (OSError, ValueError, AttributeError):
+                pass
     parsed: dict[str, list[int]] = {}
     for key, default_hex in DEFAULT_PALETTE.items():
         fallback = tuple(parse_hex_rgb(default_hex, (255, 255, 255)))
-        parsed[key] = parse_hex_rgb(str(data.get(key, default_hex)), fallback)
+        raw_value = data.get(key)
+        if key == "source_color" and not raw_value:
+            raw_value = data.get("primary", default_hex)
+        parsed[key] = parse_hex_rgb(str(raw_value or default_hex), fallback)
     return parsed
+
+
+def load_host_config(path: Path = HOST_CONFIG_PATH) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        return loaded if isinstance(loaded, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _hsv_to_rgb_int(h: float, s: float, v: float) -> list[int]:
+    r, g, b = colorsys.hsv_to_rgb(
+        h % 1.0, max(0.0, min(1.0, s)), max(0.0, min(1.0, v))
+    )
+    return [int(round(r * 255)), int(round(g * 255)), int(round(b * 255))]
+
+
+def _boost_chroma(rgb: list[int], min_sat: float, min_val: float) -> list[int]:
+    h, s, v = colorsys.rgb_to_hsv(rgb[0] / 255.0, rgb[1] / 255.0, rgb[2] / 255.0)
+    if s < 0.10:
+        return list(rgb)
+    return _hsv_to_rgb_int(h, max(s, min_sat), max(v, min_val))
+
+
+def derive_led_color(palette: dict[str, list[int]]) -> list[int]:
+    """Convert DMS sRGB seed color to linear PWM ARGB LED ratios (gamma 2.2).
+
+    Physical ARGB LEDs are linear light emitters; sending raw sRGB values
+    over-drives minor channels (making red look pinkish/bluish). Applying gamma
+    2.2 and normalizing to peak 255 reproduces the exact theme hue while
+    letting hardware `brightness` control intensity.
+    """
+    seed = palette.get("source_color") or palette["primary"]
+    linear = [(c / 255.0) ** LED_GAMMA for c in seed]
+    peak = max(linear)
+    if peak <= 1e-6:
+        return [255, 255, 255]
+    return [int(round((c / peak) * 255.0)) for c in linear]
+
+
+def derive_lcd_accents(palette: dict[str, list[int]]) -> tuple[list[int], list[int]]:
+    """Derive distinct, vibrant Material 3 accents for CPU (primary seed) and GPU (tertiary)."""
+    cpu_accent = _boost_chroma(
+        palette.get("source_color") or palette["primary"], min_sat=0.72, min_val=0.98
+    )
+    gpu_accent = _boost_chroma(palette["tertiary"], min_sat=0.62, min_val=0.95)
+    return cpu_accent, gpu_accent
 
 
 def default_socket_paths() -> list[Path]:
@@ -74,7 +153,7 @@ def default_socket_paths() -> list[Path]:
 class DaemonClient:
     """Line-delimited JSON IPC client for lianli-daemon."""
 
-    def __init__(self, socket_path: Path, timeout: float = 5.0) -> None:
+    def __init__(self, socket_path: Path, timeout: float = 10.0) -> None:
         self.socket_path = socket_path
         self.timeout = timeout
         self._guard: dict[str, Any] | None = None
@@ -162,100 +241,218 @@ def pick_coolant_sensor(
     return coolants[0] if coolants else None
 
 
+def _m3_rect(
+    widget_id: str,
+    cx: float,
+    cy: float,
+    w: float,
+    h: float,
+    color: list[int],
+    radius: float,
+) -> dict[str, Any]:
+    """Rounded Material 3 surface card/pill built from HorizontalBar background."""
+    return {
+        "id": widget_id,
+        "x": cx,
+        "y": cy,
+        "width": w,
+        "height": h,
+        "rotation": 0.0,
+        "visible": True,
+        "kind": {
+            "type": "horizontal_bar",
+            "source": {"type": "constant", "value": 0.0},
+            "value_min": 0.0,
+            "value_max": 100.0,
+            "background_color": rgba(color),
+            "corner_radius": radius,
+            "ranges": [],
+        },
+    }
+
+
+def _font_ref(path: str | None) -> dict[str, Any]:
+    return {"path": path if path and Path(path).is_file() else None}
+
+
 def build_telemetry_template(
     palette: dict[str, list[int]],
-    cpu_source: dict[str, Any] | None,
-    gpu_source: dict[str, Any] | None,
-    coolant_source: dict[str, Any] | None,
+    cpu_temp_source: dict[str, Any] | None,
+    gpu_temp_source: dict[str, Any] | None,
+    cpu_usage_source: dict[str, Any] | None = None,
+    gpu_usage_source: dict[str, Any] | None = None,
+    coolant_source: dict[str, Any] | None = None,
+    font_bold: str | None = None,
+    font_medium: str | None = None,
+    font_mono: str | None = None,
 ) -> dict[str, Any]:
-    """Build a 480x480 clean dual-metric telemetry template tinted with DMS colors."""
-    surface = palette["surface"]
-    track = palette["surface_container_high"]
-    primary = palette["primary"]
-    secondary = palette["secondary"]
-    tertiary = palette["tertiary"]
+    """Build a 480x480 Material 3 / DMS-styled dashboard (clock + CPU/GPU temp & load)."""
+    # Lift Material 3 tonal surfaces slightly toward primary_container so the
+    # palette tint reads clearly on an IPS AIO LCD rather than plain black.
+    canvas_bg = blend_rgb(
+        palette["surface_container"], palette["primary_container"], 0.22
+    )
+    card_bg = blend_rgb(
+        palette["surface_container_high"], palette["primary_container"], 0.30
+    )
+    clock_card_bg = blend_rgb(
+        palette["surface_container_high"], palette["primary_container"], 0.40
+    )
+    track_bg = blend_rgb(
+        palette["surface_container_highest"], palette["outline_variant"], 0.38
+    )
+
+    cpu_accent, gpu_accent = derive_lcd_accents(palette)
+    cpu_chip_bg = palette["primary_container"]
+    cpu_chip_fg = palette["on_primary_container"]
+    gpu_chip_bg = palette["tertiary_container"]
+    gpu_chip_fg = palette["on_tertiary_container"]
     on_surface = palette["on_surface"]
     on_surface_variant = palette["on_surface_variant"]
     error = palette["error"]
 
-    # Center gauges vertically when coolant sensor is unavailable; shift slightly
-    # up when coolant bar + readout occupy the lower band.
-    gauge_y = 200.0 if coolant_source else 240.0
-    label_y = gauge_y + 66.0
+    bold_ref = _font_ref(font_bold)
+    med_ref = _font_ref(font_medium or font_bold)
+    mono_ref = _font_ref(font_mono or font_bold)
 
     widgets: list[dict[str, Any]] = [
+        # Top Material 3 Clock + Date pill card (y=18..112)
+        _m3_rect("clock_card", 240.0, 65.0, 444.0, 94.0, clock_card_bg, 28.0),
         {
-            "id": "header",
-            "x": 240.0,
-            "y": 54.0,
-            "width": 360.0,
-            "height": 28.0,
+            "id": "clock_time",
+            "x": 144.0,
+            "y": 65.0,
+            "width": 208.0,
+            "height": 64.0,
             "rotation": 0.0,
             "visible": True,
             "kind": {
-                "type": "label",
-                "text": "THERMALS",
-                "font": {"path": None},
-                "font_size": 16.0,
-                "color": rgba(on_surface_variant),
-                "align": "center",
-                "letter_spacing": 4.0,
+                "type": "clock_digital",
+                "format": "%H:%M",
+                "font": bold_ref,
+                "font_size": 56.0,
+                "color": rgba(on_surface),
+                "align": "left",
+                "letter_spacing": 0.5,
             },
-        }
+        },
+        _m3_rect("date_chip", 362.0, 65.0, 160.0, 48.0, cpu_chip_bg, 22.0),
+        {
+            "id": "clock_date",
+            "x": 362.0,
+            "y": 65.0,
+            "width": 152.0,
+            "height": 36.0,
+            "rotation": 0.0,
+            "visible": True,
+            "kind": {
+                "type": "clock_digital",
+                "format": "%a %d %b",
+                "font": med_ref,
+                "font_size": 21.0,
+                "color": rgba(cpu_chip_fg),
+                "align": "center",
+                "letter_spacing": 0.5,
+            },
+        },
     ]
 
-    def add_gauge(
+    # Layout heights adapt cleanly when a coolant sensor pill occupies the bottom band.
+    has_coolant = coolant_source is not None
+    card_top = 126.0
+    card_bottom = 398.0 if has_coolant else 462.0
+    card_h = card_bottom - card_top
+    card_cy = (card_top + card_bottom) / 2.0
+    chip_y = card_top + 30.0
+    gauge_size = 152.0 if has_coolant else 172.0
+    gauge_y = card_top + (120.0 if has_coolant else 142.0)
+    temp_font = 44.0 if has_coolant else 50.0
+    temp_sub_y = gauge_y + (50.0 if has_coolant else 58.0)
+    load_row_y = card_bottom - (46.0 if has_coolant else 68.0)
+    bar_y = card_bottom - (20.0 if has_coolant else 34.0)
+
+    def add_metric_card(
         prefix: str,
-        label: str,
+        title: str,
         cx: float,
-        source: dict[str, Any] | None,
+        temp_source: dict[str, Any] | None,
+        usage_source: dict[str, Any] | None,
         accent: list[int],
+        chip_bg: list[int],
+        chip_fg: list[int],
         max_temp: float,
     ) -> None:
-        effective_source = source if source is not None else {"type": "constant", "value": 0.0}
+        eff_temp = (
+            temp_source if temp_source is not None else {"type": "constant", "value": 0.0}
+        )
+        eff_usage = (
+            usage_source
+            if usage_source is not None
+            else {"type": "constant", "value": 0.0}
+        )
         widgets.extend(
             [
+                _m3_rect(f"{prefix}_card", cx, card_cy, 215.0, card_h, card_bg, 28.0),
+                _m3_rect(f"{prefix}_chip", cx, chip_y, 92.0, 34.0, chip_bg, 17.0),
+                {
+                    "id": f"{prefix}_label",
+                    "x": cx,
+                    "y": chip_y,
+                    "width": 86.0,
+                    "height": 26.0,
+                    "rotation": 0.0,
+                    "visible": True,
+                    "kind": {
+                        "type": "label",
+                        "text": title,
+                        "font": bold_ref,
+                        "font_size": 18.0,
+                        "color": rgba(chip_fg),
+                        "align": "center",
+                        "letter_spacing": 2.0,
+                    },
+                },
                 {
                     "id": f"{prefix}_arc",
                     "x": cx,
                     "y": gauge_y,
-                    "width": 196.0,
-                    "height": 196.0,
+                    "width": gauge_size,
+                    "height": gauge_size,
                     "rotation": 0.0,
                     "visible": True,
                     "kind": {
                         "type": "radial_gauge",
-                        "source": effective_source,
+                        "source": eff_temp,
                         "value_min": 25.0,
                         "value_max": max_temp,
                         "start_angle": 135.0,
                         "sweep_angle": 270.0,
-                        "inner_radius_pct": 0.80,
-                        "background_color": rgba(track),
+                        "inner_radius_pct": 0.78,
+                        "background_color": rgba(track_bg),
                         "ranges": [
                             {"max": 85.0, "color": accent, "alpha": 255},
                             {"max": None, "color": error, "alpha": 255},
                         ],
-                        "bg_corner_radius": 10.0,
-                        "value_corner_radius": 10.0,
+                        "bg_corner_radius": 9.0,
+                        "value_corner_radius": 9.0,
                         "gradient": False,
                     },
                 },
                 {
                     "id": f"{prefix}_val",
-                    "x": cx,
+                    "x": cx + 4.0,
                     "y": gauge_y - 2.0,
-                    "width": 136.0,
-                    "height": 68.0,
+                    "width": 124.0,
+                    "height": 60.0,
                     "rotation": 0.0,
                     "visible": True,
                     "kind": {
                         "type": "value_text",
-                        "source": effective_source,
+                        "source": eff_temp,
                         "format": "{:.0}",
                         "unit": "°",
-                        "font": {"path": None},
-                        "font_size": 52.0,
+                        "font": bold_ref,
+                        "font_size": temp_font,
                         "color": rgba(on_surface),
                         "align": "center",
                         "value_min": 25.0,
@@ -268,37 +465,141 @@ def build_telemetry_template(
                     },
                 },
                 {
-                    "id": f"{prefix}_label",
+                    "id": f"{prefix}_temp_unit",
                     "x": cx,
-                    "y": label_y,
-                    "width": 110.0,
-                    "height": 28.0,
+                    "y": temp_sub_y,
+                    "width": 84.0,
+                    "height": 22.0,
                     "rotation": 0.0,
                     "visible": True,
                     "kind": {
                         "type": "label",
-                        "text": label,
-                        "font": {"path": None},
-                        "font_size": 20.0,
-                        "color": rgba(accent),
+                        "text": "TEMP",
+                        "font": med_ref,
+                        "font_size": 14.0,
+                        "color": rgba(on_surface_variant),
                         "align": "center",
-                        "letter_spacing": 2.5,
+                        "letter_spacing": 2.0,
+                    },
+                },
+                {
+                    "id": f"{prefix}_load_label",
+                    "x": cx - 42.0,
+                    "y": load_row_y,
+                    "width": 88.0,
+                    "height": 26.0,
+                    "rotation": 0.0,
+                    "visible": True,
+                    "kind": {
+                        "type": "label",
+                        "text": "USAGE",
+                        "font": med_ref,
+                        "font_size": 15.0,
+                        "color": rgba(on_surface_variant),
+                        "align": "left",
+                        "letter_spacing": 1.5,
+                    },
+                },
+                {
+                    "id": f"{prefix}_load_val",
+                    "x": cx + 42.0,
+                    "y": load_row_y,
+                    "width": 88.0,
+                    "height": 30.0,
+                    "rotation": 0.0,
+                    "visible": True,
+                    "kind": {
+                        "type": "value_text",
+                        "source": eff_usage,
+                        "format": "{:.0}",
+                        "unit": "%",
+                        "font": mono_ref,
+                        "font_size": 24.0,
+                        "color": rgba(on_surface),
+                        "align": "right",
+                        "value_min": 0.0,
+                        "value_max": 100.0,
+                        "ranges": [
+                            {"max": 90.0, "color": on_surface, "alpha": 255},
+                            {"max": None, "color": error, "alpha": 255},
+                        ],
+                        "letter_spacing": 0.0,
+                    },
+                },
+                {
+                    "id": f"{prefix}_load_bar",
+                    "x": cx,
+                    "y": bar_y,
+                    "width": 172.0,
+                    "height": 14.0,
+                    "rotation": 0.0,
+                    "visible": True,
+                    "kind": {
+                        "type": "horizontal_bar",
+                        "source": eff_usage,
+                        "value_min": 0.0,
+                        "value_max": 100.0,
+                        "background_color": rgba(track_bg),
+                        "corner_radius": 7.0,
+                        "ranges": [
+                            {"max": 90.0, "color": accent, "alpha": 255},
+                            {"max": None, "color": error, "alpha": 255},
+                        ],
                     },
                 },
             ]
         )
 
-    add_gauge("cpu", "CPU", 132.0, cpu_source, primary, 95.0)
-    add_gauge("gpu", "GPU", 348.0, gpu_source, secondary, 90.0)
+    add_metric_card(
+        "cpu",
+        "CPU",
+        125.5,
+        cpu_temp_source,
+        cpu_usage_source or {"type": "cpu_usage"},
+        cpu_accent,
+        cpu_chip_bg,
+        cpu_chip_fg,
+        95.0,
+    )
+    add_metric_card(
+        "gpu",
+        "GPU",
+        354.5,
+        gpu_temp_source,
+        gpu_usage_source,
+        gpu_accent,
+        gpu_chip_bg,
+        gpu_chip_fg,
+        90.0,
+    )
 
-    if coolant_source is not None:
+    if has_coolant:
         widgets.extend(
             [
+                _m3_rect("coolant_card", 240.0, 437.0, 444.0, 50.0, card_bg, 22.0),
+                {
+                    "id": "coolant_label",
+                    "x": 98.0,
+                    "y": 437.0,
+                    "width": 120.0,
+                    "height": 26.0,
+                    "rotation": 0.0,
+                    "visible": True,
+                    "kind": {
+                        "type": "label",
+                        "text": "COOLANT",
+                        "font": med_ref,
+                        "font_size": 16.0,
+                        "color": rgba(on_surface_variant),
+                        "align": "left",
+                        "letter_spacing": 2.0,
+                    },
+                },
                 {
                     "id": "coolant_bar",
-                    "x": 240.0,
-                    "y": 352.0,
-                    "width": 344.0,
+                    "x": 264.0,
+                    "y": 437.0,
+                    "width": 176.0,
                     "height": 12.0,
                     "rotation": 0.0,
                     "visible": True,
@@ -307,38 +608,20 @@ def build_telemetry_template(
                         "source": coolant_source,
                         "value_min": 20.0,
                         "value_max": 55.0,
-                        "background_color": rgba(track),
+                        "background_color": rgba(track_bg),
                         "corner_radius": 6.0,
                         "ranges": [
-                            {"max": 80.0, "color": tertiary, "alpha": 255},
+                            {"max": 80.0, "color": gpu_accent, "alpha": 255},
                             {"max": None, "color": error, "alpha": 255},
                         ],
                     },
                 },
                 {
-                    "id": "coolant_label",
-                    "x": 154.0,
-                    "y": 394.0,
-                    "width": 172.0,
-                    "height": 34.0,
-                    "rotation": 0.0,
-                    "visible": True,
-                    "kind": {
-                        "type": "label",
-                        "text": "COOLANT",
-                        "font": {"path": None},
-                        "font_size": 19.0,
-                        "color": rgba(on_surface_variant),
-                        "align": "left",
-                        "letter_spacing": 2.5,
-                    },
-                },
-                {
                     "id": "coolant_val",
-                    "x": 326.0,
-                    "y": 394.0,
-                    "width": 172.0,
-                    "height": 38.0,
+                    "x": 406.0,
+                    "y": 437.0,
+                    "width": 88.0,
+                    "height": 30.0,
                     "rotation": 0.0,
                     "visible": True,
                     "kind": {
@@ -346,8 +629,8 @@ def build_telemetry_template(
                         "source": coolant_source,
                         "format": "{:.1}",
                         "unit": "°C",
-                        "font": {"path": None},
-                        "font_size": 28.0,
+                        "font": mono_ref,
+                        "font_size": 22.0,
                         "color": rgba(on_surface),
                         "align": "right",
                         "value_min": 20.0,
@@ -367,68 +650,49 @@ def build_telemetry_template(
         "name": TEMPLATE_NAME,
         "base_width": 480,
         "base_height": 480,
-        "background": {"type": "color", "rgb": rgba(surface)},
+        "background": {"type": "color", "rgb": rgba(canvas_bg)},
         "widgets": widgets,
         "rotated": False,
         "target_device": "HydroShift LCD AIO (480x480)",
     }
 
 
-def choose_rgb_effect(
-    palette: dict[str, list[int]],
+def choose_static_rgb_effect(
+    led_color: list[int],
     supported_modes: list[str],
     effect_parameters: list[dict[str, Any]],
     scope: str = "All",
-    speed: int = DEFAULT_RGB_SPEED,
     brightness: int = DEFAULT_RGB_BRIGHTNESS,
-    preferred_modes: tuple[str, ...] = (
-        "Breathing",
-        "Mixing",
-        "Wave",
-        "ColorCycle",
-        "Static",
-    ),
-    color_offset: int = 0,
 ) -> dict[str, Any] | None:
-    available = set(supported_modes)
-    mode = next((m for m in preferred_modes if m in available), None)
-    if mode is None:
+    """Steady non-distracting Static RGB effect matching the DMS theme color."""
+    if "Static" not in set(supported_modes):
         return None
 
     params = next(
-        (p for p in effect_parameters if isinstance(p, dict) and p.get("mode") == mode),
+        (p for p in effect_parameters if isinstance(p, dict) and p.get("mode") == "Static"),
         None,
     )
-    primary = palette["primary"]
-    secondary = palette["secondary"]
-    pool = [primary, secondary] if color_offset % 2 == 0 else [secondary, primary]
-
     if params is not None:
         min_colors = int(params.get("min_colors", 1))
-        max_colors = int(params.get("max_colors", 2))
+        max_colors = int(params.get("max_colors", 1))
         if max_colors <= 0:
             colors: list[list[int]] = []
         elif params.get("per_fan_colors"):
             count = max(min_colors, max_colors)
-            colors = [pool[i % len(pool)] for i in range(count)]
+            colors = [led_color for _ in range(count)]
         else:
-            desired = (
-                2
-                if mode in ("Breathing", "Mixing", "Wave", "ColorCycle")
-                else 1
-            )
-            count = max(min_colors, min(desired, max_colors))
-            colors = [pool[i % len(pool)] for i in range(count)]
+            count = max(min_colors, min(1, max_colors))
+            colors = [led_color for _ in range(count)]
         directions = params.get("directions") or []
         direction = directions[0] if directions else "Clockwise"
     else:
-        colors = [pool[0], pool[1]] if mode != "Static" else [pool[0]]
+        colors = [led_color]
         direction = "Clockwise"
 
     return {
-        "mode": mode,
+        "mode": "Static",
         "colors": colors,
-        "speed": max(0, min(4, speed)),
+        "speed": 0,
         "brightness": max(0, min(4, brightness)),
         "direction": direction,
         "scope": scope,
@@ -454,6 +718,8 @@ def build_rgb_devices(
     palette: dict[str, list[int]],
     existing_devices: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
+    """Build steady Static RGB config across all eligible wired and wireless devices."""
+    led_color = derive_led_color(palette)
     existing_by_id = {
         d["device_id"]: d
         for d in (existing_devices or [])
@@ -485,10 +751,6 @@ def build_rgb_devices(
 
         regions: list[dict[str, Any]] | None = None
         if effect_regions:
-            # lianli-media::rgb::regions::resolve forbids combining "All" with
-            # individual scopes. Prefer a single "All" region when it supports
-            # Breathing (e.g., wireless TL/SL/CL fans); otherwise use every
-            # non-"All" segment/region (e.g., Strimer Segment1..N, HydroShiftII).
             non_all = [s for s in effect_regions if s != "All"]
             chosen_regions: list[dict[str, Any]] = []
 
@@ -496,43 +758,25 @@ def build_rgb_devices(
                 all_r_modes, all_r_params = _scope_modes(
                     "All", region_params, effect_params, all_modes
                 )
-                all_breathing = choose_rgb_effect(
-                    palette,
-                    all_r_modes,
-                    all_r_params,
-                    scope="All",
-                    preferred_modes=("Breathing",),
+                all_static = choose_static_rgb_effect(
+                    led_color, all_r_modes, all_r_params, scope="All"
                 )
-                if all_breathing is not None:
-                    chosen_regions = [{"effect": all_breathing, "flip": False}]
+                if all_static is not None:
+                    chosen_regions = [{"effect": all_static, "flip": False}]
 
             if not chosen_regions and non_all:
                 per_scope: list[dict[str, Any]] = []
-                for idx, scope in enumerate(non_all):
+                for scope in non_all:
                     r_modes, r_params = _scope_modes(
                         scope, region_params, effect_params, all_modes
                     )
-                    r_effect = choose_rgb_effect(
-                        palette,
-                        r_modes,
-                        r_params,
-                        scope=scope,
-                        color_offset=idx,
+                    r_effect = choose_static_rgb_effect(
+                        led_color, r_modes, r_params, scope=scope
                     )
                     if r_effect is not None:
                         per_scope.append({"effect": r_effect, "flip": False})
                 if len(per_scope) == len(non_all):
                     chosen_regions = per_scope
-
-            if not chosen_regions and "All" in effect_regions:
-                all_r_modes, all_r_params = _scope_modes(
-                    "All", region_params, effect_params, all_modes
-                )
-                fallback = choose_rgb_effect(
-                    palette, all_r_modes, all_r_params, scope="All"
-                )
-                if fallback is not None:
-                    chosen_regions = [{"effect": fallback, "flip": False}]
 
             if chosen_regions:
                 regions = chosen_regions
@@ -540,11 +784,8 @@ def build_rgb_devices(
         zones: list[dict[str, Any]] = []
         if regions is None:
             for idx, _zone in enumerate(zones_info):
-                zone_effect = choose_rgb_effect(
-                    palette,
-                    all_modes,
-                    effect_params,
-                    scope="All",
+                zone_effect = choose_static_rgb_effect(
+                    led_color, all_modes, effect_params, scope="All"
                 )
                 if zone_effect is None:
                     continue
@@ -588,7 +829,7 @@ def build_updated_config(
     lcd_orientation: float = DEFAULT_LCD_ORIENTATION,
     lcd_brightness: int = DEFAULT_LCD_BRIGHTNESS,
 ) -> dict[str, Any]:
-    """Produce a new AppConfig updating only HydroShift LCD + RGB, leaving cooling untouched."""
+    """Produce a new AppConfig updating only HydroShift LCD + static RGB, cooling untouched."""
     updated = json.loads(json.dumps(current_config or {}))
     updated["turn_off_lcds_on_shutdown"] = True
 
@@ -603,8 +844,6 @@ def build_updated_config(
         entry for entry in (updated.get("lcds") or []) if isinstance(entry, dict)
     ]
     for idx, dev in enumerate(hydroshifts):
-        # lianli-daemon matches LcdConfig.serial against candidate.device_id
-        # (canonical USB port identity, e.g. "hid:0416:739a:1-3.2").
         canonical_id = dev.get("device_id") or dev.get("serial")
         match_norms = {
             n
@@ -654,6 +893,7 @@ def build_updated_config(
         "openrgb_regions": bool(existing_rgb.get("openrgb_regions", False)),
         "openrgb_per_fan_zones": bool(existing_rgb.get("openrgb_per_fan_zones", False)),
         "devices": rgb_devices,
+        "merge_lighting": None,
     }
 
     # Explicitly preserve cooling untouched (never add fan_curves, fans, or aio speed overrides).
@@ -680,6 +920,9 @@ def sync(
     socket_path: Path | None = None,
     lcd_orientation: float = DEFAULT_LCD_ORIENTATION,
     lcd_brightness: int = DEFAULT_LCD_BRIGHTNESS,
+    font_bold: str | None = None,
+    font_medium: str | None = None,
+    font_mono: str | None = None,
 ) -> None:
     palette = load_palette(palette_path)
     resolved_socket = (
@@ -692,10 +935,13 @@ def sync(
     devices = client.request("ListDevices") or []
     sensors = client.request("ListSensors") or []
     suggested = client.request(
-        "SuggestSensorSources", {"categories": ["cpu_temp", "gpu_temp"]}
-    ) or [None, None]
-    cpu_source = suggested[0] if len(suggested) > 0 else None
-    gpu_source = suggested[1] if len(suggested) > 1 else None
+        "SuggestSensorSources",
+        {"categories": ["cpu_temp", "gpu_temp", "cpu_usage", "gpu_usage"]},
+    ) or [None, None, None, None]
+    cpu_temp = suggested[0] if len(suggested) > 0 else None
+    gpu_temp = suggested[1] if len(suggested) > 1 else None
+    cpu_usage = suggested[2] if len(suggested) > 2 else None
+    gpu_usage = suggested[3] if len(suggested) > 3 else None
 
     hydroshift = next(
         (
@@ -711,10 +957,18 @@ def sync(
         sensors, hydroshift.get("device_id") if hydroshift else None
     )
 
-    template = build_telemetry_template(palette, cpu_source, gpu_source, coolant_source)
+    template = build_telemetry_template(
+        palette,
+        cpu_temp,
+        gpu_temp,
+        cpu_usage_source=cpu_usage,
+        gpu_usage_source=gpu_usage,
+        coolant_source=coolant_source,
+        font_bold=font_bold,
+        font_medium=font_medium,
+        font_mono=font_mono,
+    )
     existing_templates = client.request("GetLcdTemplates") or []
-    # Only persist user-owned templates plus our managed dms-telemetry template;
-    # filter out built-in/catalog entries that aren't user templates if present.
     merged_templates = upsert_template(existing_templates, template)
     client.guarded("SetLcdTemplates", {"templates": merged_templates})
 
@@ -733,7 +987,7 @@ def sync(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Sync DMS matugen palette to lianli-daemon (HydroShift LCD + RGB)."
+        description="Sync DMS matugen palette to lianli-daemon (Material 3 LCD + static RGB)."
     )
     parser.add_argument(
         "--palette",
@@ -754,22 +1008,45 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--orientation",
         type=float,
-        default=DEFAULT_LCD_ORIENTATION,
-        help="HydroShift LCD rotation in degrees",
+        default=None,
+        help="Override HydroShift LCD rotation in degrees (defaults to host config or 0)",
     )
     parser.add_argument(
         "--brightness",
         type=int,
-        default=DEFAULT_LCD_BRIGHTNESS,
-        help="HydroShift LCD brightness (0-100)",
+        default=None,
+        help="Override HydroShift LCD brightness 0-100 (defaults to host config or 75)",
     )
+    parser.add_argument(
+        "--host-config",
+        type=Path,
+        default=HOST_CONFIG_PATH,
+        help="Path to declarative host settings JSON",
+    )
+    parser.add_argument("--font-bold", type=str, default=None)
+    parser.add_argument("--font-medium", type=str, default=None)
+    parser.add_argument("--font-mono", type=str, default=None)
     args = parser.parse_args(argv)
+    host_cfg = load_host_config(args.host_config)
+    orientation = (
+        args.orientation
+        if args.orientation is not None
+        else float(host_cfg.get("lcd_orientation", DEFAULT_LCD_ORIENTATION))
+    )
+    brightness = (
+        args.brightness
+        if args.brightness is not None
+        else int(host_cfg.get("lcd_brightness", DEFAULT_LCD_BRIGHTNESS))
+    )
     try:
         sync(
             palette_path=args.palette,
             socket_path=args.socket,
-            lcd_orientation=args.orientation,
-            lcd_brightness=args.brightness,
+            lcd_orientation=orientation,
+            lcd_brightness=brightness,
+            font_bold=args.font_bold,
+            font_medium=args.font_medium,
+            font_mono=args.font_mono,
         )
     except Exception as exc:  # noqa: BLE001
         print(f"lianli-dms-sync: {exc}", file=sys.stderr)
