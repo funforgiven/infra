@@ -107,6 +107,14 @@ def choose_mode(modes: list[str]) -> str | None:
     return None
 
 
+def base_openrgb_args(server: str) -> list[str]:
+    """OpenRGB CLI autoconnects to 127.0.0.1:6742; adding --client duplicates it."""
+    args = ["openrgb", "--nodetect"]
+    if server not in ("127.0.0.1:6742", "localhost:6742"):
+        args.extend(["--noautoconnect", "--client", server])
+    return args
+
+
 def build_apply_args(
     devices: list[dict[str, Any]], color_hex: str, server: str
 ) -> list[str]:
@@ -118,7 +126,7 @@ def build_apply_args(
         args.extend(["-d", str(dev["index"]), "-m", mode, "-c", color_hex])
     if not args:
         return []
-    return ["openrgb", "--nodetect", "--client", server, *args]
+    return [*base_openrgb_args(server), *args]
 
 
 def wait_for_server(server: str, retries: int = 20, delay_s: float = 0.5) -> None:
@@ -145,7 +153,7 @@ def sync(
     wait_for_server(server)
 
     listed = subprocess.run(
-        ["openrgb", "--nodetect", "--client", server, "--list-detailed"],
+        [*base_openrgb_args(server), "--list-detailed"],
         check=True,
         capture_output=True,
         text=True,

@@ -63,8 +63,6 @@ class OpenRgbSyncTests(unittest.TestCase):
             [
                 "openrgb",
                 "--nodetect",
-                "--client",
-                "127.0.0.1:6742",
                 "-d",
                 "0",
                 "-m",
@@ -81,6 +79,24 @@ class OpenRgbSyncTests(unittest.TestCase):
                 "2",
                 "-m",
                 "Direct",
+                "-c",
+                "A60308",
+            ],
+        )
+
+        remote_cmd = sync.build_apply_args(devices[:1], "A60308", "127.0.0.1:6743")
+        self.assertEqual(
+            remote_cmd,
+            [
+                "openrgb",
+                "--nodetect",
+                "--noautoconnect",
+                "--client",
+                "127.0.0.1:6743",
+                "-d",
+                "0",
+                "-m",
+                "Static",
                 "-c",
                 "A60308",
             ],

@@ -1,13 +1,49 @@
-_: {
-  nixos.modules.openrgb = {
-    services.hardware.openrgb = {
-      enable = true;
-      server = {
-        host = "127.0.0.1";
-        port = 6742;
+_:
+let
+  # Temporary override until OpenRGB merges MR !4007 (MS-7E49 Dragon / IO Shield
+  # + Carbon M.2 zones) plus the MAX WIFI DMI alias and nixpkgs ships that release.
+  mkOpenrgb =
+    pkgs:
+    pkgs.openrgb.overrideAttrs (
+      _: prev: {
+        version = "1.1-unstable-2026-12-31";
+        src = pkgs.fetchFromGitLab {
+          owner = "CalcProgrammer1";
+          repo = "OpenRGB";
+          rev = "a162efbd79b7cf56871ff06a8508844921ed0bf5";
+          hash = "sha256-4HUQlRxrfRwRcZQcF1aGQ0fqYtf8r3lGgXnyyf4Wevk=";
+        };
+        patches = (prev.patches or [ ]) ++ [
+          (pkgs.fetchurl {
+            url = "https://gitlab.com/CalcProgrammer1/OpenRGB/-/commit/31bdf7a5a2bc027208d4e843c145208bb2b4cd51.diff";
+            hash = "sha256-eLbMPLRDbc8ZgtUwyYRIVnW+Shg/bYVtUGGxLAmtYdQ=";
+          })
+          ./msi-x870e-carbon-max.patch
+        ];
+        postPatch = (prev.postPatch or "") + ''
+          # Upstream RetroidAYNControllerDetect_Linux.cpp double-escapes quotes in its custom udev rule.
+          substituteInPlace Controllers/RetroidAYNController/RetroidAYNControllerDetect_Linux.cpp \
+            --replace-fail '\\\"' '\"'
+        '';
+        meta = (prev.meta or { }) // {
+          changelog = "https://gitlab.com/CalcProgrammer1/OpenRGB/-/commits/a162efbd79b7cf56871ff06a8508844921ed0bf5";
+        };
+      }
+    );
+in
+{
+  nixos.modules.openrgb =
+    { pkgs, ... }:
+    {
+      services.hardware.openrgb = {
+        enable = true;
+        package = mkOpenrgb pkgs;
+        server = {
+          host = "127.0.0.1";
+          port = 6742;
+        };
       };
     };
-  };
 
   home.gui =
     {
@@ -17,6 +53,7 @@ _: {
       ...
     }:
     let
+      openrgbPackage = mkOpenrgb pkgs;
       syncSource = lib.fileset.toSource {
         root = ./.;
         fileset = ./sync.py;
@@ -24,7 +61,7 @@ _: {
       syncTool = pkgs.writeShellApplication {
         name = "openrgb-dms-sync";
         runtimeInputs = [
-          pkgs.openrgb
+          openrgbPackage
           pkgs.python3
         ];
         text = ''

@@ -1,0 +1,23 @@
+diff --git a/Controllers/MSIMotherboardController/MSIMotherboard761Controller/MSIMotherboard761Controller.cpp b/Controllers/MSIMotherboardController/MSIMotherboard761Controller/MSIMotherboard761Controller.cpp
+--- a/Controllers/MSIMotherboardController/MSIMotherboard761Controller/MSIMotherboard761Controller.cpp
++++ b/Controllers/MSIMotherboardController/MSIMotherboard761Controller/MSIMotherboard761Controller.cpp
+@@ -130,7 +130,8 @@ static const std::string board_names[] =
+     "MSI MAG X870E TOMAHAWK MAX WIFI (MS-7E59)",
+     "MSI MAG B550 TOMAHAWK WIFI (MS-7C91)",
+     "MSI MAG B850 TOMAHAWK MAX WIFI II (MS-7E62)",
+-    "MSI PRO Z890-A WIFI (MS-7E32)"
++    "MSI PRO Z890-A WIFI (MS-7E32)",
++    "MSI MPG X870E CARBON MAX WIFI (MS-7E49)"
+ };
+ 
+ static const mystic_light_761_config board_configs[] =
+@@ -180,7 +181,8 @@ static const mystic_light_761_config board_configs[] =
+     { &(board_names[42]), 0,  0,  0, 1, &zone_set1,  MSIMotherboard761Controller::DIRECT_MODE_ZONE_BASED },     // MSI MAG X870E TOMAHAWK MAX WIFI (MS-7E59)
+     { &(board_names[43]), 0,  0,  0, 1, &zone_set1, MSIMotherboard761Controller::DIRECT_MODE_ZONE_BASED },     // MSI MAG B550 TOMAHAWK WIFI (MS-7C91)
+     { &(board_names[44]), 0,  0,  0, 1, &zone_set1,  MSIMotherboard761Controller::DIRECT_MODE_ZONE_BASED },     // MSI MAG B850 TOMAHAWK MAX WIFI II (MS-7E62)
+-    { &(board_names[45]), 0,  0,  0, 1, &zone_set1,  MSIMotherboard761Controller::DIRECT_MODE_ZONE_BASED },     // MSI PRO Z890-A WIFI (MS-7E32)
++    { &(board_names[45]), 0,  0,  0, 1, &zone_set1,  MSIMotherboard761Controller::DIRECT_MODE_ZONE_BASED },     // MSI PRO Z890-A WIFI (MS-7E32)
++    { &(board_names[46]), 0, 10,  6, 1, &carbon_zones, MSIMotherboard761Controller::DIRECT_MODE_ZONE_BASED },   // MSI MPG X870E CARBON MAX WIFI (MS-7E49)
+ };
+ 
+ enum MSI_ZONE setup_map [] =
