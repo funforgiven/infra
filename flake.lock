@@ -456,6 +456,28 @@
         "type": "github"
       }
     },
+    "lian-li-linux": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798288426,
+        "narHash": "sha256-ur/M7TMoi6HmV1s7MjA8KUaWkeXE6K/gb9GB0gLQDwQ=",
+        "ref": "refs/heads/main",
+        "rev": "9c3a89f94f9a35f9eb4f760ae9ed3c3c5f87cc14",
+        "revCount": 748,
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/sgtaziz/lian-li-linux"
+      },
+      "original": {
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/sgtaziz/lian-li-linux"
+      }
+    },
     "nix-vm-test": {
       "inputs": {
         "nixpkgs": [
@@ -579,6 +601,7 @@
         "git-hooks": "git-hooks",
         "home-manager": "home-manager",
         "import-tree": "import-tree",
+        "lian-li-linux": "lian-li-linux",
         "nixos-anywhere": "nixos-anywhere",
         "nixpkgs": "nixpkgs",
         "sops-nix": "sops-nix",

@@ -31,6 +31,7 @@ let
     "audio-channels"
     "rodecaster-duo"
     "obsbot-tiny3"
+    "lian-li"
     "fonts"
     "funforgiven-input"
     "session-env"

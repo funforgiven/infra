@@ -74,6 +74,11 @@
         inputs.nixpkgs.follows = "nixpkgs";
       };
 
+      lian-li-linux = {
+        url = "git+https://github.com/sgtaziz/lian-li-linux?submodules=1";
+        inputs.nixpkgs.follows = "nixpkgs";
+      };
+
       disko = {
         url = "github:nix-community/disko";
         inputs.nixpkgs.follows = "nixpkgs";
