@@ -32,6 +32,14 @@ in
     inputs.disko.nixosModules.disko
     inputs.comin.nixosModules.comin
     (
+      { lib, pkgs, ... }:
+      {
+        services.comin.package =
+          lib.mkDefault
+            inputs.comin.packages.${pkgs.stdenv.hostPlatform.system}.comin;
+      }
+    )
+    (
       {
         config,
         lib,
