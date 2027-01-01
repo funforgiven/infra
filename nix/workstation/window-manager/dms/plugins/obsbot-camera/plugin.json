@@ -6,7 +6,10 @@
     "author": "funforgiven",
     "type": "widget",
     "capabilities": ["dankbar-widget"],
-    "component": "./ObsbotCameraWidget.qml",
+    "components": {
+        "daemon": "./ObsbotService.qml",
+        "widget": "./ObsbotCameraWidget.qml"
+    },
     "icon": "videocam",
     "requires_dms": ">=1.7.0",
     "permissions": ["settings_read"]

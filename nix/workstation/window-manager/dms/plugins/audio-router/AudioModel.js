@@ -35,59 +35,6 @@ function serial(node) {
     return node ? prop(node.properties, "object.serial") : null;
 }
 
-function canonicalGlobalId(input) {
-    const raw = text(input);
-    if (!/^(0|[1-9][0-9]*)$/.test(raw))
-        return null;
-    const number = Number(raw);
-    return Number.isSafeInteger(number) && number <= 4294967294 ? raw : null;
-}
-
-function stableNameIsUnique(node, nodes) {
-    const name = text(node && node.name);
-    const matches = nodes.filter(candidate =>
-        candidate && (text(candidate.name) === name || text(prop(candidate.properties, "object.path")) === name)
-    );
-    return matches.length === 1 && matches[0] === node;
-}
-
-function isPhysicalSource(node, audioSourceType, nodes) {
-    if (!node)
-        return false;
-    const properties = node.properties || {};
-    const name = text(node.name);
-    const classified = node.type === audioSourceType
-        || (node.isSink === false && text(prop(properties, "media.class")) === "Audio/Source");
-    if (!classified
-            || text(prop(properties, "media.class")) !== "Audio/Source"
-            || !present(name)
-            || isFinite(Number(name))
-            || canonicalGlobalId(prop(properties, "device.id")) === null
-            || isTrue(prop(properties, "node.virtual"))
-            || isTrue(prop(properties, "wireplumber.is-virtual"))
-            || isTrue(prop(properties, "wireplumber.is-fallback"))
-            || isTrue(prop(properties, "bluez5.loopback"))
-            || isTrue(prop(properties, "stream.monitor"))
-            || isTrue(prop(properties, "node.monitor"))
-            || owns(properties, "node.link-group")
-            || owns(properties, "filter.smart")
-            || owns(properties, "filter.smart.name")
-            || owns(properties, "filter.smart.target")
-            || /(?:^|[._-])monitor(?:$|[._-])/i.test(name)) {
-        return false;
-    }
-    return present(serial(node)) && stableNameIsUnique(node, nodes);
-}
-
-function isNodeAvailable(node) {
-    const properties = node && node.properties;
-    return node !== null && node !== undefined
-        && node.ready !== false
-        && node.routeAvailable !== false
-        && !isTrue(prop(properties, "node.disabled"))
-        && !isTrue(prop(properties, "device.disabled"));
-}
-
 function isPlaybackStream(node, playbackType) {
     if (!node)
         return false;
@@ -155,7 +102,7 @@ function findChannelSink(definition, nodes) {
     return null;
 }
 
-function buildSnapshot(channelDefs, nodes, links, playbackType, sourceType, defaultSourceId) {
+function buildSnapshot(channelDefs, nodes, links, playbackType) {
     const defs = Array.isArray(channelDefs) ? channelDefs : [];
     const usableLinks = links.filter(link => link && link.usable !== false);
     const channelSinks = defs.map(def => ({
@@ -163,26 +110,6 @@ function buildSnapshot(channelDefs, nodes, links, playbackType, sourceType, defa
         label: def.label,
         sink: findChannelSink(def, nodes)
     }));
-
-    const inputs = nodes
-        .filter(node => isPhysicalSource(node, sourceType, nodes))
-        .map(node => ({
-            node: node.ref || null,
-            id: node.id,
-            serial: serial(node),
-            name: node.name,
-            label: text(node.description) || text(node.nickname) || text(node.name),
-            available: isNodeAvailable(node)
-        }))
-        .sort((a, b) => a.label.toLocaleLowerCase().localeCompare(b.label.toLocaleLowerCase()) || Number(a.id) - Number(b.id));
-
-    let defaultInput = null;
-    for (let i = 0; i < inputs.length; i += 1) {
-        if (sameId(inputs[i].id, defaultSourceId)) {
-            defaultInput = inputs[i];
-            break;
-        }
-    }
 
     const groupsByKey = Object.create(null);
     const streamList = [];
@@ -233,8 +160,6 @@ function buildSnapshot(channelDefs, nodes, links, playbackType, sourceType, defa
 
     return {
         channels: channelSinks.map(c => ({ id: c.id, label: c.label, ready: c.sink !== null })),
-        inputs: inputs,
-        defaultInput: defaultInput,
         groups: groups,
         streams: streamList
     };

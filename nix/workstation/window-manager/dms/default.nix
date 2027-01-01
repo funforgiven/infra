@@ -235,6 +235,24 @@ in
             }
           ];
 
+          appIdSubstitutions = [
+            {
+              pattern = "com.discord.libdiscord";
+              replacement = "discord";
+              type = "exact";
+            }
+            {
+              pattern = "Spotify";
+              replacement = "spotify";
+              type = "exact";
+            }
+            {
+              pattern = "^steam_app_(\\d+)$";
+              replacement = "steam_icon_$1";
+              type = "regex";
+            }
+          ];
+
           dockConfigs = [
             {
               id = "dock";
@@ -244,10 +262,11 @@ in
               showOnLastDisplay = true;
               position = 1;
               autoHide = false;
+              smartAutoHide = false;
               launcherEnabled = true;
               showRunningApps = true;
               groupByApp = true;
-              separatePinnedAndRunningApps = true;
+              separatePinnedAndRunningApps = false;
               showTrash = false;
             }
           ];

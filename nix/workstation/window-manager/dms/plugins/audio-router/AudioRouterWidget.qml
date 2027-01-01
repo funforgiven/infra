@@ -33,21 +33,18 @@ PluginComponent {
     ]
 
     property var channels: []
-    property var physicalInputs: []
-    property var defaultInput: null
     property var appGroups: []
     property var pendingKeys: ({})
     property string errorText: ""
 
     pillIcon: "tune"
-    popoutWidth: 420
-    popoutHeight: 460
+    popoutWidth: 400
+    popoutHeight: 360
 
     function _nodeRecord(node) {
         if (!node)
             return null;
         return {
-            ref: node,
             id: node.id,
             name: node.name,
             description: node.description,
@@ -56,7 +53,6 @@ PluginComponent {
             isSink: node.isSink,
             isStream: node.isStream,
             ready: node.ready,
-            routeAvailable: node.routeAvailable,
             properties: node.ready ? node.properties : ({})
         };
     }
@@ -74,11 +70,8 @@ PluginComponent {
     function rebuild() {
         const nodes = Pipewire.nodes.values.map(_nodeRecord).filter(n => n !== null);
         const links = Pipewire.linkGroups.values.map(_linkRecord).filter(l => l !== null);
-        const defaultSourceId = Pipewire.defaultAudioSource ? Pipewire.defaultAudioSource.id : null;
-        const snapshot = AudioModel.buildSnapshot(channelDefinitions, nodes, links, PwNodeType.AudioOutStream, PwNodeType.AudioSource, defaultSourceId);
+        const snapshot = AudioModel.buildSnapshot(channelDefinitions, nodes, links, PwNodeType.AudioOutStream);
         channels = snapshot.channels;
-        physicalInputs = snapshot.inputs;
-        defaultInput = snapshot.defaultInput;
         appGroups = snapshot.groups;
     }
 
@@ -90,17 +83,6 @@ PluginComponent {
         if (channel.id === "voice")
             return "Voice";
         return channel.label;
-    }
-
-    function selectMicrophoneByLabel(label) {
-        for (let i = 0; i < physicalInputs.length; i += 1) {
-            const candidate = physicalInputs[i];
-            if (candidate.label === label && candidate.available && candidate.node) {
-                Pipewire.preferredDefaultAudioSource = candidate.node;
-                scheduleRebuild();
-                return;
-            }
-        }
     }
 
     function _setPending(groupKey, channelId) {
@@ -174,12 +156,6 @@ PluginComponent {
         function onReadyChanged() {
             root.scheduleRebuild();
         }
-        function onDefaultAudioSourceChanged() {
-            root.scheduleRebuild();
-        }
-        function onDefaultConfiguredAudioSourceChanged() {
-            root.scheduleRebuild();
-        }
     }
 
     Instantiator {
@@ -193,9 +169,6 @@ PluginComponent {
                     root.scheduleRebuild();
                 }
                 function onReadyChanged() {
-                    root.scheduleRebuild();
-                }
-                function onRouteAvailabilityChanged() {
                     root.scheduleRebuild();
                 }
             }
@@ -291,49 +264,6 @@ PluginComponent {
                         iconName: "close"
                         iconSize: Theme.iconSizeSmall
                         onClicked: root.errorText = ""
-                    }
-                }
-            }
-
-            StyledRect {
-                Layout.fillWidth: true
-                implicitHeight: micColumn.implicitHeight + Theme.spacingM * 2
-                radius: Theme.cornerRadiusL
-                color: Theme.cardSurface
-
-                ColumnLayout {
-                    id: micColumn
-                    anchors.fill: parent
-                    anchors.margins: Theme.spacingM
-                    spacing: Theme.spacingS
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.spacingXS
-
-                        DIcon {
-                            name: "mic"
-                            size: Theme.iconSizeSmall
-                            color: Theme.onSurfaceVariant
-                        }
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: "Default microphone"
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.weight: Font.DemiBold
-                            color: Theme.onSurfaceVariant
-                        }
-                    }
-
-                    DDropdown {
-                        Layout.fillWidth: true
-                        showLabel: false
-                        dropdownWidth: Math.max(200, micColumn.width)
-                        options: root.physicalInputs.filter(i => i.available).map(i => i.label)
-                        currentValue: root.defaultInput ? root.defaultInput.label : ""
-                        enabled: options.length > 0
-                        onValueChanged: value => root.selectMicrophoneByLabel(value)
                     }
                 }
             }

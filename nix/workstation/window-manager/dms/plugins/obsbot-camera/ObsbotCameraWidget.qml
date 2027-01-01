@@ -9,8 +9,22 @@ import qs.Modules.Plugins
 PluginComponent {
     id: root
 
-    property int section: 0
+    property int activeTab: 0
     property int ptzStepDegrees: 5
+
+    readonly property var camera: (pluginService && pluginService.pluginDaemonInstances && pluginService.pluginDaemonInstances[pluginId]) || null
+    readonly property string watcherKey: (parentScreen ? parentScreen.name : "bar") + ":" + (widgetInstanceId || "default")
+    readonly property var cameraState: (camera && camera.state) || ({
+            connected: false,
+            awake: false,
+            controls: {},
+            presets: []
+        })
+    readonly property bool cameraConnected: cameraState.connected === true
+    readonly property bool cameraAwake: !!camera && camera.awake
+    readonly property bool cameraModalBusy: !!camera && camera.modalBusy
+    readonly property bool cameraPrivateAudio: !!camera && camera.privateAudio
+    readonly property string cameraError: (camera && camera.error) || cameraState.error || cameraState.profileError || cameraState.settingsError || ""
 
     readonly property var sections: [
         {
@@ -31,7 +45,7 @@ PluginComponent {
         }
     ]
 
-    readonly property var settingsGroups: section === 1 ? [
+    readonly property var settingsGroups: activeTab === 1 ? [
         {
             title: "Exposure",
             icon: "wb_sunny",
@@ -43,7 +57,7 @@ PluginComponent {
             icon: "thermostat",
             keys: ["white_balance_automatic", "white_balance_temperature", "red_balance", "blue_balance"]
         }
-    ] : section === 2 ? [
+    ] : activeTab === 2 ? [
         {
             title: "Tone",
             icon: "tune",
@@ -62,16 +76,27 @@ PluginComponent {
         }
     ]
 
-    ObsbotService {
-        id: camera
-        cameraController: String(root.pluginData.cameraController || "obsbot-control")
-        watching: root.interactionActive
+    function sendRequest(action, parameters) {
+        if (camera)
+            camera.request(action, parameters);
     }
 
-    pillIcon: camera.awake ? "videocam" : "videocam_off"
-    pillActive: camera.awake
-    popoutWidth: camera.awake ? 640 : 380
-    popoutHeight: camera.awake ? 540 : 240
+    function syncWatching() {
+        if (camera)
+            camera.setWatching(watcherKey, interactionActive);
+    }
+
+    onInteractionActiveChanged: syncWatching()
+    onCameraChanged: syncWatching()
+    Component.onDestruction: {
+        if (camera)
+            camera.setWatching(watcherKey, false);
+    }
+
+    pillIcon: cameraAwake ? "videocam" : "videocam_off"
+    pillActive: cameraAwake
+    popoutWidth: cameraAwake ? 640 : 380
+    popoutHeight: cameraAwake ? 540 : 240
 
     popoutContent: Component {
         ColumnLayout {
@@ -84,9 +109,9 @@ PluginComponent {
                 spacing: Theme.spacingS
 
                 DIcon {
-                    name: camera.awake ? "videocam" : "videocam_off"
+                    name: root.cameraAwake ? "videocam" : "videocam_off"
                     size: Theme.iconSize
-                    color: camera.awake ? Theme.primary : Theme.onSurfaceVariant
+                    color: root.cameraAwake ? Theme.primary : Theme.onSurfaceVariant
                 }
 
                 ColumnLayout {
@@ -107,11 +132,11 @@ PluginComponent {
                             width: 6
                             height: 6
                             radius: 3
-                            color: camera.awake ? Theme.success : Theme.onSurfaceVariant
+                            color: root.cameraAwake ? Theme.success : Theme.onSurfaceVariant
                         }
 
                         StyledText {
-                            text: camera.state.connected !== true ? "Disconnected" : camera.modalBusy ? "Updating…" : camera.awake ? "Ready" : "Sleeping"
+                            text: !root.cameraConnected ? "Disconnected" : root.cameraModalBusy ? "Updating…" : root.cameraAwake ? "Ready" : "Sleeping"
                             font.pixelSize: Theme.fontSizeSmall
                             color: Theme.onSurfaceVariant
                         }
@@ -120,16 +145,16 @@ PluginComponent {
 
                 DActionButton {
                     iconName: "power_settings_new"
-                    iconColor: camera.awake ? Theme.primary : Theme.onSurfaceVariant
-                    tooltipText: camera.awake ? "Put camera to sleep" : "Wake camera"
-                    enabled: camera.state.connected === true && !camera.modalBusy
-                    onClicked: camera.request(camera.awake ? "sleep" : "wake")
+                    iconColor: root.cameraAwake ? Theme.primary : Theme.onSurfaceVariant
+                    tooltipText: root.cameraAwake ? "Put camera to sleep" : "Wake camera"
+                    enabled: root.cameraConnected && !root.cameraModalBusy
+                    onClicked: root.sendRequest(root.cameraAwake ? "sleep" : "wake")
                 }
             }
 
             StyledRect {
                 Layout.fillWidth: true
-                visible: camera.awake
+                visible: root.cameraAwake
                 implicitHeight: tabRow.implicitHeight + Theme.spacingXS * 2
                 radius: Theme.cornerRadiusM
                 color: Theme.cardSurface
@@ -154,8 +179,8 @@ PluginComponent {
                             buttonHeight: 34
                             text: modelData.label
                             iconName: modelData.icon
-                            variant: root.section === index ? "filled" : "text"
-                            onClicked: root.section = index
+                            variant: root.activeTab === index ? "filled" : "text"
+                            onClicked: root.activeTab = index
                         }
                     }
                 }
@@ -164,7 +189,7 @@ PluginComponent {
             StyledText {
                 Layout.fillWidth: true
                 visible: text.length > 0
-                text: camera.error || camera.state.error || camera.state.profileError || camera.state.settingsError || ""
+                text: root.cameraError
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.error
                 wrapMode: Text.WordWrap
@@ -186,21 +211,21 @@ PluginComponent {
 
                     Item {
                         Layout.fillWidth: true
-                        visible: !camera.awake
+                        visible: !root.cameraAwake
                         implicitHeight: 90
 
                         DButton {
                             anchors.centerIn: parent
-                            text: camera.state.connected === true ? "Wake camera" : "Camera disconnected"
-                            iconName: camera.state.connected === true ? "power_settings_new" : "videocam_off"
-                            enabled: camera.state.connected === true && !camera.modalBusy
-                            onClicked: camera.request("wake")
+                            text: root.cameraConnected ? "Wake camera" : "Camera disconnected"
+                            iconName: root.cameraConnected ? "power_settings_new" : "videocam_off"
+                            enabled: root.cameraConnected && !root.cameraModalBusy
+                            onClicked: root.sendRequest("wake")
                         }
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: camera.awake && root.section === 0
+                        visible: root.cameraAwake && root.activeTab === 0
                         spacing: Theme.spacingM
 
                         RowLayout {
@@ -252,7 +277,7 @@ PluginComponent {
                                             color: Theme.chipSurface
                                             border.color: Theme.outline
                                             border.width: 1
-                                            enabled: camera.awake && !camera.modalBusy
+                                            enabled: root.cameraAwake && !root.cameraModalBusy
 
                                             Repeater {
                                                 model: [
@@ -293,7 +318,7 @@ PluginComponent {
                                                     autoRepeat: true
                                                     autoRepeatDelay: 220
                                                     autoRepeatInterval: 160
-                                                    onClicked: camera.request("nudge", {
+                                                    onClicked: root.sendRequest("nudge", {
                                                         direction: modelData.direction,
                                                         degrees: root.ptzStepDegrees
                                                     })
@@ -305,7 +330,7 @@ PluginComponent {
                                                 buttonSize: 42
                                                 iconName: "center_focus_strong"
                                                 tooltipText: "Center camera"
-                                                onClicked: camera.request("center")
+                                                onClicked: root.sendRequest("center")
                                             }
                                         }
                                     }
@@ -368,9 +393,9 @@ PluginComponent {
                                     DToggle {
                                         Layout.fillWidth: true
                                         text: "Human tracking"
-                                        checked: camera.state.tracking === true
-                                        enabled: camera.awake && !camera.modalBusy
-                                        onToggled: checked => camera.request("tracking", {
+                                        checked: root.cameraState.tracking === true
+                                        enabled: root.cameraAwake && !root.cameraModalBusy
+                                        onToggled: checked => root.sendRequest("tracking", {
                                                 value: checked
                                             })
                                     }
@@ -384,10 +409,10 @@ PluginComponent {
 
                                     CameraControlRow {
                                         Layout.fillWidth: true
-                                        visible: camera.state.controls.zoom_absolute !== undefined
-                                        service: camera
+                                        visible: root.cameraState.controls.zoom_absolute !== undefined
+                                        service: root.camera
                                         controlKey: "zoom_absolute"
-                                        control: camera.state.controls.zoom_absolute || {
+                                        control: root.cameraState.controls.zoom_absolute || {
                                             name: "Zoom",
                                             type: 1,
                                             value: null,
@@ -410,7 +435,7 @@ PluginComponent {
                             spacing: Theme.spacingS
 
                             Repeater {
-                                model: camera.state.presets || []
+                                model: root.cameraState.presets || []
 
                                 delegate: StyledRect {
                                     id: presetCard
@@ -441,8 +466,8 @@ PluginComponent {
                                                     close: "person",
                                                     standing: "accessibility_new"
                                                 })[presetCard.modelData.id] || "videocam"
-                                            enabled: camera.awake && presetCard.modelData.saved === true && !camera.modalBusy
-                                            onClicked: camera.request("recall-preset", {
+                                            enabled: root.cameraAwake && presetCard.modelData.saved === true && !root.cameraModalBusy
+                                            onClicked: root.sendRequest("recall-preset", {
                                                 preset: presetCard.modelData.id
                                             })
                                         }
@@ -450,9 +475,9 @@ PluginComponent {
                                         DActionButton {
                                             iconName: "save"
                                             iconSize: Theme.iconSizeSmall
-                                            tooltipText: camera.state.tracking === true ? "Turn tracking off to save" : presetCard.modelData.saved ? "Replace saved preset" : "Save current framing and image"
-                                            enabled: camera.awake && camera.state.positionReadable === true && camera.state.tracking !== true && !camera.modalBusy
-                                            onClicked: camera.request("save-preset", {
+                                            tooltipText: root.cameraState.tracking === true ? "Turn tracking off to save" : presetCard.modelData.saved ? "Replace saved preset" : "Save current framing and image"
+                                            enabled: root.cameraAwake && root.cameraState.positionReadable === true && root.cameraState.tracking !== true && !root.cameraModalBusy
+                                            onClicked: root.sendRequest("save-preset", {
                                                 preset: presetCard.modelData.id
                                             })
                                         }
@@ -464,8 +489,8 @@ PluginComponent {
 
                     GridLayout {
                         Layout.fillWidth: true
-                        visible: camera.awake && root.section !== 0
-                        columns: root.section === 3 ? 1 : 2
+                        visible: root.cameraAwake && root.activeTab !== 0
+                        columns: root.activeTab === 3 ? 1 : 2
                         columnSpacing: Theme.spacingM
                         rowSpacing: Theme.spacingM
 
@@ -508,14 +533,14 @@ PluginComponent {
                                     }
 
                                     Repeater {
-                                        model: groupCard.modelData.keys.filter(key => camera.state.controls[key] !== undefined)
+                                        model: groupCard.modelData.keys.filter(key => root.cameraState.controls[key] !== undefined)
 
                                         delegate: CameraControlRow {
                                             required property string modelData
                                             Layout.fillWidth: true
-                                            service: camera
+                                            service: root.camera
                                             controlKey: modelData
-                                            control: camera.state.controls[modelData] || {
+                                            control: root.cameraState.controls[modelData] || {
                                                 name: modelData,
                                                 type: 1,
                                                 value: null
@@ -527,9 +552,9 @@ PluginComponent {
                                         Layout.fillWidth: true
                                         visible: groupCard.modelData.hdr === true
                                         text: "HDR"
-                                        checked: camera.state.hdr === true
-                                        enabled: camera.awake && !camera.modalBusy
-                                        onToggled: checked => camera.request("hdr", {
+                                        checked: root.cameraState.hdr === true
+                                        enabled: root.cameraAwake && !root.cameraModalBusy
+                                        onToggled: checked => root.sendRequest("hdr", {
                                                 value: checked
                                             })
                                     }
@@ -547,24 +572,24 @@ PluginComponent {
                 DIcon {
                     name: "mic_off"
                     size: Theme.iconSizeSmall
-                    color: camera.privateAudio ? Theme.onSurfaceVariant : Theme.warning
+                    color: root.cameraPrivateAudio ? Theme.onSurfaceVariant : Theme.warning
                 }
 
                 StyledText {
-                    text: camera.privateAudio ? "Mic off" : "Privacy unconfirmed"
+                    text: root.cameraPrivateAudio ? "Mic off" : "Privacy unconfirmed"
                     font.pixelSize: Theme.fontSizeSmall
-                    color: camera.privateAudio ? Theme.onSurfaceVariant : Theme.warning
+                    color: root.cameraPrivateAudio ? Theme.onSurfaceVariant : Theme.warning
                 }
 
                 DIcon {
-                    visible: camera.privateAudio
+                    visible: root.cameraPrivateAudio
                     name: "voice_over_off"
                     size: Theme.iconSizeSmall
                     color: Theme.onSurfaceVariant
                 }
 
                 StyledText {
-                    visible: camera.privateAudio
+                    visible: root.cameraPrivateAudio
                     text: "Voice off"
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.onSurfaceVariant
@@ -575,7 +600,7 @@ PluginComponent {
                 }
 
                 StyledText {
-                    visible: camera.awake && root.section !== 0
+                    visible: root.cameraAwake && root.activeTab !== 0
                     text: "Auto-saved"
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.onSurfaceVariant

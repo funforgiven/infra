@@ -73,6 +73,8 @@ in
         );
       in
       {
+        environment.systemPackages = [ pywalfoxNative ];
+
         programs.firefox = {
           enable = true;
           nativeMessagingHosts.packages = [ pywalfoxNativeHost ];
@@ -288,10 +290,29 @@ in
   ];
   home.gui.imports = [
     (
-      { pkgs, ... }:
+      {
+        config,
+        lib,
+        pkgs,
+        ...
+      }:
+      let
+        initialPywalfoxConfig = pkgs.writeText "pywalfox-initial-config.json" (
+          builtins.toJSON {
+            theme_mode = "dark";
+          }
+        );
+      in
       {
         home.sessionVariables.BROWSER = "firefox";
-        home.packages = [ (mkPywalfox pkgs) ];
+
+        # Seed dark mode once so pywalfox starts in dark theme before the first CLI hook.
+        home.activation.seedPywalfoxConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          mkdir -p "${config.xdg.configHome}/pywalfox"
+          if [ ! -e "${config.xdg.configHome}/pywalfox/config.json" ]; then
+            install -m 0644 ${initialPywalfoxConfig} "${config.xdg.configHome}/pywalfox/config.json"
+          fi
+        '';
 
         programs.firefox = {
           enable = true;

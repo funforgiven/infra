@@ -2,11 +2,15 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell.Io
+import qs.Common
 
 QtObject {
     id: root
 
-    property string cameraController: "obsbot-control"
+    property string pluginId: ""
+    property var pluginService: null
+    property string cameraController: ""
+    property var activeWatchers: ({})
     property var state: ({
             connected: false,
             awake: false,
@@ -14,18 +18,42 @@ QtObject {
             presets: []
         })
     property string error: ""
-    property bool watching: false
     property int pendingId: 0
     property string pendingAction: ""
     property int nextId: 1
     property var queue: []
 
+    readonly property bool watching: Object.keys(activeWatchers).length > 0
     readonly property bool busy: pendingId !== 0
     // Keep PTZ responsive while nudges/centering are in flight; only block
     // buttons during lifecycle or preset transitions.
     readonly property bool modalBusy: pendingId !== 0 && pendingAction !== "nudge" && pendingAction !== "center" && pendingAction !== "set"
     readonly property bool awake: state.connected === true && state.awake === true
     readonly property bool privateAudio: state.connected === true && state.voiceMask === 0 && state.microphoneEnabled === false
+
+    function loadSettings() {
+        if (!pluginId)
+            return;
+        const data = SettingsData.getPluginSettingsForPlugin(pluginId) || {};
+        const next = String(data.cameraController || "obsbot-control");
+        if (next !== cameraController) {
+            cameraController = next;
+            if (helper.running)
+                helper.running = false;
+        }
+    }
+
+    function setWatching(watcherKey, active) {
+        const key = String(watcherKey || "");
+        if (!key)
+            return;
+        const next = Object.assign({}, activeWatchers);
+        if (active)
+            next[key] = true;
+        else
+            delete next[key];
+        activeWatchers = next;
+    }
 
     function request(action, parameters) {
         const command = Object.assign({}, parameters || {}, {
@@ -71,9 +99,21 @@ QtObject {
         }
     }
 
+    Component.onCompleted: loadSettings()
+    onPluginIdChanged: loadSettings()
+    onPluginServiceChanged: loadSettings()
+
     onWatchingChanged: request("watch", {
         value: watching
     })
+
+    property Connections pluginDataConnections: Connections {
+        target: root.pluginService
+        function onPluginDataChanged(changedPluginId) {
+            if (changedPluginId === root.pluginId)
+                root.loadSettings();
+        }
+    }
 
     property Process helper: Process {
         command: [root.cameraController, "serve"]

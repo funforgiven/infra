@@ -56,13 +56,14 @@ ColumnLayout {
     }
 
     function setValue(value) {
-        service.request("set", {
-            control: controlKey,
-            value: value
-        });
+        if (service)
+            service.request("set", {
+                control: controlKey,
+                value: value
+            });
     }
 
-    enabled: service.awake && available
+    enabled: !!service && service.awake && available
     spacing: Theme.spacingXS
 
     DToggle {
