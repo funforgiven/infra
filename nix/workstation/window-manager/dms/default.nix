@@ -317,12 +317,29 @@ in
         };
       };
 
+      systemd.user.services.dfiles = {
+        Unit = {
+          After = [ "dms.service" ];
+          ConditionEnvironment = [ "WAYLAND_DISPLAY" ];
+          Requisite = [ "graphical-session.target" ];
+        };
+
+        Service = {
+          Slice = lib.mkForce "app-graphical.slice";
+        };
+      };
+
       # Seed mutable runtime files once so first login has a valid wallpaper,
-      # dock pin set, and Foot color include before DMS finishes matugen.
+      # dock pin set, Foot color include, and dms-colors.json path (preventing
+      # dux-files from permanently falling back to the legacy cache path)
+      # before DMS finishes matugen.
       home.activation.seedDmsRuntimeState = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        mkdir -p "${config.xdg.stateHome}/dms" "${config.xdg.configHome}/foot"
+        mkdir -p "${config.xdg.stateHome}/dms" "${config.xdg.cacheHome}/dms" "${config.xdg.configHome}/foot"
         if [ ! -e "${config.xdg.stateHome}/dms/session.json" ]; then
           install -m 0644 ${initialSessionJson} "${config.xdg.stateHome}/dms/session.json"
+        fi
+        if [ ! -e "${config.xdg.cacheHome}/dms/dms-colors.json" ]; then
+          : > "${config.xdg.cacheHome}/dms/dms-colors.json"
         fi
         if [ ! -e "${config.xdg.configHome}/foot/dank-colors.ini" ]; then
           : > "${config.xdg.configHome}/foot/dank-colors.ini"
