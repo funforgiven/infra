@@ -1,7 +1,11 @@
 _: {
-  perSystem = { pkgs, ... }: {
-    packages.codex = pkgs.codex;
-  };
+  perSystem =
+    { pkgs, ... }:
+    {
+      packages = {
+        inherit (pkgs) chatgpt codex;
+      };
+    };
 
   dendritic.nixpkgs.allowUnfreePackages = [ "terraform" ];
 
@@ -33,13 +37,14 @@ _: {
   home.base.imports = [
     (
       {
+        config,
         lib,
         pkgs,
         ...
       }:
       let
         python = pkgs.python312;
-        terraformMcpServer = pkgs.terraform-mcp-server;
+        initialConfig = config.home.file.".codex/config.toml".source;
       in
       {
         home.packages = [
@@ -49,15 +54,23 @@ _: {
           python
           pkgs.ripgrep
           pkgs.terraform
+          pkgs.terraform-mcp-server
           pkgs.uv
         ];
+
+        # Seed the shared Desktop/CLI config once so UI edits survive activation.
+        home.file.".codex/config.toml".enable = false;
+        home.activation.seedCodexSettings = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+          run ${lib.getExe pkgs.rsync} --ignore-existing --mkpath --perms --chmod=F600 \
+            ${initialConfig} "$HOME/.codex/config.toml"
+        '';
 
         programs.codex = {
           enable = true;
           package = pkgs.codex;
 
           settings = {
-            model = "gpt-6.2-astra";
+            model = "gpt-6.3-astra";
             personality = "pragmatic";
 
             approval_policy = "on-request";
@@ -76,7 +89,7 @@ _: {
             };
 
             mcp_servers.terraform = {
-              command = lib.getExe terraformMcpServer;
+              command = "${config.home.profileDirectory}/bin/terraform-mcp-server";
               args = [ "stdio" ];
               startup_timeout_sec = 20;
               tool_timeout_sec = 120;

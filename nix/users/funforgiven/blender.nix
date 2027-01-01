@@ -1,17 +1,22 @@
 _: {
   home.gui =
-    { lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       inherit (pkgs) blender python3Packages;
       blenderMcp = python3Packages.buildPythonApplication (finalAttrs: {
         pname = "mcp-for-blender";
-        version = "2.5.2";
+        version = "2.7.0";
         pyproject = true;
 
         src = pkgs.fetchPypi {
           pname = "mcp_for_blender";
           inherit (finalAttrs) version;
-          hash = "sha256-4k3ZFah2AtkfNOEuI/VUdCtaUr/sZNml+8j7nLDn5Bw=";
+          hash = "sha256-GwPo4lfswDDXcDDilWMW2uf7tVRo5FJ7jNYxoTx5kU8=";
         };
         build-system = [
           python3Packages.setuptools
@@ -27,7 +32,10 @@ _: {
       blenderVersion = lib.versions.majorMinor blender.version;
     in
     {
-      home.packages = [ blender ];
+      home.packages = [
+        blender
+        blenderMcp
+      ];
       home.sessionVariables.BLENDERMCP_NO_UPDATE_CHECK = "1";
 
       xdg.configFile."blender/${blenderVersion}/scripts/addons/blender_mcp.py" = {
@@ -44,7 +52,7 @@ _: {
       };
 
       programs.codex.settings.mcp_servers.blender = {
-        command = lib.getExe blenderMcp;
+        command = "${config.home.profileDirectory}/bin/mcp-for-blender";
         env.DISABLE_TELEMETRY = "true";
         default_tools_approval_mode = "prompt";
         tool_timeout_sec = 600;
