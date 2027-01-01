@@ -41,7 +41,7 @@ _: {
       systemd.user.services = {
         discord = graphicalApplicationService {
           description = "Discord";
-          command = lib.getExe pkgs.discord;
+          command = lib.getExe pkgs.discord-phoenix;
         };
 
         telegram = graphicalApplicationService {

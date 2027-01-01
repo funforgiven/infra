@@ -2,8 +2,6 @@ _: {
   dendritic.nixpkgs.allowUnfreePackages = [
     "chatgpt"
     "chatgpt-primary-runtime"
-    "discord"
-    "discord-unwrapped"
     "r2modman"
     "unrar"
   ];
@@ -21,7 +19,7 @@ _: {
       home.packages = [
         pkgs._7zz
         pkgs.chatgpt
-        pkgs.discord
+        pkgs.discord-phoenix
         pkgs.element-desktop
         pkgs.fastfetch
         pkgs.hayase
@@ -34,6 +32,7 @@ _: {
         pkgs.qalculate-qt
         pkgs.qbittorrent
         pkgs.r2modman
+        pkgs.rustdesk-flutter
         pkgs.streamrip
         pkgs.telegram-desktop
         pkgs.ungoogled-chromium

@@ -20,7 +20,7 @@ _: {
             {
               match._props = {
                 at-startup = true;
-                app-id = "(?i)^discord$";
+                app-id = "(?i)^(com\\.discord\\.libdiscord|discord)$";
               };
             }
             { open-on-workspace = "chat"; }
