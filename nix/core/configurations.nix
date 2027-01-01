@@ -22,10 +22,6 @@ let
   };
 
   positiveNumber = lib.types.addCheck lib.types.number (value: value > 0);
-  polkitAgentType = lib.types.enum [
-    "kde"
-    "quickshell"
-  ];
 
   niriOutputType = lib.types.submodule {
     options = {
@@ -141,12 +137,6 @@ let
         default = null;
         description = "Niri output settings, or null for a host without the desktop.";
       };
-
-      polkit.agent = lib.mkOption {
-        type = polkitAgentType;
-        default = "kde";
-        description = "Authentication agent used in the Niri session.";
-      };
     };
   });
 
@@ -223,19 +213,12 @@ let
         readOnly = true;
         internal = true;
       };
-
-      polkit.agent = lib.mkOption {
-        type = polkitAgentType;
-        readOnly = true;
-        internal = true;
-      };
     };
 
     config = {
       dendritic = {
         inherit hostName;
         niri.outputs = host.niri.outputs;
-        polkit.agent = host.polkit.agent;
       };
 
       home = {
@@ -262,12 +245,6 @@ let
             description = "Login name and home directory of this host's primary user.";
           };
 
-          options.dendritic.polkit.agent = lib.mkOption {
-            type = polkitAgentType;
-            readOnly = true;
-            internal = true;
-          };
-
           config = {
             assertions = [
               {
@@ -291,7 +268,6 @@ let
                 username
                 ;
             };
-            dendritic.polkit.agent = host.polkit.agent;
 
             networking.hostName = hostname;
             nixpkgs.hostPlatform = host.system;

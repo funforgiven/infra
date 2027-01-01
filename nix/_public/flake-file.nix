@@ -49,13 +49,28 @@
         inputs.nixpkgs.follows = "nixpkgs";
       };
 
-      niri = {
-        url = "github:sodiboo/niri-flake";
+      dms = {
+        url = "github:duxlabs-dev/dux-shell";
         inputs.nixpkgs.follows = "nixpkgs";
       };
 
-      stylix = {
-        url = "github:nix-community/stylix";
+      dux-greeter = {
+        url = "github:duxlabs-dev/dux-greeter";
+        inputs.nixpkgs.follows = "nixpkgs";
+      };
+
+      dux-edit = {
+        url = "github:duxlabs-dev/dux-edit";
+        inputs.nixpkgs.follows = "nixpkgs";
+      };
+
+      dux-files = {
+        url = "github:duxlabs-dev/dux-files";
+        inputs.nixpkgs.follows = "nixpkgs";
+      };
+
+      dsearch = {
+        url = "github:duxlabs-dev/dux-search";
         inputs.nixpkgs.follows = "nixpkgs";
       };
 

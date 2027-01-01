@@ -24,6 +24,9 @@ AUTO_CONTROLS = ("auto_exposure", "white_balance_automatic", "focus_automatic_co
 # While the popup watches, controls are re-enumerated after any request and at
 # least this often, so values changed outside the shell still appear.
 CONTROLS_MAX_AGE = 5
+# Reuse the last commanded PTZ pose across rapid nudges while the gimbal is
+# still traveling, so quick clicks accumulate smoothly instead of snapping back.
+PTZ_TARGET_TTL = 2.5
 PRESETS = {"call": "Normal call", "close": "Close-up", "standing": "Wide standing"}
 
 
@@ -75,12 +78,22 @@ class Controller:
         self.last_awake = False
         self.cached_controls = None
         self.controls_read = 0
+        self.pending_pose = None
+        self.pending_pose_at = 0.0
 
     def close(self):
         if self.camera:
             self.camera.close()
         self.camera = None
         self.cached_controls = None
+        self.pending_pose = None
+        self.pending_pose_at = 0.0
+
+    def active_pending_pose(self):
+        if self.pending_pose is not None and time.monotonic() - self.pending_pose_at <= PTZ_TARGET_TTL:
+            return self.pending_pose
+        self.pending_pose = None
+        return None
 
     def controls(self):
         """Enumerate controls, reusing a recent read while nothing changed."""
@@ -167,8 +180,10 @@ class Controller:
         operation = request.get("action")
         if operation == "status":
             return
-        # Any request may change control values or which ones are inactive.
-        self.cached_controls = None
+        # Pure PTZ actions do not change V4L2 image controls; keep the cache warm
+        # so nudges stay responsive instead of re-enumerating every control.
+        if operation not in ("nudge", "center"):
+            self.cached_controls = None
         self.connect()
         if operation == "privacy":
             self.camera.privacy()
@@ -177,10 +192,12 @@ class Controller:
             self.camera.wake()
             self.apply_settings(self.store.data["settings"])
             self.last_awake = True
+            self.pending_pose = None
             return
         if operation == "sleep":
             self.camera.sleep()
             self.last_awake = False
+            self.pending_pose = None
             return
         if not self.camera.status()["awake"]:
             raise RuntimeError("Wake the camera before adjusting it")
@@ -188,6 +205,8 @@ class Controller:
             if type(request.get("value")) is not bool:
                 raise ValueError("Tracking requires true or false")
             self.camera.tracking(request["value"])
+            if request["value"]:
+                self.pending_pose = None
         elif operation == "tracking-speed":
             self.camera.tracking_speed(request["value"])
             self.store.setting("trackingSpeed", request["value"])
@@ -197,9 +216,16 @@ class Controller:
             self.camera.hdr(request["value"])
             self.store.setting("hdr", request["value"])
         elif operation == "center":
-            self.camera.center()
+            self.pending_pose = self.camera.center(wait=False)
+            self.pending_pose_at = time.monotonic()
         elif operation == "nudge":
-            self.camera.nudge(request["direction"])
+            degrees = request.get("degrees", 5)
+            self.pending_pose = self.camera.nudge(
+                request["direction"],
+                degrees=degrees,
+                base_pose=self.active_pending_pose(),
+            )
+            self.pending_pose_at = time.monotonic()
         elif operation == "set":
             key = request["control"]
             if key not in IMAGE_CONTROLS + ("zoom_absolute",):
@@ -253,6 +279,7 @@ class Controller:
             self.camera.tracking(False)
             self.apply_settings(preset["settings"])
             self.camera.move(preset["position"])
+            self.pending_pose = None
             self.camera.set(controls["zoom_absolute"], preset["zoom"])
             data = dict(self.store.data)
             data["settings"] = dict(preset["settings"])

@@ -2,14 +2,9 @@ _: {
   home.gui =
     {
       config,
-      lib,
       pkgs,
       ...
     }:
-    let
-      colors = config.dendritic.materialYou.colors;
-      hex = name: lib.removePrefix "#" colors.${name};
-    in
     {
       programs.mpv = {
         enable = true;
@@ -30,7 +25,7 @@ _: {
           osc = "no";
           osd-bar = "no";
           border = "no";
-          osd-font = config.stylix.fonts.sansSerif.name;
+          osd-font = "Rubik";
 
           keep-open = "yes";
           save-position-on-quit = "yes";
@@ -47,15 +42,6 @@ _: {
 
           uosc = {
             border_radius = 8;
-            color = lib.concatStringsSep "," [
-              "foreground=${hex "primary"}"
-              "foreground_text=${hex "on_primary"}"
-              "background=${hex "surface"}"
-              "background_text=${hex "on_surface"}"
-              "curtain=${hex "surface_container_lowest"}"
-              "success=${hex "tertiary"}"
-              "error=${hex "error"}"
-            ];
             timeline_style = "bar";
             top_bar = "no-border";
             top_bar_controls = "no";

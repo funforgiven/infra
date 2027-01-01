@@ -1,0 +1,287 @@
+{
+  config,
+  inputs,
+  ...
+}:
+let
+  configuredWallpaper = config.dendritic.wallpaper.image;
+  defaultWallpaper =
+    if configuredWallpaper != null then configuredWallpaper else ../../style/default-wallpaper.png;
+  audioChannels = map (channel: {
+    inherit (channel)
+      bridgeName
+      id
+      isDefault
+      label
+      sinkName
+      ;
+  }) config.dendritic.audio.channels;
+in
+{
+  nixos.modules.dms =
+    { ... }:
+    {
+      imports = [
+        inputs.dms.nixosModules.dank-material-shell
+        inputs.dux-files.nixosModules.dux-files
+      ];
+
+      programs.dank-material-shell = {
+        enable = true;
+        systemd.enable = false;
+        enableSystemMonitoring = true;
+        enableDynamicTheming = true;
+        enableAudioWavelength = true;
+        enableVPN = false;
+        enableCalendarEvents = false;
+      };
+
+      programs.dux-files = {
+        enable = true;
+        systemd.enable = false;
+        portal = {
+          enable = true;
+          # portals.nix owns the explicit niri portal table.
+          preferred = false;
+          desktop = "niri";
+        };
+      };
+
+      # Weather and Night Mode are disabled, so geoclue2 is unused.
+      services.geoclue2.enable = false;
+    };
+
+  home.gui =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      uwsmApp = lib.getExe' pkgs.uwsm "uwsm-app";
+      audioController = lib.getExe' config.dendritic.audioControllerPackage "funforgiven-audioctl";
+      cameraController = lib.getExe config.dendritic.cameraControllerPackage;
+      initialSessionJson = pkgs.writeText "dms-initial-session.json" (
+        builtins.toJSON {
+          isLightMode = false;
+          wallpaperPath = "${defaultWallpaper}";
+          dockPins = {
+            dock = [
+              "firefox"
+              "dev.duxlabs.files"
+              "org.telegram.desktop"
+              "discord"
+            ];
+          };
+        }
+      );
+    in
+    {
+      imports = [
+        inputs.dms.homeModules.dank-material-shell
+        inputs.dux-files.homeModules.dux-files
+        inputs.dsearch.homeModules.dsearch
+      ];
+
+      programs.dsearch.enable = true;
+
+      programs.dux-files = {
+        enable = true;
+        systemd = {
+          enable = true;
+          target = "graphical-session.target";
+        };
+        portal.enable = false;
+      };
+
+      programs.dank-material-shell = {
+        enable = true;
+        systemd = {
+          enable = true;
+          target = "graphical-session.target";
+          restartIfChanged = true;
+        };
+
+        enableSystemMonitoring = true;
+        enableDynamicTheming = true;
+        enableAudioWavelength = true;
+        enableVPN = false;
+        enableCalendarEvents = false;
+
+        clipboardSettings = {
+          disabled = true;
+        };
+
+        managePluginSettings = true;
+
+        plugins = {
+          audioRouter = {
+            enable = true;
+            src = ./plugins/audio-router;
+            settings = {
+              inherit audioController;
+              channels = audioChannels;
+            };
+          };
+
+          obsbotCamera = {
+            enable = true;
+            src = ./plugins/obsbot-camera;
+            settings = {
+              inherit cameraController;
+            };
+          };
+        };
+
+        settings = {
+          currentThemeName = "dynamic";
+          matugenScheme = "scheme-tonal-spot";
+          generateThemeAtStartup = true;
+          syncModeWithPortal = true;
+
+          fontFamily = "Rubik";
+          displayFontFamily = "Rubik";
+          monoFontFamily = "JetBrains Mono";
+          lockScreenFontFamily = "Rubik";
+          iconThemeDark = "dux-icons";
+          iconThemeLight = "dux-icons";
+
+          launchPrefix = "${uwsmApp} -t service -s a -p KillMode=mixed --";
+
+          blurEnabled = true;
+          blurStrength = 4;
+          blurredWallpaperLayer = true;
+          blurWallpaperOnOverview = true;
+          niriOverviewOverlayEnabled = true;
+          audioVisualizerEnabled = true;
+
+          fadeToDpmsEnabled = true;
+          acMonitorTimeout = 120;
+          acLockTimeout = 0;
+          acSuspendTimeout = 0;
+          lockBeforeSuspend = false;
+
+          # RØDECaster Duo hardware faders own playback channel levels and mute.
+          osdVolumeEnabled = false;
+          osdMediaVolumeEnabled = false;
+          osdAudioOutputEnabled = false;
+          osdMicVolumeEnabled = false;
+          osdMicMuteEnabled = false;
+
+          # Suppress desktop notifications natively while DMS owns the D-Bus service.
+          notificationHistoryEnabled = false;
+          notificationHideFromScreenShare = true;
+          notificationDndWhileScreenSharing = true;
+          notificationRules = [
+            {
+              enabled = true;
+              field = "appName";
+              matchType = "regex";
+              pattern = ".*";
+              action = "ignore";
+            }
+          ];
+
+          matugenTemplateGtk = true;
+          matugenTemplateNiri = true;
+          matugenTemplateQt5ct = false;
+          matugenTemplateQt6ct = false;
+          matugenTemplateQtengine = true;
+          matugenTemplateKcolorscheme = true;
+          matugenTemplateFcitx5 = true;
+          matugenTemplateFoot = true;
+          matugenTemplateZed = false;
+          matugenTemplatePywalfox = true;
+          matugenTemplateDgop = true;
+          matugenTemplateFirefox = false;
+
+          barConfigs = [
+            {
+              id = "default";
+              name = "Main Bar";
+              enabled = true;
+              position = 0;
+              screenPreferences = [ "all" ];
+              showOnLastDisplay = true;
+              widgetStyle = "pills";
+              autoHide = false;
+              visible = true;
+              leftWidgets = [ "workspaceSwitcher" ];
+              centerWidgets = [ "music" ];
+              rightWidgets = [
+                "systemTray"
+                "audioRouter"
+                "obsbotCamera"
+                {
+                  id = "sysmon";
+                  enabled = true;
+                  metrics = [
+                    {
+                      device = "cpu";
+                      vals = [ "usage" ];
+                    }
+                    {
+                      device = "memory";
+                      vals = [ "used" ];
+                    }
+                  ];
+                  separator = "separate";
+                }
+                "clock"
+                "controlCenterButton"
+                "powerMenuButton"
+              ];
+            }
+          ];
+
+          dockConfigs = [
+            {
+              id = "dock";
+              name = "Dock";
+              enabled = true;
+              screenPreferences = [ "all" ];
+              showOnLastDisplay = true;
+              position = 1;
+              autoHide = false;
+              launcherEnabled = true;
+              showRunningApps = true;
+              groupByApp = true;
+              separatePinnedAndRunningApps = true;
+              showTrash = false;
+            }
+          ];
+        };
+      };
+
+      systemd.user.services.dms = {
+        Unit = {
+          ConditionEnvironment = [
+            "WAYLAND_DISPLAY"
+            "NIRI_SOCKET"
+          ];
+          Before = [
+            "app-graphical.slice"
+            "tray.target"
+          ];
+          Requisite = [ "graphical-session.target" ];
+        };
+
+        Service = {
+          Slice = "session-graphical.slice";
+        };
+      };
+
+      # Seed mutable runtime files once so first login has a valid wallpaper,
+      # dock pin set, and Foot color include before DMS finishes matugen.
+      home.activation.seedDmsRuntimeState = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        mkdir -p "${config.xdg.stateHome}/dms" "${config.xdg.configHome}/foot"
+        if [ ! -e "${config.xdg.stateHome}/dms/session.json" ]; then
+          install -m 0644 ${initialSessionJson} "${config.xdg.stateHome}/dms/session.json"
+        fi
+        if [ ! -e "${config.xdg.configHome}/foot/dank-colors.ini" ]; then
+          : > "${config.xdg.configHome}/foot/dank-colors.ini"
+        fi
+      '';
+    };
+}

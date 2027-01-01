@@ -1,0 +1,13 @@
+{
+    "id": "obsbotCamera",
+    "name": "OBSBOT Tiny 3",
+    "description": "PTZ, presets, and image controls for the OBSBOT Tiny 3 webcam",
+    "version": "1.0.0",
+    "author": "funforgiven",
+    "type": "widget",
+    "capabilities": ["dankbar-widget"],
+    "component": "./ObsbotCameraWidget.qml",
+    "icon": "videocam",
+    "requires_dms": ">=1.7.0",
+    "permissions": ["settings_read"]
+}

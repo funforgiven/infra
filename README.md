@@ -33,4 +33,4 @@ and [offline schemas](ops/validation/) without production credentials.
 
 The Nix module layout follows
 [mightyiam's dendritic pattern](https://github.com/mightyiam/dendritic).
-Quickshell adaptations and licenses are recorded in `THIRD_PARTY_NOTICES.md`.
+Third-party notices are recorded in `THIRD_PARTY_NOTICES.md`.

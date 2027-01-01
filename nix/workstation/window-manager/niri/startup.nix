@@ -6,13 +6,6 @@ _: {
       ...
     }:
     let
-      chatLayout = pkgs.writeShellApplication {
-        name = "niri-chat-layout";
-        text = ''
-          exec ${lib.getExe pkgs.python3} ${./chat-layout.py} "$@"
-        '';
-      };
-
       graphicalApplicationService =
         {
           command,
@@ -28,9 +21,9 @@ _: {
             ];
             After = [
               "graphical-session.target"
-              "quickshell.service"
+              "dms.service"
             ];
-            Wants = [ "quickshell.service" ];
+            Wants = [ "dms.service" ];
             Requisite = [ "graphical-session.target" ];
           };
           Service = {
@@ -45,35 +38,7 @@ _: {
         };
     in
     {
-      home.packages = [ chatLayout ];
-
       systemd.user.services = {
-        niri-chat-layout = {
-          Unit = {
-            Description = "Arrange Telegram and Discord on the chat workspace";
-            PartOf = [ "graphical-session.target" ];
-            Requisite = [ "graphical-session.target" ];
-            ConditionEnvironment = "NIRI_SOCKET";
-            After = [
-              "graphical-session.target"
-              "discord.service"
-              "telegram.service"
-            ];
-            Wants = [
-              "discord.service"
-              "telegram.service"
-            ];
-          };
-          Service = {
-            Type = "oneshot";
-            ExecStart = lib.getExe chatLayout;
-            TimeoutStartSec = 130;
-            RemainAfterExit = true;
-            Slice = "session-graphical.slice";
-          };
-          Install.WantedBy = [ "graphical-session.target" ];
-        };
-
         discord = graphicalApplicationService {
           description = "Discord";
           command = lib.getExe pkgs.discord;

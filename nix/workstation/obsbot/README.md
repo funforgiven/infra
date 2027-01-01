@@ -1,9 +1,10 @@
 # OBSBOT Tiny 3 controls
 
-The camera icon beside the Quickshell audio button opens the Tiny 3 popup.
-It offers sleep/wake, tracking on/off, three-degree PTZ arrows, center reset,
-zoom, HDR, and the image controls exposed by the camera: exposure, white
-balance, focus, brightness, contrast, saturation, sharpness and anti-flicker.
+The camera icon in the DMS bar opens the Tiny 3 popup.
+It offers sleep/wake, tracking on/off, selectable-step (3°–15°) and
+hold-to-repeat PTZ arrows, center reset, zoom, HDR, and the image controls
+exposed by the camera: exposure, white balance, focus, brightness, contrast,
+saturation, sharpness and anti-flicker.
 Turn off the corresponding auto control before adjusting its manual value.
 Exposure time is displayed in milliseconds, using the kernel's
 [documented 100 µs control units](https://docs.kernel.org/userspace-api/media/v4l/ext-ctrls-camera.html#v4l2-cid-exposure-absolute).

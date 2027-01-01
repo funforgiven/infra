@@ -259,21 +259,32 @@ class Camera:
         self.tag(1, bytes((int(enabled),)))
         self.wait("hdr", enabled)
 
-    def center(self):
-        self.tracking(False)
-        self.move({"pan_absolute": 0, "tilt_absolute": 0})
+    def center(self, wait=False):
+        if self.status()["tracking"]:
+            self.tracking(False)
+        target = {"pan_absolute": 0, "tilt_absolute": 0}
+        self.move(target, wait=wait)
+        return target
 
-    def nudge(self, direction):
-        # Absolute three-degree steps cannot leave a velocity command running.
-        axes = {"left": (10800, 0), "right": (-10800, 0),
-                "up": (0, 10800), "down": (0, -10800)}
+    def nudge(self, direction, degrees=5, base_pose=None):
+        # Absolute bounded steps cannot leave a velocity command running.
+        if type(degrees) not in (int, float) or not 1 <= degrees <= 45:
+            raise ValueError("PTZ step must be between 1 and 45 degrees")
+        step = int(round(degrees * 3600))
+        axes = {"left": (step, 0), "right": (-step, 0),
+                "up": (0, step), "down": (0, -step)}
         if direction not in axes:
             raise ValueError("Invalid PTZ direction")
-        self.tracking(False)
-        pose = self.settle()
+        if self.status()["tracking"]:
+            self.tracking(False)
+        pose = dict(base_pose) if base_pose is not None else self.position()
         pan, tilt = axes[direction]
-        self.move({"pan_absolute": max(-468000, min(468000, pose["pan_absolute"] + pan)),
-                   "tilt_absolute": max(-324000, min(324000, pose["tilt_absolute"] + tilt))})
+        target = {
+            "pan_absolute": max(-468000, min(468000, pose["pan_absolute"] + pan)),
+            "tilt_absolute": max(-324000, min(324000, pose["tilt_absolute"] + tilt)),
+        }
+        self.move(target, wait=False)
+        return target
 
     def gimbal(self):
         # AI_GET_GIM_STATE: nine int16 values in tenths of a degree:
@@ -306,9 +317,10 @@ class Camera:
             time.sleep(0.15)
         raise RuntimeError("Camera did not settle at the requested position")
 
-    def move(self, position):
+    def move(self, position, wait=True):
         pan, tilt = position["pan_absolute"], position["tilt_absolute"]
         if not (-468000 <= pan <= 468000 and -324000 <= tilt <= 324000):
             raise ValueError("Preset position is outside the camera's range")
         self.command(0x6444, 4, struct.pack("<fff", -1000, -tilt / 3600, pan / 3600))
-        self.settle(position)
+        if wait:
+            self.settle(position)

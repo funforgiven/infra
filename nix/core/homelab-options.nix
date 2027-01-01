@@ -21,7 +21,7 @@
       image = lib.mkOption {
         type = lib.types.nullOr lib.types.path;
         default = null;
-        description = "Wallpaper image path for Stylix; null generates a deterministic dark placeholder.";
+        description = "Initial wallpaper image path seeded for DMS; null uses the bundled dark placeholder.";
       };
     };
 
@@ -48,12 +48,6 @@
         type = lib.types.singleLineStr;
         default = "home.${config.dendritic.homelab.domain}";
         description = "Hostname for Home Assistant desktop integrations.";
-      };
-
-      deskPresenceEntity = lib.mkOption {
-        type = lib.types.singleLineStr;
-        default = "binary_sensor.desk_presence";
-        description = "Home Assistant entity ID for optional desk presence detection.";
       };
 
       timeZone = lib.mkOption {

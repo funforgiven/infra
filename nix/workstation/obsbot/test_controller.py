@@ -76,9 +76,33 @@ class FakeCamera:
         self.writes.append(("tracking", value))
         self.state["tracking"] = value
 
-    def move(self, pose):
-        self.writes.append(("move", pose))
+    def move(self, pose, wait=True):
+        self.writes.append(("move", pose, wait))
         self.pose = dict(pose)
+
+    def center(self, wait=False):
+        if self.state["tracking"]:
+            self.tracking(False)
+        target = {"pan_absolute": 0, "tilt_absolute": 0}
+        self.move(target, wait=wait)
+        return target
+
+    def nudge(self, direction, degrees=5, base_pose=None):
+        step = int(round(degrees * 3600))
+        axes = {"left": (step, 0), "right": (-step, 0),
+                "up": (0, step), "down": (0, -step)}
+        if direction not in axes:
+            raise ValueError("Invalid PTZ direction")
+        if self.state["tracking"]:
+            self.tracking(False)
+        pose = dict(base_pose) if base_pose is not None else dict(self.pose)
+        pan, tilt = axes[direction]
+        target = {
+            "pan_absolute": max(-468000, min(468000, pose["pan_absolute"] + pan)),
+            "tilt_absolute": max(-324000, min(324000, pose["tilt_absolute"] + tilt)),
+        }
+        self.move(target, wait=False)
+        return target
 
 
 class ProtocolTests(unittest.TestCase):
@@ -127,14 +151,21 @@ class ProtocolTests(unittest.TestCase):
 
     def test_arrow_movement_is_bounded_absolute_position(self):
         camera = Camera.__new__(Camera)
-        camera.tracking = lambda _: None
-        camera.settle = lambda: {"pan_absolute": 467000, "tilt_absolute": 0}
+        tracking_calls = []
+        camera.status = lambda: {"tracking": False}
+        camera.tracking = tracking_calls.append
+        camera.position = lambda: {"pan_absolute": 467000, "tilt_absolute": 0}
+        camera.settle = lambda *_: self.fail("nudge must not block on settle()")
         moved = []
-        camera.move = moved.append
-        camera.nudge("left")
-        self.assertEqual(moved, [{"pan_absolute": 468000, "tilt_absolute": 0}])
+        camera.move = lambda pose, wait=True: moved.append((pose, wait))
+        target = camera.nudge("left")
+        self.assertEqual(target, {"pan_absolute": 468000, "tilt_absolute": 0})
+        self.assertEqual(moved, [({"pan_absolute": 468000, "tilt_absolute": 0}, False)])
+        self.assertEqual(tracking_calls, [])
         with self.assertRaises(ValueError):
             camera.nudge("arbitrary")
+        with self.assertRaises(ValueError):
+            camera.nudge("left", degrees=90)
 
 
 class PersistenceTests(unittest.TestCase):
@@ -246,6 +277,25 @@ class PersistenceTests(unittest.TestCase):
                                         "white_balance_temperature": 5200})
         self.assertEqual(self.camera.calls["controls"], 2)
         self.assertEqual(self.camera.values["white_balance_temperature"], 5200)
+
+    def test_rapid_nudges_accumulate_without_re_enumerating_controls(self):
+        now = [2000.0]
+        # Simulate slow gimbal hardware that hasn't moved yet between clicks.
+        fixed_pose = {"pan_absolute": 0, "tilt_absolute": 0}
+        self.camera.pose = dict(fixed_pose)
+        self.camera.position = lambda: dict(fixed_pose)
+        with patch("controller.time.monotonic", lambda: now[0]):
+            self.controller.snapshot()
+            self.camera.calls["controls"] = 0
+            r1 = reply(self.controller, {"action": "nudge", "direction": "left", "degrees": 5})
+            now[0] += 0.2
+            r2 = reply(self.controller, {"action": "nudge", "direction": "left", "degrees": 5})
+        self.assertTrue(r1["ok"] and r2["ok"])
+        self.assertEqual(self.camera.calls["controls"], 0)
+        self.assertEqual(self.camera.writes, [
+            ("move", {"pan_absolute": 18000, "tilt_absolute": 0}, False),
+            ("move", {"pan_absolute": 36000, "tilt_absolute": 0}, False),
+        ])
 
 
 if __name__ == "__main__":

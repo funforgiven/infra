@@ -1,5 +1,0 @@
-module FunforgivenShell.Camera
-CameraPopup 1.0 CameraPopup.qml
-CameraControl 1.0 CameraControl.qml
-CameraToggle 1.0 CameraToggle.qml
-CameraGroup 1.0 CameraGroup.qml

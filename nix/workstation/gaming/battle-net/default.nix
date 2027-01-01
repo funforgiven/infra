@@ -254,10 +254,6 @@ in
         };
       }) wowProfiles;
 
-      dendritic.wineLauncherIcons = {
-        battlenet = [ executable ];
-        wow-forever = [ wowProfiles.forever.executable ];
-      };
       xdg.desktopEntries.wow-forever = {
         name = "World of Warcraft: Forever";
         comment = "Play WoW Forever with the Battle.net Wine prefix";

@@ -15,6 +15,35 @@ _: {
           "The GUI profile is missing Niri output roles: ${lib.concatStringsSep ", " missingRoles}."
           rawOutputs;
       outputValues = builtins.attrValues outputs;
+      rotationName =
+        rotation:
+        {
+          "0" = "normal";
+          "90" = "90";
+          "180" = "180";
+          "270" = "270";
+        }
+        .${toString rotation};
+      renderOutput =
+        output:
+        {
+          _args = [ output.identifier ];
+          mode = "${toString output.mode.width}x${toString output.mode.height}@${toString output.mode.refresh}";
+          inherit (output) scale;
+          position._props = {
+            inherit (output.position) x y;
+          };
+          transform = rotationName output.transform.rotation;
+        }
+        // lib.optionalAttrs (output.variableRefreshRate == "on-demand") {
+          variable-refresh-rate._props.on-demand = true;
+        }
+        // lib.optionalAttrs (output.variableRefreshRate == true) {
+          variable-refresh-rate = { };
+        }
+        // lib.optionalAttrs output.focusAtStartup {
+          focus-at-startup = { };
+        };
     in
     {
       assertions = [
@@ -35,18 +64,8 @@ _: {
         }
       ];
 
-      programs.niri.settings.outputs = lib.mapAttrs' (
-        _role: output:
-        lib.nameValuePair output.identifier {
-          inherit (output)
-            mode
-            position
-            scale
-            transform
-            ;
-          variable-refresh-rate = output.variableRefreshRate;
-          focus-at-startup = output.focusAtStartup;
-        }
-      ) outputs;
+      wayland.windowManager.niri.settings._children = map (output: {
+        output = renderOutput output;
+      }) outputValues;
     };
 }

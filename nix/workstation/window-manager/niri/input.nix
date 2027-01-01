@@ -47,15 +47,17 @@ in
           Layout = "us";
         };
       };
-      niriKeyboard = config.programs.niri.settings.input.keyboard;
-      niriBinds = config.programs.niri.settings.binds;
-      niriHasLayoutSwitch = lib.any (
+      niriKeyboard = config.wayland.windowManager.niri.settings.input.keyboard;
+      niriBinds = config.wayland.windowManager.niri.settings.binds;
+      bindHasLayoutSwitch =
         bind:
-        let
-          action = bind.action or { };
-        in
-        builtins.isAttrs action && builtins.hasAttr "switch-layout" action
-      ) (builtins.attrValues niriBinds);
+        builtins.isAttrs bind
+        && (
+          builtins.hasAttr "switch-layout" bind
+          || (builtins.isAttrs (bind.press or null) && builtins.hasAttr "switch-layout" bind.press)
+          || (builtins.isAttrs (bind.release or null) && builtins.hasAttr "switch-layout" bind.release)
+        );
+      niriHasLayoutSwitch = lib.any bindHasLayoutSwitch (builtins.attrValues niriBinds);
       fcitxSettings = config.i18n.inputMethod.fcitx5.settings;
     in
     {
@@ -86,16 +88,25 @@ in
             globalOptions = desiredFcitxGlobalOptions;
             inputMethod = desiredFcitxProfile;
 
-            addons.mozc.globalSection = {
-              InitialMode = "Hiragana";
-              InputState = "All";
-              Vertical = true;
+            addons = {
+              classicui.globalSection = {
+                Font = "Rubik 11";
+                Theme = "dms";
+                DarkTheme = "dms";
+                UseDarkTheme = true;
+              };
+
+              mozc.globalSection = {
+                InitialMode = "Hiragana";
+                InputState = "All";
+                Vertical = true;
+              };
             };
           };
         };
       };
 
-      programs.niri.settings = {
+      wayland.windowManager.niri.settings = {
         environment = {
           GLFW_IM_MODULE = "ibus";
           QT_IM_MODULE = "fcitx";
@@ -106,12 +117,10 @@ in
 
         input = {
           keyboard = {
-            numlock = true;
+            numlock = { };
             repeat-delay = 300;
             repeat-rate = 50;
-            xkb = {
-              layout = physicalLayout;
-            };
+            xkb.layout = physicalLayout;
           };
 
           mouse.accel-profile = "flat";

@@ -12,7 +12,7 @@ _: {
         name = "funforgiven-audio-midi";
         runtimeInputs = [
           config.dendritic.audioControllerPackage
-          config.programs.niri.package
+          config.wayland.windowManager.niri.package
           pkgs.pipewire
           pkgs.libnotify
         ];

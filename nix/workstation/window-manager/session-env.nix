@@ -12,5 +12,5 @@ in
     };
   };
 
-  home.gui.programs.niri.settings.environment = waylandEnvironment;
+  home.gui.wayland.windowManager.niri.settings.environment = waylandEnvironment;
 }

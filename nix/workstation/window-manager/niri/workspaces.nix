@@ -8,15 +8,19 @@ _: {
       chatOutput = outputs.portrait or outputs.secondary;
     in
     {
-      programs.niri.settings.workspaces = {
-        "01-chat" = {
-          name = "chat";
-          open-on-output = chatOutput.identifier;
-        };
-        "03-steam" = {
-          name = "steam";
-          open-on-output = outputs.primary.identifier;
-        };
-      };
+      wayland.windowManager.niri.settings._children = [
+        {
+          workspace = {
+            _args = [ "chat" ];
+            open-on-output = chatOutput.identifier;
+          };
+        }
+        {
+          workspace = {
+            _args = [ "steam" ];
+            open-on-output = outputs.primary.identifier;
+          };
+        }
+      ];
     };
 }

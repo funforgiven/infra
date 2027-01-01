@@ -1,27 +1,11 @@
-{ inputs, ... }:
-let
-  niriPackage =
-    pkgs:
-    pkgs.niri.overrideAttrs (previous: {
-      patches = (previous.patches or [ ]) ++ [ ./patches/niri-focus-window-no-pointer-warp.patch ];
-    });
-in
-{
-  dendritic.nixpkgs.overlays = [ inputs.niri.overlays.niri ];
-
-  homeManager.standaloneModules.niri.imports = [
-    inputs.niri.homeModules.config
-    inputs.niri.homeModules.stylix
-  ];
-
+_: {
   nixos.modules.niri =
     { pkgs, ... }:
     {
-      imports = [ inputs.niri.nixosModules.niri ];
-
       programs.niri = {
         enable = true;
-        package = niriPackage pkgs;
+        package = pkgs.niri;
+        useNautilus = false;
       };
 
       programs.uwsm = {
@@ -39,36 +23,61 @@ in
     };
 
   home.gui =
-    { lib, pkgs, ... }:
+    {
+      lib,
+      pkgs,
+      ...
+    }:
     {
       home.packages = [ pkgs.wl-clipboard ];
 
-      programs.niri = {
-        package = niriPackage pkgs;
+      wayland.windowManager.niri = {
+        enable = true;
+        package = pkgs.niri;
+        # NixOS programs.niri + UWSM own session targets and portal plumbing.
+        systemd.enable = false;
+        portalPackage = null;
+        xwaylandSatellitePackage = pkgs.xwayland-satellite;
+        checkConfig = true;
 
         settings = {
           # UWSM owns the graphical-session targets, while Niri supplies the
           # compositor-created Wayland and IPC variables at readiness.
-          spawn-at-startup = [
+          _children = [
             {
-              argv = [
+              spawn-at-startup._args = [
                 (lib.getExe pkgs.uwsm)
                 "finalize"
               ];
             }
           ];
 
-          prefer-no-csd = true;
+          prefer-no-csd = { };
           screenshot-path = "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png";
 
           cursor = {
-            hide-when-typing = true;
+            hide-when-typing = { };
+            hide-after-inactive-ms = 30000;
           };
 
-          gestures.hot-corners.enable = false;
+          gestures.hot-corners.off = { };
 
           xwayland-satellite.path = lib.getExe pkgs.xwayland-satellite;
         };
+
+        extraConfig = lib.mkAfter ''
+          layer-rule {
+              match namespace="dms:blurwallpaper"
+              place-within-backdrop true
+          }
+
+          layer-rule {
+              match namespace="^dms:niri-overview-spotlight$"
+              focus-on-type-in-overview true
+          }
+
+          include optional=true "dms/colors.kdl"
+        '';
       };
     };
 }

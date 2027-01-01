@@ -139,10 +139,10 @@ _: {
 
       lsro = mkLauncher "lsro" ''
         if [[ -z "$exe" ]]; then
-          window=$( ${lib.getExe config.programs.niri.package} msg -j windows | \
+          window=$( ${lib.getExe config.wayland.windowManager.niri.package} msg -j windows | \
             ${lib.getExe pkgs.jq} -er 'first(.[] | select(.app_id == "lsro") | .id)') || window=
           if [[ -n "$window" ]]; then
-            exec ${lib.getExe config.programs.niri.package} msg action focus-window --id "$window"
+            exec ${lib.getExe config.wayland.windowManager.niri.package} msg action focus-window --id "$window"
           fi
         fi
         client="$WINEPREFIX/drive_c/Legion"
@@ -211,7 +211,7 @@ _: {
       paste = pkgs.writeShellApplication {
         name = "lsro-paste";
         runtimeInputs = [
-          config.programs.niri.package
+          config.wayland.windowManager.niri.package
           pkgs.jq
           pkgs.wl-clipboard
           pkgs.glibc.bin
@@ -233,64 +233,68 @@ _: {
         phbot
         manager
       ];
-      programs.niri.settings.binds."Mod+Ctrl+V" = {
-        repeat = false;
-        hotkey-overlay.title = "Type clipboard into Legion";
-        action.spawn = [ (lib.getExe paste) ];
-      };
-      programs.niri.settings.window-rules = [
-        {
-          matches = [ { app-id = "^lsro$"; } ];
-          open-floating = false;
-          open-fullscreen = false;
-          open-maximized = false;
-          default-column-width.fixed = gameWindow.width;
-          default-window-height.fixed = gameWindow.height;
-        }
-        {
-          matches = [
-            { app-id = "(?i)^(silkroad|sro_client|phbot)\\.exe$"; }
-            {
-              app-id = "(?i)^manager\\.exe$";
-              title = "^Manager v.*ProjectHax";
-            }
-          ];
-          open-floating = false;
-          open-fullscreen = false;
-          open-maximized = false;
-          default-column-width.proportion = 0.55;
-        }
-        {
-          matches = [
-            {
-              app-id = "(?i)^manager\\.exe$";
-              title = "^(Set Password|Enter Password|Decryption Error|Close Confirmation)$";
-            }
-          ];
-          open-floating = true;
-          open-focused = true;
-        }
-        {
-          matches = [
-            {
-              app-id = "^explorer\\.exe$";
-              title = "^Legion - Wine Desktop$";
-            }
-          ];
-          open-floating = false;
-          open-fullscreen = false;
-          open-maximized = false;
-          default-column-width.fixed = builtins.ceil (2048 / scale);
-          default-window-height.fixed = builtins.ceil (1200 / scale);
-        }
-      ];
-      dendritic.wineLauncherIcons = {
-        lsro = [
-          "${prefix}/legion-launcher"
-          "${prefix}/drive_c/Legion/silkroad.exe"
+      wayland.windowManager.niri.settings = {
+        binds."Mod+Ctrl+V" = {
+          _props = {
+            repeat = false;
+            hotkey-overlay-title = "Type clipboard into Legion";
+          };
+          spawn = [ (lib.getExe paste) ];
+        };
+        _children = [
+          {
+            window-rule._children = [
+              { match._props.app-id = "^lsro$"; }
+              { open-floating = false; }
+              { open-fullscreen = false; }
+              { open-maximized = false; }
+              { default-column-width.fixed = gameWindow.width; }
+              { default-window-height.fixed = gameWindow.height; }
+            ];
+          }
+          {
+            window-rule._children = [
+              { match._props.app-id = "(?i)^(silkroad|sro_client|phbot)\\.exe$"; }
+              {
+                match._props = {
+                  app-id = "(?i)^manager\\.exe$";
+                  title = "^Manager v.*ProjectHax";
+                };
+              }
+              { open-floating = false; }
+              { open-fullscreen = false; }
+              { open-maximized = false; }
+              { default-column-width.proportion = 0.55; }
+            ];
+          }
+          {
+            window-rule._children = [
+              {
+                match._props = {
+                  app-id = "(?i)^manager\\.exe$";
+                  title = "^(Set Password|Enter Password|Decryption Error|Close Confirmation)$";
+                };
+              }
+              { open-floating = true; }
+              { open-focused = true; }
+            ];
+          }
+          {
+            window-rule._children = [
+              {
+                match._props = {
+                  app-id = "^explorer\\.exe$";
+                  title = "^Legion - Wine Desktop$";
+                };
+              }
+              { open-floating = false; }
+              { open-fullscreen = false; }
+              { open-maximized = false; }
+              { default-column-width.fixed = builtins.ceil (2048 / scale); }
+              { default-window-height.fixed = builtins.ceil (1200 / scale); }
+            ];
+          }
         ];
-        phbot = [ "${programsDirectory}/phBot/phBot.exe" ];
-        phbot-manager = [ "${programsDirectory}/phBot Manager/Manager.exe" ];
       };
       xdg.dataFile."applications/lsro.desktop".source =
         "${config.home.path}/share/applications/lsro.desktop";

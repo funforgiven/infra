@@ -1,0 +1,13 @@
+{
+    "id": "audioRouter",
+    "name": "Audio Router",
+    "description": "Route active applications across logical audio channels and choose the default microphone",
+    "version": "1.0.0",
+    "author": "funforgiven",
+    "type": "widget",
+    "capabilities": ["dankbar-widget"],
+    "component": "./AudioRouterWidget.qml",
+    "icon": "tune",
+    "requires_dms": ">=1.7.0",
+    "permissions": ["settings_read"]
+}

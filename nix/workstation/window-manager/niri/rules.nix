@@ -8,117 +8,121 @@ _: {
       chatOutput = outputs.portrait or outputs.secondary;
       chatIsPortrait = chatOutput.transform.rotation == 90 || chatOutput.transform.rotation == 270;
       chatWindowSizing =
-        if chatIsPortrait then { open-maximized = true; } else { default-column-width.proportion = 0.5; };
+        if chatIsPortrait then
+          [ { open-maximized = true; } ]
+        else
+          [ { default-column-width.proportion = 0.5; } ];
     in
     {
-      programs.niri.settings.window-rules = [
-        (
-          {
-            matches = [
-              {
+      wayland.windowManager.niri.settings._children = [
+        {
+          window-rule._children = [
+            {
+              match._props = {
                 at-startup = true;
                 app-id = "(?i)^discord$";
-              }
-            ];
-            open-on-workspace = "chat";
-          }
-          // chatWindowSizing
-        )
-        (
-          {
-            matches = [
-              {
+              };
+            }
+            { open-on-workspace = "chat"; }
+          ]
+          ++ chatWindowSizing;
+        }
+        {
+          window-rule._children = [
+            {
+              match._props = {
                 at-startup = true;
                 app-id = "^org\\.telegram\\.desktop$";
-              }
-            ];
-            excludes = [
-              {
+              };
+            }
+            {
+              exclude._props = {
                 app-id = "^org\\.telegram\\.desktop$";
                 title = "^Media viewer$";
-              }
-            ];
-            open-on-workspace = "chat";
-          }
-          // chatWindowSizing
-        )
-        {
-          matches = [
-            {
-              app-id = "^org\\.telegram\\.desktop$";
-              title = "^Media viewer$";
+              };
             }
-          ];
-          open-floating = true;
+            { open-on-workspace = "chat"; }
+          ]
+          ++ chatWindowSizing;
         }
         {
-          matches = [
+          window-rule._children = [
             {
-              at-startup = true;
-              app-id = "^steam$";
-              title = "^Steam$";
+              match._props = {
+                app-id = "^org\\.telegram\\.desktop$";
+                title = "^Media viewer$";
+              };
             }
+            { open-floating = true; }
           ];
-          open-on-workspace = "steam";
-          open-maximized = true;
         }
         {
-          matches = [
+          window-rule._children = [
             {
-              app-id = "^steam$";
-              title = "^notificationtoasts";
+              match._props = {
+                at-startup = true;
+                app-id = "^steam$";
+                title = "^Steam$";
+              };
             }
+            { open-on-workspace = "steam"; }
+            { open-maximized = true; }
           ];
-          open-floating = true;
-          open-focused = false;
         }
         {
-          matches = [
+          window-rule._children = [
             {
-              app-id = "(?i)^(1password|onepassword)$";
+              match._props = {
+                app-id = "^steam$";
+                title = "^notificationtoasts";
+              };
             }
+            { open-floating = true; }
+            { open-focused = false; }
           ];
-          open-on-output = outputs.primary.identifier;
-          open-maximized = true;
-          block-out-from = "screencast";
         }
         {
-          matches = [
+          window-rule._children = [
             {
-              app-id = "^firefox$";
-              title = "^Picture-in-Picture$";
+              match._props.app-id = "(?i)^(1password|onepassword)$";
+            }
+            { open-on-output = outputs.primary.identifier; }
+            { open-maximized = true; }
+            { block-out-from = "screencast"; }
+          ];
+        }
+        {
+          window-rule._children = [
+            {
+              match._props = {
+                app-id = "^firefox$";
+                title = "^Picture-in-Picture$";
+              };
+            }
+            { open-floating = true; }
+            { default-column-width.fixed = 480; }
+            { default-window-height.fixed = 270; }
+            {
+              default-floating-position._props = {
+                x = 32;
+                y = 32;
+                relative-to = "bottom-left";
+              };
             }
           ];
-          open-floating = true;
-          default-column-width.fixed = 480;
-          default-window-height.fixed = 270;
-          default-floating-position = {
-            x = 32;
-            y = 32;
-            relative-to = "bottom-left";
+        }
+        {
+          window-rule._children = [
+            {
+              match._props.app-id = "^(io\\.github\\.Qalculate\\.qalculate-qt|qalculate-qt)$";
+            }
+            { open-floating = true; }
+          ];
+        }
+        {
+          window-rule = {
+            variable-refresh-rate = "fullscreen-only";
           };
-        }
-        {
-          matches = [
-            {
-              app-id = "^(io\\.github\\.Qalculate\\.qalculate-qt|qalculate-qt)$";
-            }
-            {
-              app-id = "^com\\.gabm\\.satty$";
-            }
-          ];
-          open-floating = true;
-        }
-        {
-          matches = [
-            { app-id = "^steam_app_.*"; }
-            { app-id = "^gamescope$"; }
-            # Wine's Wayland driver uses the executable name as the app ID.
-            { app-id = "\\.exe$"; }
-          ];
-          # The launcher's uneven redraws must not drive VRR.
-          excludes = [ { app-id = "^battle\\.net\\.exe$"; } ];
-          variable-refresh-rate = true;
         }
       ];
     };

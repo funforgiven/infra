@@ -58,15 +58,15 @@ _: {
           associate "org.kde.okular.desktop" documentMimeTypes
           // associate "org.kde.gwenview.desktop" imageMimeTypes
           // {
-            "application/json" = "dev.zed.Zed.desktop";
+            "application/json" = "dev.duxlabs.edit.desktop";
             "application/x-bittorrent" = "org.qbittorrent.qBittorrent.desktop";
-            "application/x-shellscript" = "dev.zed.Zed.desktop";
-            "application/x-zerosize" = "dev.zed.Zed.desktop";
+            "application/x-shellscript" = "dev.duxlabs.edit.desktop";
+            "application/x-zerosize" = "dev.duxlabs.edit.desktop";
             "application/xhtml+xml" = "firefox.desktop";
-            "inode/directory" = "org.kde.dolphin.desktop";
+            "inode/directory" = "dev.duxlabs.files.desktop";
             "text/html" = "firefox.desktop";
-            "text/markdown" = "dev.zed.Zed.desktop";
-            "text/plain" = "dev.zed.Zed.desktop";
+            "text/markdown" = "dev.duxlabs.edit.desktop";
+            "text/plain" = "dev.duxlabs.edit.desktop";
             "x-scheme-handler/http" = "firefox.desktop";
             "x-scheme-handler/https" = "firefox.desktop";
             "x-scheme-handler/magnet" = "org.qbittorrent.qBittorrent.desktop";

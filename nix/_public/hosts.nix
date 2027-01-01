@@ -23,7 +23,7 @@ let
     "sudo"
     "fish"
     "udisks"
-    "zed"
+    "dux-edit"
     "power"
     "storage"
     "zram"
@@ -42,9 +42,8 @@ let
     "gaming"
     "minecraft"
     "niri"
+    "dms"
     "niri-greeter"
-    "polkit-agent"
-    "stylix"
   ];
 in
 {
@@ -138,8 +137,6 @@ in
           focusAtStartup = false;
         };
       };
-
-      polkit.agent = "kde";
     };
   }
   // lib.mapAttrs (_: _: {
