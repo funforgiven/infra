@@ -32,6 +32,7 @@ let
     "rodecaster-duo"
     "obsbot-tiny3"
     "lian-li"
+    "openrgb"
     "fonts"
     "funforgiven-input"
     "session-env"
