@@ -77,3 +77,19 @@ Validate the locked addon bundle and credential enrollment with:
 nix build .#checks.x86_64-linux.wow-addons .#checks.x86_64-linux.wow-addon-credentials --no-link --accept-flake-config
 ```
 
+## Path of Exile 2 (`pob2`)
+
+`nix/packages/pob2.nix` packages [pob4agents](https://github.com/Path-of-Agents/pob4agents)
+(`pob2`) as a headless CLI built from source on Node.js 26 alongside the pinned
+LuaJIT (`2460b3f`) + `luautf8` runtime and the read-only PoB2 `v0.27.0`
+(`TreeData/1_0`) engine bundle. No GUI, Wine prefix, or runtime `pob2 bootstrap`
+download is required.
+
+`nix/workstation/gaming/pob2/default.nix` installs `pob2` in the user profile,
+links the bundled `pob-poe2` skill for Claude Code (`~/.claude/skills/pob2`),
+Codex (`~/.codex/skills/pob2`), and Antigravity (`~/.gemini/config/skills/pob2`),
+and seeds `~/.local/share/pob4agents2/config.json` with English (`lang = "en"`)
+on first activation (`pob2 lang <locale>` persists overrides). Mutable daemon
+state, build slots, and caches stay under `~/.local/share/pob4agents2`. If you
+use Trade2 or private profile imports, supply `POB2_POESESSID` only via the
+environment, never as a CLI argument or tracked file.
