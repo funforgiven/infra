@@ -336,6 +336,14 @@ in
 
         Service = {
           Slice = lib.mkForce "app-graphical.slice";
+          # qtengine overrides Qt's icon theme at startup and returns early for
+          # non-QApplication (Quickshell) apps on reload, disabling dux-files's
+          # portal icon-theme watcher and causing Adwaita fallback when DMS
+          # rotates dux-icons-dms-<hash> directories.
+          UnsetEnvironment = [
+            "QT_QPA_PLATFORMTHEME"
+            "QT_QPA_PLATFORMTHEME_QT6"
+          ];
         };
       };
 
