@@ -23,6 +23,7 @@ in
               "vertical-spacer"
               "urlbar-container"
               "customizableui-special-spring2"
+              "downloads-button"
               "_d634138d-c276-4fc8-924b-40a0ea21d284_-browser-action"
               "ublock0_raymondhill_net-browser-action"
               "fxa-toolbar-menu-button"
@@ -97,6 +98,10 @@ in
                 install_url = "https://addons.mozilla.org/firefox/downloads/latest/pywalfox/latest.xpi";
                 installation_mode = "force_installed";
               };
+              # Watch2Gether
+              "{6ea0a676-b3ef-48aa-b23d-24c8876945fb}" = {
+                installation_mode = "blocked";
+              };
             };
             Homepage = {
               URL = "about:blank";
@@ -139,6 +144,10 @@ in
               };
               "browser.contentblocking.category" = {
                 Value = "strict";
+                Status = "locked";
+              };
+              "browser.download.autohideButton" = {
+                Value = false;
                 Status = "locked";
               };
               "browser.ml.chat.enabled" = {
