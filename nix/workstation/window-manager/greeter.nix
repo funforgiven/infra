@@ -35,6 +35,10 @@ in
       greeterCustomConfig = ''
         ${lib.concatMapStringsSep "\n" renderOutput (builtins.attrValues outputs)}
 
+        environment {
+            DMS_RUN_GREETER "1"
+        }
+
         input {
             keyboard {
                 xkb {
@@ -59,6 +63,10 @@ in
             hot-corners {
                 off
             }
+        }
+
+        layout {
+            background-color "#000000"
         }
 
         xwayland-satellite {
