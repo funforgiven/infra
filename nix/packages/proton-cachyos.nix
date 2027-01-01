@@ -20,14 +20,14 @@
         }:
         stdenvNoCC.mkDerivation (finalAttrs: {
           pname = "proton-cachyos-bin";
-          version = "11.0-20261015";
+          version = "11.0-20261204";
           steamDisplayName = "Proton-CachyOS";
 
           # The SLR build runs inside UMU's Steam Linux Runtime on NixOS.
           # Use the baseline x86_64 variant rather than requiring x86_64-v3.
           src = fetchzip {
             url = "https://github.com/CachyOS/proton-cachyos/releases/download/cachyos-${finalAttrs.version}-slr/proton-cachyos-${finalAttrs.version}-slr-x86_64.tar.xz";
-            hash = "sha256-Vb1AvDQLIpgxr3ABPMstM3DFRN1tfUD+6OnhQirMnAQ=";
+            hash = "sha256-U2p6IaV8oX824j2lVS1gv3V2vTn0OmrxgxSj5HFbWBU=";
           };
 
           dontUnpack = true;

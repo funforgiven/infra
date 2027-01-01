@@ -3,7 +3,7 @@ _: {
     { config, ... }:
     {
       programs.fish.shellAliases = {
-        rebuild = "sudo nixos-rebuild switch --flake ${config.home.homeDirectory}/dev/infra";
+        rebuild = "nixos-rebuild switch --sudo --accept-flake-config --flake ${config.home.homeDirectory}/dev/infra";
       };
     };
 }

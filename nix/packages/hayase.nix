@@ -56,7 +56,7 @@
         }:
 
         let
-          version = "6.5.11";
+          version = "6.5.12";
           runtimeLibs = [
             alsa-lib
             at-spi2-core
@@ -96,7 +96,7 @@
 
           src = fetchurl {
             url = "https://api.hayase.watch/files/linux-hayase-${version}-linux.deb";
-            hash = "sha256-/Y2tYokrn1z6yXC6wM5zlPqJ2AjuNRlMV8rZDaY5KQw=";
+            hash = "sha256-aQPYQz+x6j0MxG/VRx3UiTnavW2rDEv2QeIPDeRO89A=";
           };
 
           nativeBuildInputs = [
