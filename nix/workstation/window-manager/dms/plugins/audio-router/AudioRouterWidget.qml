@@ -270,12 +270,12 @@ PluginComponent {
 
             StyledRect {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumHeight: 220
+                implicitHeight: appsCardLayout.implicitHeight + Theme.spacingM * 2
                 radius: Theme.cornerRadiusL
                 color: Theme.cardSurface
 
                 ColumnLayout {
+                    id: appsCardLayout
                     anchors.fill: parent
                     anchors.margins: Theme.spacingM
                     spacing: Theme.spacingS
@@ -302,7 +302,8 @@ PluginComponent {
                     Flickable {
                         id: appFlick
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
+                        Layout.preferredHeight: Math.max(84, Math.min(appCol.implicitHeight, 320))
+                        implicitHeight: Math.max(84, Math.min(appCol.implicitHeight, 320))
                         clip: true
                         contentWidth: width
                         contentHeight: appCol.implicitHeight

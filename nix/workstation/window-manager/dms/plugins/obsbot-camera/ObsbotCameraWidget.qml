@@ -115,7 +115,6 @@ PluginComponent {
                 }
 
                 ColumnLayout {
-                    Layout.fillWidth: true
                     spacing: 2
 
                     StyledText {
@@ -141,6 +140,10 @@ PluginComponent {
                             color: Theme.onSurfaceVariant
                         }
                     }
+                }
+
+                Item {
+                    Layout.fillWidth: true
                 }
 
                 DActionButton {
@@ -198,7 +201,9 @@ PluginComponent {
             Flickable {
                 id: viewport
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.preferredHeight: Math.min(body.implicitHeight, 440)
+                Layout.minimumHeight: Math.min(body.implicitHeight, 90)
+                implicitHeight: Math.min(body.implicitHeight, 440)
                 contentWidth: width
                 contentHeight: body.implicitHeight
                 clip: true
