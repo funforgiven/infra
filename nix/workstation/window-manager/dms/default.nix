@@ -62,6 +62,27 @@ in
       uwsmApp = lib.getExe' pkgs.uwsm "uwsm-app";
       audioController = lib.getExe' config.dendritic.audioControllerPackage "funforgiven-audioctl";
       cameraController = lib.getExe config.dendritic.cameraControllerPackage;
+      baseDms = config.programs.dank-material-shell.package;
+      # Upstream DMS 2.3 has no toggle for dock hover window previews; disable
+      # WindowCaptureService (used only by DockAppButton/DockWindowPreview) so
+      # hovering a dock icon shows its tooltip without screencopy previews.
+      dmsQml = pkgs.runCommandLocal "dms-qml-no-dock-preview" { } ''
+        mkdir -p "$out"
+        for entry in ${baseDms}/share/quickshell/dms/*; do
+          name="$(basename "$entry")"
+          if [ "$name" = "Services" ]; then
+            cp -r --no-preserve=mode "$entry" "$out/$name"
+          elif [ -f "$entry" ]; then
+            cp --no-preserve=mode "$entry" "$out/$name"
+          else
+            ln -s "$entry" "$out/$name"
+          fi
+        done
+        substituteInPlace "$out/Services/WindowCaptureService.qml" \
+          --replace-fail \
+            'readonly property bool available: capturesToplevels || capturesExtToplevels' \
+            'readonly property bool available: false'
+      '';
       initialSessionJson = pkgs.writeText "dms-initial-session.json" (
         builtins.toJSON {
           isLightMode = false;
@@ -262,6 +283,9 @@ in
               screenPreferences = [ "all" ];
               showOnLastDisplay = true;
               position = 1;
+              iconSize = 48;
+              itemSpacing = 12;
+              spacing = 10;
               autoHide = false;
               smartAutoHide = false;
               launcherEnabled = true;
@@ -288,6 +312,7 @@ in
         };
 
         Service = {
+          ExecStart = lib.mkForce "${lib.getExe baseDms} -c ${dmsQml} run --session";
           Slice = "session-graphical.slice";
         };
       };
