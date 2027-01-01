@@ -13,7 +13,7 @@ _: {
             pad = "8x8";
             include = "${config.xdg.configHome}/foot/dank-colors.ini";
           };
-          colors.alpha = 0.96;
+          colors-dark.alpha = 0.96;
           scrollback.lines = 10000;
         };
       };
