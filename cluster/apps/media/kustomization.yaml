@@ -58,7 +58,6 @@ configMapGenerator:
 - name: audiomuse-bootstrap
   namespace: media
   files:
-  - reconcile-audiomuse.py=scripts/reconcile-audiomuse.py
   - postgres-backup.sh=scripts/postgres-backup.sh
 - name: media-recovery-tools
   namespace: media-restore

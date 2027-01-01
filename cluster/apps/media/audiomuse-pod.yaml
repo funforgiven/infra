@@ -16,28 +16,12 @@ spec:
       initContainers:
       - name: wait-for-navidrome
         image: ghcr.io/neptunehub/audiomuse-ai
-        command:
-        - /usr/bin/python3
-        - -c
-        args:
-        - |
-          import time
-          import urllib.request
-
-          for attempt in range(120):
-              try:
-                  urllib.request.urlopen(
-                      "http://navidrome.media.svc.cluster.local:4533/ping",
-                      timeout=2,
-                  ).close()
-                  break
-              except OSError:
-                  if attempt == 119:
-                      raise
-                  time.sleep(2)
-        env:
-        - name: PYTHONDONTWRITEBYTECODE
-          value: '1'
+        command: [/usr/bin/curl, -q]
+        args: [
+          -fsSL, --max-redirs, '0', --max-time, '2', --output, /dev/null,
+          --retry, '119', --retry-delay, '2', --retry-all-errors,
+          'http://navidrome.media.svc.cluster.local:4533/ping'
+        ]
         resources:
           requests:
             cpu: 10m

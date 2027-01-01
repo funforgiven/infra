@@ -269,9 +269,24 @@ spec:
           containers:
           - name: reconcile
             image: ghcr.io/neptunehub/audiomuse-ai
-            command:
-            - /usr/bin/python3
-            - /config/reconcile-audiomuse.py
+            # The API upserts by task_type when id is omitted, keeping last_run.
+            command: [/usr/bin/curl, -q, --fail-early]
+            env:
+            - name: API
+              value: http://audiomuse-api.media.svc.cluster.local:8000/api
+            args: [
+              -fsSL, --max-redirs, '0', -m, '30', -o, /dev/null,
+              --retry, '29', --retry-all-errors, --retry-delay, '2', '$(API)/health',
+              --next, -fsSL, --max-redirs, '0', -m, '30', -o, /dev/null,
+              --json, '{"task_type":"analysis","name":"Hourly library analysis","cron_expr":"17 * * * *","enabled":true}',
+              '$(API)/cron',
+              --next, -fsSL, --max-redirs, '0', -m, '30', -o, /dev/null,
+              --json, '{"task_type":"clustering","name":"Nightly clustering","cron_expr":"20 3 * * *","enabled":true}',
+              '$(API)/cron',
+              --next, -fsSL, --max-redirs, '0', -m, '30', -o, /dev/null,
+              --json, '{"task_type":"sonic_fingerprint","name":"Nightly sonic fingerprints","cron_expr":"40 4 * * *","enabled":true}',
+              '$(API)/cron'
+            ]
             resources:
               requests:
                 cpu: 25m
@@ -288,19 +303,6 @@ spec:
               runAsGroup: 1000
               runAsNonRoot: true
               runAsUser: 1000
-            volumeMounts:
-            - name: config
-              mountPath: /config
-              readOnly: true
-            - name: tmp
-              mountPath: /tmp
-          volumes:
-          - name: config
-            configMap:
-              name: audiomuse-bootstrap
-              defaultMode: 365
-          - name: tmp
-            emptyDir: {}
 ---
 apiVersion: batch/v1
 kind: CronJob
