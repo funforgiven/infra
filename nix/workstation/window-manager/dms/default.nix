@@ -205,6 +205,7 @@ in
               screenPreferences = [ "all" ];
               showOnLastDisplay = true;
               widgetStyle = "pills";
+              maximizeWidgetIcons = true;
               autoHide = false;
               visible = true;
               leftWidgets = [ "workspaceSwitcher" ];
