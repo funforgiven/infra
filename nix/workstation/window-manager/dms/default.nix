@@ -157,7 +157,7 @@ in
           audioVisualizerEnabled = true;
 
           fadeToDpmsEnabled = true;
-          acMonitorTimeout = 120;
+          acMonitorTimeout = 900;
           acLockTimeout = 0;
           acSuspendTimeout = 0;
           lockBeforeSuspend = false;
