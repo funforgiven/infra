@@ -48,6 +48,22 @@ spec:
       annotations:
         summary: Velero has no confirmed access to the default R2 backup location.
         description: Check the storage location, credentials and Velero metrics. Verify a completed upload after access returns.
+    # Early deletion failures can bypass Velero's failure counter. Allow
+    # two hourly GC passes. A terminal backup with no expiry reports zero.
+    - alert: VeleroBackupExpiryStuck
+      expr: |-
+        time() - min by (schedule) (
+          kube_customresource_velero_backup_expiration_timestamp_seconds{
+            backup_namespace="velero-v2", location="default", schedule!="",
+            phase=~"Completed|PartiallyFailed|Failed|FailedValidation"
+          }
+        ) > 2 * 3600
+      for: 15m
+      labels:
+        severity: warning
+      annotations:
+        summary: A {{ $labels.schedule }} backup lacks an expiry or is over two hours past it.
+        description: Inspect the deletion request and storage permissions. Check repository maintenance before estimating reclaimed space.
     - alert: VeleroScheduleMissing
       expr: group(velero:inventory_created_seconds unless on (schedule) velero_backup_attempt_total{namespace="velero-v2"})
       for: 15m

@@ -70,6 +70,50 @@ class StorageAlerts(unittest.TestCase):
         checks = [(a, f"{m}m", n) for a in alerts for m, n in ((14, 0), (16, 2), (19, 2), (21, 1), (25, 0))]
         check_rules(self.groups, [scenario(series, *checks)])
 
+    def test_flux_reconciliation_across_exporter_rollout(self):
+        stalled = "FluxReconciliationStalled"
+        missing = "FluxInventoryMissing"
+        stage = 'gotk_resource_info{customresource_kind="Kustomization",flux_namespace="flux-system",flux_resource='
+        source = stage.replace("Kustomization", "GitRepository")
+        check_rules(self.groups, [scenario({
+            stage + '"flux-system",ready="True"}': "1x34 stale _x15 1x10",
+            source + '"flux-system",ready="False"}': "1x26 stale",
+            source + '"flux-system",ready="True"}': "_x26 1x30",
+            stage + '"held",suspended="true",ready="False"}': "1x65",
+            stage + '"slow",ready="False",pod="old"}': "1x14 stale",
+            stage + '"slow",ready="Unknown",pod="new"}': "_x13 1x17 stale",
+            stage + '"new"}': "1x29 stale",
+            stage + '"retry",ready="False"}': "1x19 stale",
+        }, (stalled, "24m", 0), (stalled, "26m", 3), (stalled, "33m", 0),
+            (missing, "48m", 0), (missing, "50m", 1), (missing, "52m", 0))])
+
+    def test_expired_backup_without_delete_error(self):
+        expiry = "VeleroBackupExpiryStuck"
+        deadline = "kube_customresource_velero_backup_expiration_timestamp_seconds"
+        labels = 'backup_namespace="velero-v2",location="default",schedule="intraday-services-daily"'
+        check_rules(self.groups, [scenario({
+            f'{deadline}{{{labels},phase="PartiallyFailed",backup_uid="expired"}}': "600x149 stale",
+            f'{deadline}{{{labels},phase="Completed",backup_uid="new"}}': "30000x160",
+            f'{deadline}{{{labels},phase="New",backup_uid="pending"}}': "0x160",
+            f'{deadline}{{{labels},phase="Completed",backup_uid="unset"}}': "_x152 0x19 stale",
+        }, (expiry, "144m", 0), (expiry, "146m", 1), (expiry, "151m", 0),
+            (expiry, "168m", 1), (expiry, "174m", 0))])
+
+    def test_retention_review_requires_a_growing_archive(self):
+        review = "PostgresArchiveRetentionReview"
+        first = "barman_cloud_cloudnative_pg_io_first_recoverability_point"
+        last = "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp"
+        day = 86400
+        check_rules(self.groups, [scenario({
+            f'{first}{{namespace="app"}}': f"{day}x89 {5 * day}x20",
+            f'{last}{{namespace="app"}}': f"{33 * day}x2 {34 * day}x110",
+            # Distinct streams can share a namespace.
+            f'{first}{{namespace="app",pod="other"}}': f"{3 * day}x110",
+            f'{last}{{namespace="app",pod="other"}}': f"{35 * day}x110",
+            f'{first}{{namespace="empty"}}': "0x110",
+            f'{last}{{namespace="empty"}}': f"{35 * day}x110",
+        }, (review, "62m", 0), (review, "64m", 1), (review, "91m", 0))])
+
     def test_local_capture_and_upload_are_independent(self):
         stale = "HomelabEtcdSnapshotStale"
         failed = "UniFiBackupRunFailed"

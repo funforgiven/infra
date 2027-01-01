@@ -223,3 +223,25 @@ spec:
       annotations:
         summary: History persistence failed on {{ $labels.namespace }}/{{ $labels.pod }}.
         description: Inspect WAL replay, head chunks and available space. Check the latest off-site recovery point.
+  - name: flux-reconciliation
+    rules:
+    # A stage can remain ready on a cached artifact after its source fails.
+    - alert: FluxReconciliationStalled
+      expr: |-
+        max by (customresource_kind, flux_namespace, flux_resource) (
+          gotk_resource_info{flux_resource!="",suspended!="true",ready!="True"}
+        ) == 1
+      for: 25m
+      labels: {severity: warning}
+      annotations:
+        summary: Flux has been unable to reconcile {{ $labels.customresource_kind }} {{ $labels.flux_namespace }}/{{ $labels.flux_resource }} for 25 minutes.
+        description: Inspect the Ready condition, artifact and dependencies. Verify the pinned revision before retrying.
+    - alert: FluxInventoryMissing
+      expr: |-
+        absent(gotk_resource_info{customresource_kind="Kustomization",flux_namespace="flux-system",flux_resource="flux-system"})
+        or absent(gotk_resource_info{customresource_kind="GitRepository",flux_namespace="flux-system",flux_resource="flux-system"})
+      for: 15m
+      labels: {severity: warning}
+      annotations:
+        summary: The Flux root {{ $labels.customresource_kind }} is missing from kube-state-metrics.
+        description: Check the root resource, collector and its list and watch permissions.

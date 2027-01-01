@@ -102,3 +102,17 @@ spec:
         summary: PostgreSQL volume {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} could stop writes.
         description: Less than 15% free or projected to fill within 12 hours.
           Check failed archiving, replication and Ceph capacity before increasing the cluster storage request.
+    # A 30-day recovery window also requires a preceding base. Retention
+    # holds protect a verified restore and can keep all subsequent WAL.
+    - alert: PostgresArchiveRetentionReview
+      expr: |-
+        max by (namespace) (
+          barman_cloud_cloudnative_pg_io_last_available_backup_timestamp
+          - (barman_cloud_cloudnative_pg_io_first_recoverability_point > 0)
+        ) > 32 * 86400
+      for: 1h
+      labels:
+        severity: warning
+      annotations:
+        summary: The {{ $labels.namespace }} recovery window exceeds 32 days.
+        description: Review retention, storage usage and Barman holds. Protect and verify a newer base, WAL and keys before releasing any previous hold.

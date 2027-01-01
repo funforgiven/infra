@@ -106,75 +106,118 @@ spec:
       # never started. Match the source claim and the exact backup UID.
       rbac:
         extraRules:
+        - apiGroups: [kustomize.toolkit.fluxcd.io]
+          resources: [kustomizations]
+          verbs: [list, watch]
+        - apiGroups: [source.toolkit.fluxcd.io]
+          resources: [gitrepositories, helmcharts, helmrepositories, ocirepositories]
+          verbs: [list, watch]
+        - apiGroups: [apiextensions.k8s.io]
+          resources: [customresourcedefinitions]
+          verbs: [list, watch]
         - apiGroups: [velero.io]
           resources: [backups, podvolumebackups, datauploads]
           verbs: [list, watch]
-      customResourceState:
-        enabled: true
-        config:
-          kind: CustomResourceStateMetrics
-          spec:
-            resources:
-            - groupVersionKind: {group: velero.io, version: v1, kind: Backup}
-              labelsFromPath:
+      # Roll out the collector when its metric definitions change. Reloading
+      # the mounted file temporarily interrupts all scrapes, including node health.
+      extraArgs:
+      - |-
+        --custom-resource-state-config=
+        kind: CustomResourceStateMetrics
+        spec:
+          resources:
+          - groupVersionKind: {group: velero.io, version: v1, kind: Backup}
+            labelsFromPath:
+              backup_namespace: [metadata, namespace]
+              backup_uid: [metadata, uid]
+              schedule: [metadata, labels, velero.io/schedule-name]
+              phase: [status, phase]
+              location: [spec, storageLocation]
+            metrics:
+            - name: velero_backup_started_timestamp_seconds
+              help: Start of the backup in Unix seconds.
+              each:
+                type: Gauge
+                gauge:
+                  path: [status, startTimestamp]
+                  nilIsZero: true
+            - name: velero_backup_expiration_timestamp_seconds
+              help: Scheduled expiry of the backup in Unix seconds.
+              each:
+                type: Gauge
+                gauge:
+                  path: [status, expiration]
+                  nilIsZero: true
+            - name: velero_backup_hooks_attempted
+              help: Application hooks attempted by this backup.
+              each:
+                type: Gauge
+                gauge:
+                  path: [status, hookStatus, hooksAttempted]
+                  nilIsZero: true
+          - groupVersionKind: {group: velero.io, version: v1, kind: PodVolumeBackup}
+            labelsFromPath:
+              <<: &transferLabels
                 backup_namespace: [metadata, namespace]
-                backup_uid: [metadata, uid]
-                schedule: [metadata, labels, velero.io/schedule-name]
+                transfer: [metadata, name]
+                backup_uid: [metadata, labels, velero.io/backup-uid]
+                pvc_uid: [metadata, labels, velero.io/pvc-uid]
                 phase: [status, phase]
-                location: [spec, storageLocation]
-              metrics:
-              - name: velero_backup_started_timestamp_seconds
-                help: Start of the backup in Unix seconds.
-                each:
-                  type: Gauge
-                  gauge:
-                    path: [status, startTimestamp]
-                    nilIsZero: true
-              - name: velero_backup_hooks_attempted
-                help: Application hooks attempted by this backup.
-                each:
-                  type: Gauge
-                  gauge:
-                    path: [status, hookStatus, hooksAttempted]
-                    nilIsZero: true
-            - groupVersionKind: {group: velero.io, version: v1, kind: PodVolumeBackup}
-              labelsFromPath:
-                <<: &transferLabels
-                  backup_namespace: [metadata, namespace]
-                  transfer: [metadata, name]
-                  backup_uid: [metadata, labels, velero.io/backup-uid]
-                  pvc_uid: [metadata, labels, velero.io/pvc-uid]
-                  phase: [status, phase]
-                  location: [spec, backupStorageLocation]
-                source_namespace: [spec, pod, namespace]
-                persistentvolumeclaim: [metadata, annotations, velero.io/pvc-name]
-              metrics:
-              - name: velero_filesystem_backup_bytes
-                help: Bytes backed up by this filesystem transfer.
-                each: &transferBytes
-                  type: Gauge
-                  gauge:
-                    path: [status, progress, bytesDone]
-                    nilIsZero: true
-              - name: velero_filesystem_expected_bytes
-                help: Expected size of the filesystem transfer.
-                each: &transferSize
-                  type: Gauge
-                  gauge:
-                    path: [status, progress, totalBytes]
-                    nilIsZero: true
-            - groupVersionKind: {group: velero.io, version: v2alpha1, kind: DataUpload}
-              labelsFromPath:
-                <<: *transferLabels
-                source_namespace: [spec, sourceNamespace]
-                persistentvolumeclaim: [spec, sourcePVC]
-              metrics:
-              - name: velero_snapshot_upload_bytes
-                help: Bytes backed up by this CSI transfer.
-                each: *transferBytes
-              - name: velero_snapshot_expected_bytes
-                help: Expected size of the CSI transfer.
-                each: *transferSize
+                location: [spec, backupStorageLocation]
+              source_namespace: [spec, pod, namespace]
+              persistentvolumeclaim: [metadata, annotations, velero.io/pvc-name]
+            metrics:
+            - name: velero_filesystem_backup_bytes
+              help: Bytes backed up by this filesystem transfer.
+              each: &transferBytes
+                type: Gauge
+                gauge:
+                  path: [status, progress, bytesDone]
+                  nilIsZero: true
+            - name: velero_filesystem_expected_bytes
+              help: Expected size of the filesystem transfer.
+              each: &transferSize
+                type: Gauge
+                gauge:
+                  path: [status, progress, totalBytes]
+                  nilIsZero: true
+          - groupVersionKind: {group: velero.io, version: v2alpha1, kind: DataUpload}
+            labelsFromPath:
+              <<: *transferLabels
+              source_namespace: [spec, sourceNamespace]
+              persistentvolumeclaim: [spec, sourcePVC]
+            metrics:
+            - name: velero_snapshot_upload_bytes
+              help: Bytes backed up by this CSI transfer.
+              each: *transferBytes
+            - name: velero_snapshot_expected_bytes
+              help: Expected size of the CSI transfer.
+              each: *transferSize
+          - groupVersionKind: {group: kustomize.toolkit.fluxcd.io, version: v1, kind: Kustomization}
+            metricNamePrefix: gotk
+            metrics: &fluxReady
+            - name: resource_info
+              help: Flux resource readiness and suspension.
+              each:
+                type: Info
+                info:
+                  labelsFromPath:
+                    flux_resource: [metadata, name]
+                    flux_namespace: [metadata, namespace]
+                    suspended: [spec, suspend]
+                    ready: [status, conditions, "[type=Ready]", status]
+          - groupVersionKind: {group: source.toolkit.fluxcd.io, version: v1, kind: GitRepository}
+            metricNamePrefix: gotk
+            metrics: *fluxReady
+          - groupVersionKind: {group: source.toolkit.fluxcd.io, version: v1, kind: HelmChart}
+            metricNamePrefix: gotk
+            metrics: *fluxReady
+          - groupVersionKind: {group: source.toolkit.fluxcd.io, version: v1, kind: HelmRepository}
+            metricNamePrefix: gotk
+            metrics: *fluxReady
+          - groupVersionKind: {group: source.toolkit.fluxcd.io, version: v1, kind: OCIRepository}
+            metricNamePrefix: gotk
+            metrics: *fluxReady
     crds:
       enabled: true
       upgradeJob:
