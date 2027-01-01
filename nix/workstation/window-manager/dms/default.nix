@@ -63,10 +63,11 @@ in
       audioController = lib.getExe' config.dendritic.audioControllerPackage "funforgiven-audioctl";
       cameraController = lib.getExe config.dendritic.cameraControllerPackage;
       baseDms = config.programs.dank-material-shell.package;
-      # Upstream DMS 2.3 has no toggle for dock hover window previews; disable
-      # WindowCaptureService (used only by DockAppButton/DockWindowPreview) so
-      # hovering a dock icon shows its tooltip without screencopy previews.
-      dmsQml = pkgs.runCommandLocal "dms-qml-no-dock-preview" { } ''
+      # Upstream DMS 2.3 has no toggle for dock hover window previews, and its
+      # Niri toplevel wrapper routes activate() through Niri IPC FocusWindow
+      # (which warps the pointer across monitors) instead of Wayland's
+      # wlr-foreign-toplevel activate (which Niri handles without warping).
+      dmsQml = pkgs.runCommandLocal "dms-qml-patched" { } ''
         mkdir -p "$out"
         for entry in ${baseDms}/share/quickshell/dms/*; do
           name="$(basename "$entry")"
@@ -82,6 +83,10 @@ in
           --replace-fail \
             'readonly property bool available: capturesToplevels || capturesExtToplevels' \
             'readonly property bool available: false'
+        substituteInPlace "$out/Services/NiriService.qml" \
+          --replace-fail \
+            'return NiriService.focusWindow(niriWindow.id);' \
+            'if (bestMatch.activate) { bestMatch.activate(); return true; } return NiriService.focusWindow(niriWindow.id);'
       '';
       initialSessionJson = pkgs.writeText "dms-initial-session.json" (
         builtins.toJSON {
