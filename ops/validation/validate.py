@@ -23,7 +23,6 @@ from manifests import (
     decrypted_objects,
     entrypoints as rendered_entrypoints,
     failure_location,
-    flux_builder,
     helm_template,
     key,
     release_values,
@@ -201,16 +200,21 @@ def require_inventory_copies(inventory, objects):
         raise ValueError("Ceph monitor addresses differ from the inventory")
 
 
-def require_shared_workload_health(waves):
-    """HelmRelease waits must judge workloads exactly as the stage health checks do."""
-    for wave in waves:
-        stage = {(e["apiVersion"], e["kind"]): e for e in wave["spec"].get("healthCheckExprs", [])}
-        patches = [p for p in wave["spec"].get("patches", []) if p.get("target", {}).get("kind") == "HelmRelease"]
-        if len(patches) != 1:
-            raise ValueError(wave["metadata"]["name"] + ": stage must patch HelmRelease health checks once")
-        for expression in yaml.safe_load(patches[0]["patch"])[0]["value"]:
-            if stage.get((expression["apiVersion"], expression["kind"])) != expression:
-                raise ValueError(wave["metadata"]["name"] + ": HelmRelease health for " + expression["kind"] + " differs from the stage check")
+def require_shared_workload_health(stage, documents):
+    """HelmRelease waits must use the stage's workload checks after all patches."""
+    def workloads(obj):
+        required = {"DaemonSet", "Deployment", "StatefulSet"}
+        rules = [e for e in obj["spec"].get("healthCheckExprs", [])
+                 if e["apiVersion"] == "apps/v1" and e["kind"] in required]
+        by_kind = {e["kind"]: e for e in rules if e.get("current")}
+        if by_kind.keys() != required or len(rules) != len(required):
+            raise ValueError(obj["metadata"]["name"] + ": missing or duplicate workload health checks")
+        return by_kind
+
+    expected = workloads(stage)
+    for doc in documents:
+        if doc["kind"] == "HelmRelease" and workloads(doc) != expected:
+            raise ValueError(doc["metadata"]["name"] + ": HelmRelease health differs from the stage")
 
 
 def require_recovery_hold(waves, recovery):
@@ -250,12 +254,12 @@ def validate(root, flux, helm_cache=None, decrypt=False, helm="helm", private_ov
         raise ValueError("Offline schema bundle or vendored inputs differ from the recorded hashes")
     bundle = json.loads(raw)
     all_objects = {}
-    entrypoints = dict(rendered_entrypoints(root, flux_builder(root, flux), private_overlay=private_overlay))
+    entrypoints = dict(rendered_entrypoints(root, flux, private_overlay))
     batches = {}
     for source, objects in entrypoints.items():
         for document in objects:
             collect_documents(document, source, batches)
-            all_objects[key(document)] = document
+            all_objects.setdefault(key(document), document)  # Deployed overlays precede their bases.
 
     helm_count = 0
     releases = [d for d in all_objects.values() if d["kind"] == "HelmRelease"]
@@ -285,11 +289,8 @@ def validate(root, flux, helm_cache=None, decrypt=False, helm="helm", private_ov
         raise ValueError("Missing Flux dependencies: " + ", ".join(sorted(missing)))
     TopologicalSorter(graph).prepare()  # Raises CycleError before accepting any stage.
     for wave in waves:
-        path = (root / wave["spec"]["path"]).resolve()
-        if not path.is_relative_to(root.resolve()) or not (path / "kustomization.yaml").is_file():
-            raise ValueError("Invalid Flux path")
+        require_shared_workload_health(wave, entrypoints["stage/" + wave["metadata"]["name"]])
     require_recovery_hold(waves, entrypoints["cluster/recovery"])
-    require_shared_workload_health(waves)
     storage = {d["metadata"]["name"] for d in all_objects.values() if d["kind"] == "StorageClass"}
 
     def inspect(value):

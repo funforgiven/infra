@@ -47,30 +47,6 @@ def merge(left, right):
             left[name] = value
 
 
-def flux_builder(root, flux):
-    """Flux dry-runs skip substituteFrom. Supply the same ConfigMap inline over stdin."""
-    variables = yaml.safe_load((root / "cluster/waves/cluster-vars.yaml").read_bytes())
-    if key(variables) != ("ConfigMap", "flux-system", "cluster-vars") or not variables.get("data"):
-        raise ValueError("Missing Flux variables")
-    stage = json.dumps({
-        "apiVersion": "kustomize.toolkit.fluxcd.io/v1", "kind": "Kustomization",
-        "metadata": {"name": "validate", "namespace": "flux-system"},
-        "spec": {"postBuild": {"substitute": variables["data"]}},
-    }).encode()
-
-    def build(path):
-        result = subprocess.run(
-            [shutil.which(flux), "build", "kustomization", "validate", "--dry-run", "--in-memory-build",
-             "--strict-substitute", "--kustomization-file=/dev/stdin", "--path", str(path)],
-            input=stage, capture_output=True, env={},
-        )
-        if result.returncode:
-            raise ValueError("Flux build failed for " + str(path))
-        return [document for document in yaml.safe_load_all(result.stdout) if document]
-
-    return build
-
-
 def verify_vendors(root):
     vendors = json.loads((root / "ops/validation/vendors.json").read_text())
     prefix = root / "vendor/infra" if (root / "vendor/infra/cluster").is_dir() else root
@@ -90,23 +66,55 @@ def render(kustomize, path):
     return [document for document in yaml.safe_load_all(result.stdout) if document]
 
 
-def entrypoints(root, build, private_overlay=False):
-    """Yield (relative path, documents) for every Kustomize entrypoint."""
+def entrypoints(root, flux, private_overlay=False):
+    """Build the root, deployed stages, then auxiliary overlays with the Flux CLI."""
     root = root.resolve()
-    cluster = root / "cluster"
-    targets = [path.parent.resolve() for path in sorted(cluster.rglob("kustomization.yaml"))]
-    if private_overlay:
-        # Include stages sourced directly from the public pin, in Flux order.
-        documents = build(cluster)
-        yield "cluster", documents
-        stages = [(root / doc["spec"]["path"]).resolve() for doc in documents
-                  if doc["kind"] == "Kustomization" and doc["metadata"]["name"] != "flux-system"]
-        targets = [cluster / "recovery", *stages, *targets]
-    for path in dict.fromkeys(targets):
+    cluster = (root / "cluster").resolve()
+    source = ("ConfigMap", "flux-system", "cluster-vars")
+    variables = {}
+
+    def build(path, stage=None):
         if not path.is_relative_to(root) or not (path / "kustomization.yaml").is_file():
             raise ValueError("Invalid Flux path")
-        if not private_overlay or path != cluster:
-            yield str(path.relative_to(root)), build(path)
+        resource = stage or {
+            "apiVersion": "kustomize.toolkit.fluxcd.io/v1", "kind": "Kustomization",
+            "metadata": {"name": "validate", "namespace": "flux-system"}, "spec": {},
+        }
+        # Flux dry-runs skip substituteFrom. Inline the rendered ConfigMap over stdin.
+        spec = resource["spec"]
+        post = spec.get("postBuild", {})
+        refs = post.get("substituteFrom", [])
+        if any((r["kind"], resource["metadata"]["namespace"], r["name"]) != source for r in refs):
+            raise ValueError("Unsupported offline substitution source")
+        values = {} if private_overlay and stage and not refs else variables
+        post = {"substituteStrategy": "Always", "substitute": {**values, **post.get("substitute", {})}}
+        result = subprocess.run(
+            [shutil.which(flux), "build", "kustomization", resource["metadata"]["name"],
+             "--dry-run", "--in-memory-build", "--strict-substitute", "--kustomization-file=/dev/stdin",
+             "--path", str(path)],
+            input=json.dumps({**resource, "spec": {**spec, "postBuild": post}}).encode(), capture_output=True, env={},
+        )
+        if result.returncode:
+            raise ValueError("Flux build failed for " + str(path))
+        return [document for document in yaml.safe_load_all(result.stdout) if document]
+
+    documents = build(cluster)
+    if private_overlay:
+        config, = (d for d in documents if key(d) == source)
+    else:
+        config = yaml.safe_load((cluster / "waves/cluster-vars.yaml").read_bytes())
+    if key(config) != source or not config.get("data"):
+        raise ValueError("Missing Flux variables")
+    variables = config["data"]
+    yield "cluster", documents
+    stages = [((root / d["spec"]["path"]).resolve(), d) for d in documents
+              if d["kind"] == "Kustomization" and d["metadata"]["name"] != "flux-system"]
+    standalone = {p.parent.resolve() for p in cluster.rglob("kustomization.yaml")} - {cluster}
+    for path, stage in sorted(stages, key=lambda item: item[0]):
+        standalone.discard(path)
+        yield "stage/" + stage["metadata"]["name"], build(path, stage)
+    for path in sorted(standalone):
+        yield str(path.relative_to(root)), build(path)
 
 
 def decrypted_objects(root, releases):

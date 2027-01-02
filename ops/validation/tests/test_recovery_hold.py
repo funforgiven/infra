@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from validate import require_recovery_hold
+from validate import require_recovery_hold, require_shared_workload_health
 
 
 def stage(name, held=False, suspend=False):
@@ -13,6 +13,19 @@ def stage(name, held=False, suspend=False):
 
 
 class RecoveryHold(unittest.TestCase):
+    def test_helm_health_matches_effective_workload_checks(self):
+        rules = [{"apiVersion": "apps/v1", "kind": kind, "current": "true"}
+                 for kind in ("Deployment", "StatefulSet", "DaemonSet")]
+        wave = stage("apps")
+        wave["spec"]["healthCheckExprs"] = [*rules, {"apiVersion": "v1", "kind": "Node", "current": "true"}]
+        release = {"kind": "HelmRelease", "metadata": {"name": "test"}, "spec": {}}
+        release["spec"]["healthCheckExprs"] = rules[::-1]
+        require_shared_workload_health(wave, [release])
+        for broken in ([], rules[1:], rules + [rules[0]], [dict(rules[0], current="false"), *rules[1:]]):
+            release["spec"]["healthCheckExprs"] = broken
+            with self.assertRaises(ValueError):
+                require_shared_workload_health(wave, [release])
+
     def test_labelled_stages_must_be_suspended(self):
         waves = [stage("ceph", True), stage("media", True), stage("gateway")]
         require_recovery_hold(waves, [stage("ceph", True, True), stage("media", True, True), stage("gateway")])
