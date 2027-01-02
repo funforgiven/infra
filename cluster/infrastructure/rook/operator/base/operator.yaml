@@ -4,6 +4,7 @@ metadata:
   name: rook-ceph
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
   labels:
     gateway.homelab.internal/private: allowed
     pod-security.kubernetes.io/audit: privileged

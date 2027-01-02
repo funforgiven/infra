@@ -3,3 +3,12 @@ kind: Kustomization
 resources:
 - vendor/operator.yaml
 - kubevirt.yaml
+patches:
+- patch: |-
+    apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: kubevirt
+      annotations:
+        kustomize.toolkit.fluxcd.io/prune: disabled
+        kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
